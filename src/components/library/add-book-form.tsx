@@ -1,0 +1,229 @@
+'use client';
+
+import React, { useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { Upload, X, Loader2 } from 'lucide-react';
+import Link from 'next/link';
+import { addBookToLibrary } from '@/lib/actions/library';
+import { StatusSelector } from '@/components/library/status-selector';
+import type { Dictionary } from '@/lib/utils/i18n';
+import type { Database } from '@/types/database';
+
+type BookStatus = Database['public']['Enums']['book_status'];
+
+interface AddBookFormProps {
+  dict: Dictionary;
+}
+
+export function AddBookForm({ dict }: AddBookFormProps) {
+  const router = useRouter();
+  const [title, setTitle] = useState('');
+  const [authorName, setAuthorName] = useState('');
+  const [status, setStatus] = useState<BookStatus>('want_to_read');
+  const [publicationYear, setPublicationYear] = useState('');
+  const [coverFile, setCoverFile] = useState<File | null>(null);
+  const [coverPreviewUrl, setCoverPreviewUrl] = useState<string | null>(null);
+
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    const allowedTypes = ['image/jpeg', 'image/png', 'image/webp'];
+    if (!allowedTypes.includes(file.type)) {
+      setError(dict.addBook.coverFormatHint);
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      setError(dict.addBook.coverFormatHint);
+      return;
+    }
+
+    setError(null);
+    setCoverFile(file);
+    setCoverPreviewUrl(URL.createObjectURL(file));
+  };
+
+  const handleRemoveCover = () => {
+    setCoverFile(null);
+    if (coverPreviewUrl) {
+      URL.revokeObjectURL(coverPreviewUrl);
+      setCoverPreviewUrl(null);
+    }
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+
+    if (!title.trim()) {
+      setError(dict.addBook.validationTitleRequired);
+      return;
+    }
+    if (!authorName.trim()) {
+      setError(dict.addBook.validationAuthorRequired);
+      return;
+    }
+
+    setLoading(true);
+
+    try {
+      const formData = new FormData();
+      formData.append('title', title.trim());
+      formData.append('authorName', authorName.trim());
+      formData.append('status', status);
+      if (publicationYear.trim()) {
+        formData.append('publicationYear', publicationYear.trim());
+      }
+      if (coverFile) {
+        formData.append('cover', coverFile);
+      }
+
+      const res = await addBookToLibrary(formData);
+
+      if (!res.success) {
+        setError(res.error || dict.addBook.errorMessage);
+        setLoading(false);
+        return;
+      }
+
+      router.push('/library');
+      router.refresh();
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : dict.addBook.errorMessage;
+      setError(msg);
+      setLoading(false);
+    }
+  };
+
+  return (
+    <form onSubmit={handleSubmit} className="space-y-6" data-testid="add-book-form">
+      {error && (
+        <div className="rounded-xl bg-red-500/10 border border-red-500/30 p-4 text-sm text-red-400">
+          {error}
+        </div>
+      )}
+
+      {/* Book Title */}
+      <div className="space-y-2">
+        <label className="block text-sm font-semibold text-slate-200">
+          {dict.addBook.titleLabel} <span className="text-amber-500">*</span>
+        </label>
+        <input
+          type="text"
+          value={title}
+          onChange={(e) => setTitle(e.target.value)}
+          placeholder={dict.addBook.titlePlaceholder}
+          required
+          disabled={loading}
+          className="w-full rounded-xl border border-slate-800 bg-slate-900/80 px-4 py-3 text-sm text-white placeholder-slate-500 focus:border-amber-500/40 focus:outline-none focus:ring-2 focus:ring-amber-500/20"
+          data-testid="title-input"
+        />
+      </div>
+
+      {/* Author Name */}
+      <div className="space-y-2">
+        <label className="block text-sm font-semibold text-slate-200">
+          {dict.addBook.authorLabel} <span className="text-amber-500">*</span>
+        </label>
+        <input
+          type="text"
+          value={authorName}
+          onChange={(e) => setAuthorName(e.target.value)}
+          placeholder={dict.addBook.authorPlaceholder}
+          required
+          disabled={loading}
+          className="w-full rounded-xl border border-slate-800 bg-slate-900/80 px-4 py-3 text-sm text-white placeholder-slate-500 focus:border-amber-500/40 focus:outline-none focus:ring-2 focus:ring-amber-500/20"
+          data-testid="author-input"
+        />
+      </div>
+
+      {/* Status Selector */}
+      <div className="space-y-2">
+        <label className="block text-sm font-semibold text-slate-200">
+          {dict.addBook.statusLabel}
+        </label>
+        <div>
+          <StatusSelector value={status} onChange={setStatus} dict={dict} disabled={loading} />
+        </div>
+      </div>
+
+      {/* Publication Year */}
+      <div className="space-y-2">
+        <label className="block text-sm font-semibold text-slate-200">
+          {dict.addBook.publicationYearLabel}
+        </label>
+        <input
+          type="number"
+          value={publicationYear}
+          onChange={(e) => setPublicationYear(e.target.value)}
+          placeholder={dict.addBook.publicationYearPlaceholder}
+          min="1000"
+          max="2100"
+          disabled={loading}
+          className="w-full sm:w-48 rounded-xl border border-slate-800 bg-slate-900/80 px-4 py-3 text-sm text-white placeholder-slate-500 focus:border-amber-500/40 focus:outline-none focus:ring-2 focus:ring-amber-500/20"
+          data-testid="publication-year-input"
+        />
+      </div>
+
+      {/* Cover Image Upload */}
+      <div className="space-y-2">
+        <label className="block text-sm font-semibold text-slate-200">
+          {dict.addBook.coverLabel}
+        </label>
+
+        {coverPreviewUrl ? (
+          <div className="relative aspect-[2/3] w-36 overflow-hidden rounded-xl border border-slate-700 bg-slate-900 shadow-md">
+            <img src={coverPreviewUrl} alt="Cover preview" className="h-full w-full object-cover" />
+            <button
+              type="button"
+              onClick={handleRemoveCover}
+              disabled={loading}
+              className="absolute top-2 right-2 rounded-full bg-slate-950/80 p-1.5 text-slate-300 hover:text-white transition-colors"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+        ) : (
+          <div className="flex items-center gap-4">
+            <label className="inline-flex items-center gap-2 rounded-xl border border-slate-800 bg-slate-900/80 px-4 py-3 text-sm font-semibold text-slate-300 hover:border-slate-700 hover:text-white transition-colors cursor-pointer">
+              <Upload className="h-4 w-4 text-amber-500" />
+              <span>{dict.addBook.coverUploadButton}</span>
+              <input
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                onChange={handleFileChange}
+                disabled={loading}
+                className="hidden"
+                data-testid="cover-file-input"
+              />
+            </label>
+            <span className="text-xs text-slate-500">{dict.addBook.coverFormatHint}</span>
+          </div>
+        )}
+      </div>
+
+      {/* Actions */}
+      <div className="flex items-center gap-4 pt-4 border-t border-slate-800">
+        <button
+          type="submit"
+          disabled={loading}
+          className="inline-flex items-center justify-center gap-2 rounded-xl bg-amber-500 px-6 py-3 text-sm font-semibold text-slate-950 hover:bg-amber-400 transition-all duration-150 shadow-md shadow-amber-500/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 disabled:opacity-50 cursor-pointer"
+          data-testid="submit-button"
+        >
+          {loading && <Loader2 className="h-4 w-4 animate-spin" />}
+          <span>{loading ? dict.addBook.submittingButton : dict.addBook.submitButton}</span>
+        </button>
+
+        <Link
+          href="/library"
+          className="px-4 py-3 text-sm font-semibold text-slate-400 hover:text-slate-200 transition-colors"
+        >
+          {dict.bookDetail.readDateCancel}
+        </Link>
+      </div>
+    </form>
+  );
+}

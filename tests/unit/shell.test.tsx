@@ -13,14 +13,14 @@ vi.mock('next/navigation', () => ({
 }));
 
 describe('Application Shell Components', () => {
-  it('renders header with branding title and attribution', () => {
+  it('renders header with branding title only', () => {
     render(<Header currentLocale="en" />);
     expect(screen.getByText('NU Digital Library')).toBeDefined();
-    expect(screen.getByText(/by Nazov Ventures/i)).toBeDefined();
+    expect(screen.queryByText(/by Nazov Ventures/i)).toBeNull();
   });
 
-  it('renders footer with copyright notice', () => {
+  it('renders footer with attribution line', () => {
     render(<Footer locale="en" />);
-    expect(screen.getByText(/All rights reserved/i)).toBeDefined();
+    expect(screen.getByText(/NU Digital Library · by Nazov Ventures/i)).toBeDefined();
   });
 });

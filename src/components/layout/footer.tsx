@@ -13,10 +13,9 @@ export function Footer({ locale = 'en' }: FooterProps) {
       data-testid="app-footer"
       className="w-full border-t border-slate-800/60 bg-slate-950/60 py-6 text-center text-xs text-slate-500"
     >
-      <div className="mx-auto max-w-7xl px-4 flex flex-col sm:flex-row items-center justify-between gap-2">
-        <p>{dict.footer.copyright}</p>
-        <p className="text-slate-600 text-[11px]">
-          NU Digital Library • {dict.branding.attribution}
+      <div className="mx-auto max-w-7xl px-4 flex items-center justify-center">
+        <p className="text-slate-400 text-xs font-medium">
+          {dict.footer.attribution}
         </p>
       </div>
     </footer>

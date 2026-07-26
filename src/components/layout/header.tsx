@@ -54,9 +54,6 @@ export function Header({ currentLocale = 'en', userEmail = null, onLocaleChange 
             <span className="text-base font-bold tracking-tight text-white">
               {dict.branding.title}
             </span>
-            <span className="text-[10px] font-medium tracking-wide text-slate-400 uppercase">
-              {dict.branding.attribution}
-            </span>
           </div>
         </Link>
 

@@ -1,0 +1,301 @@
+'use client';
+
+import React, { useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { Calendar, Trash2, BookOpen, Check, Loader2, ArrowLeft } from 'lucide-react';
+import Link from 'next/link';
+import { updateEntryStatus, updateEntryReadDate, removeLibraryEntry } from '@/lib/actions/library';
+import { StatusSelector } from '@/components/library/status-selector';
+import type { LibraryEntryWithBook } from '@/lib/queries/library';
+import type { Dictionary } from '@/lib/utils/i18n';
+import type { Database } from '@/types/database';
+
+type BookStatus = Database['public']['Enums']['book_status'];
+
+interface BookDetailClientProps {
+  entry: LibraryEntryWithBook;
+  dict: Dictionary;
+}
+
+export function BookDetailClient({ entry, dict }: BookDetailClientProps) {
+  const router = useRouter();
+
+  const [status, setStatus] = useState<BookStatus>(entry.status);
+  const [readAt, setReadAt] = useState<string>(
+    entry.read_at ? entry.read_at.split('T')[0] : new Date().toISOString().split('T')[0]
+  );
+  const [isEditingDate, setIsEditingDate] = useState(false);
+
+  const [updatingStatus, setUpdatingStatus] = useState(false);
+  const [updatingDate, setUpdatingDate] = useState(false);
+  const [showRemoveConfirm, setShowRemoveConfirm] = useState(false);
+  const [removing, setRemoving] = useState(false);
+
+  const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+
+  const handleStatusChange = async (newStatus: BookStatus) => {
+    if (newStatus === status || updatingStatus) return;
+
+    setUpdatingStatus(true);
+    setMessage(null);
+
+    const res = await updateEntryStatus(entry.id, newStatus);
+    setUpdatingStatus(false);
+
+    if (res.success) {
+      setStatus(newStatus);
+      setMessage({ type: 'success', text: dict.bookDetail.statusUpdateSuccess });
+      router.refresh();
+    } else {
+      setMessage({ type: 'error', text: res.error || dict.bookDetail.statusUpdateError });
+    }
+  };
+
+  const handleSaveDate = async () => {
+    if (updatingDate) return;
+
+    setUpdatingDate(true);
+    setMessage(null);
+
+    const res = await updateEntryReadDate(entry.id, readAt);
+    setUpdatingDate(false);
+
+    if (res.success) {
+      setIsEditingDate(false);
+      setMessage({ type: 'success', text: dict.bookDetail.readDateUpdateSuccess });
+      router.refresh();
+    } else {
+      setMessage({ type: 'error', text: res.error || dict.bookDetail.readDateUpdateError });
+    }
+  };
+
+  const handleRemove = async () => {
+    if (removing) return;
+
+    setRemoving(true);
+    setMessage(null);
+
+    const res = await removeLibraryEntry(entry.id);
+    if (res.success) {
+      router.push('/library');
+      router.refresh();
+    } else {
+      setRemoving(false);
+      setShowRemoveConfirm(false);
+      setMessage({ type: 'error', text: res.error || 'Failed to remove book.' });
+    }
+  };
+
+  const { book, authors } = entry;
+
+  return (
+    <div className="space-y-8" data-testid="book-detail-page">
+      {/* Back Link */}
+      <div>
+        <Link
+          href="/library"
+          className="inline-flex items-center gap-2 text-sm font-medium text-slate-400 hover:text-white transition-colors"
+        >
+          <ArrowLeft className="h-4 w-4" />
+          <span>{dict.bookDetail.backToLibrary}</span>
+        </Link>
+      </div>
+
+      {/* Message Banner */}
+      {message && (
+        <div
+          className={`rounded-xl p-4 text-sm font-medium ${
+            message.type === 'success'
+              ? 'bg-emerald-500/10 border border-emerald-500/30 text-emerald-400'
+              : 'bg-red-500/10 border border-red-500/30 text-red-400'
+          }`}
+        >
+          {message.text}
+        </div>
+      )}
+
+      {/* Hero Section: Cover & Primary Details */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-8 items-start">
+        {/* Cover Image */}
+        <div className="relative aspect-[2/3] w-full max-w-xs mx-auto md:max-w-none rounded-2xl overflow-hidden bg-slate-900 border border-slate-800 shadow-2xl">
+          {book.cover_url ? (
+            <img src={book.cover_url} alt={book.title} className="h-full w-full object-cover" />
+          ) : (
+            <div className="flex h-full w-full items-center justify-center">
+              <div className="flex flex-col items-center gap-2 text-slate-600">
+                <BookOpen className="h-16 w-16" />
+                <span className="text-xs font-medium tracking-wide uppercase">No Cover</span>
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* Book Info & Controls */}
+        <div className="md:col-span-2 space-y-6">
+          <div className="space-y-2 border-b border-slate-800 pb-6">
+            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-white">{book.title}</h1>
+            {book.subtitle && <p className="text-lg text-slate-400">{book.subtitle}</p>}
+            <p className="text-base font-semibold text-amber-500">
+              {authors.length > 0 ? authors.map((a) => a.name).join(', ') : 'Unknown Author'}
+            </p>
+          </div>
+
+          {/* Reading Status Selector */}
+          <div className="space-y-3">
+            <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400">
+              {dict.bookDetail.statusLabel}
+            </label>
+            <StatusSelector
+              value={status}
+              onChange={handleStatusChange}
+              dict={dict}
+              disabled={updatingStatus}
+            />
+          </div>
+
+          {/* Read Date (Visible when status === 'read') */}
+          {status === 'read' && (
+            <div className="space-y-2 bg-slate-900/60 border border-slate-800 rounded-xl p-4" data-testid="read-date-section">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-slate-400">
+                  <Calendar className="h-4 w-4 text-amber-500" />
+                  <span>{dict.bookDetail.readDateLabel}</span>
+                </div>
+
+                {!isEditingDate && (
+                  <button
+                    type="button"
+                    onClick={() => setIsEditingDate(true)}
+                    className="text-xs font-semibold text-amber-500 hover:text-amber-400 transition-colors"
+                  >
+                    {dict.bookDetail.readDateEdit}
+                  </button>
+                )}
+              </div>
+
+              {isEditingDate ? (
+                <div className="flex items-center gap-2 pt-2">
+                  <input
+                    type="date"
+                    value={readAt}
+                    onChange={(e) => setReadAt(e.target.value)}
+                    disabled={updatingDate}
+                    className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-1.5 text-sm text-white focus:border-amber-500 focus:outline-none"
+                    data-testid="read-date-input"
+                  />
+                  <button
+                    type="button"
+                    onClick={handleSaveDate}
+                    disabled={updatingDate}
+                    className="inline-flex items-center gap-1 rounded-lg bg-amber-500 px-3 py-1.5 text-xs font-semibold text-slate-950 hover:bg-amber-400 transition-colors"
+                  >
+                    {updatingDate ? <Loader2 className="h-3 w-3 animate-spin" /> : <Check className="h-3 w-3" />}
+                    <span>{dict.bookDetail.readDateSave}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setIsEditingDate(false)}
+                    disabled={updatingDate}
+                    className="rounded-lg border border-slate-800 px-3 py-1.5 text-xs font-semibold text-slate-400 hover:text-white transition-colors"
+                  >
+                    {dict.bookDetail.readDateCancel}
+                  </button>
+                </div>
+              ) : (
+                <p className="text-sm font-medium text-slate-200">
+                  {entry.read_at
+                    ? new Date(entry.read_at + 'T00:00:00').toLocaleDateString(undefined, {
+                        year: 'numeric',
+                        month: 'long',
+                        day: 'numeric',
+                      })
+                    : 'Not set'}
+                </p>
+              )}
+            </div>
+          )}
+
+          {/* Metadata Grid */}
+          <div className="grid grid-cols-2 gap-4 rounded-2xl border border-slate-800 bg-slate-900/40 p-4 text-xs">
+            {book.publication_year && (
+              <div>
+                <span className="block font-medium text-slate-500">{dict.bookDetail.publicationYearLabel}</span>
+                <span className="font-semibold text-slate-200">{book.publication_year}</span>
+              </div>
+            )}
+            {book.publisher && (
+              <div>
+                <span className="block font-medium text-slate-500">{dict.bookDetail.publisherLabel}</span>
+                <span className="font-semibold text-slate-200">{book.publisher}</span>
+              </div>
+            )}
+            {book.primary_isbn && (
+              <div>
+                <span className="block font-medium text-slate-500">{dict.bookDetail.isbnLabel}</span>
+                <span className="font-semibold text-slate-200">{book.primary_isbn}</span>
+              </div>
+            )}
+            {book.language && (
+              <div>
+                <span className="block font-medium text-slate-500">{dict.bookDetail.languageLabel}</span>
+                <span className="font-semibold text-slate-200">{book.language.toUpperCase()}</span>
+              </div>
+            )}
+          </div>
+
+          {/* Description */}
+          {book.description && (
+            <div className="space-y-2">
+              <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                {dict.bookDetail.descriptionLabel}
+              </h3>
+              <p className="text-sm text-slate-300 leading-relaxed whitespace-pre-line">{book.description}</p>
+            </div>
+          )}
+
+          {/* Remove Button & Confirmation */}
+          <div className="pt-6 border-t border-slate-800">
+            {showRemoveConfirm ? (
+              <div className="rounded-xl border border-red-500/30 bg-red-500/10 p-4 space-y-3" data-testid="remove-confirm-box">
+                <div className="space-y-1">
+                  <h4 className="text-sm font-semibold text-red-400">{dict.bookDetail.removeConfirmTitle}</h4>
+                  <p className="text-xs text-slate-400">{dict.bookDetail.removeConfirmMessage}</p>
+                </div>
+                <div className="flex items-center gap-3">
+                  <button
+                    type="button"
+                    onClick={handleRemove}
+                    disabled={removing}
+                    className="inline-flex items-center gap-2 rounded-xl bg-red-500 px-4 py-2 text-xs font-semibold text-white hover:bg-red-600 transition-colors"
+                    data-testid="confirm-remove-button"
+                  >
+                    {removing && <Loader2 className="h-3 w-3 animate-spin" />}
+                    <span>{dict.bookDetail.removeConfirmButton}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setShowRemoveConfirm(false)}
+                    disabled={removing}
+                    className="rounded-xl border border-slate-800 px-4 py-2 text-xs font-semibold text-slate-400 hover:text-white transition-colors"
+                  >
+                    {dict.bookDetail.removeCancelButton}
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setShowRemoveConfirm(true)}
+                className="inline-flex items-center gap-2 text-xs font-semibold text-red-400 hover:text-red-300 transition-colors cursor-pointer"
+                data-testid="remove-book-button"
+              >
+                <Trash2 className="h-4 w-4" />
+                <span>{dict.bookDetail.removeButton}</span>
+              </button>
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

@@ -80,19 +80,70 @@ export interface Dictionary {
     addBookTooltip: string;
     emptyTitle: string;
     emptySubtitle: string;
+    searchPlaceholder: string;
+    sortLabel: string;
+    noResultsTitle: string;
+    noResultsSubtitle: string;
+    booksCount: string;
   };
-  shell: {
-    welcome: string;
-    description: string;
-    readStatus: string;
-    readingStatus: string;
-    wantToReadStatus: string;
-    systemHealth: string;
-    environment: string;
-    databaseStatus: string;
+  bookDetail: {
+    statusLabel: string;
+    readDateLabel: string;
+    readDateEdit: string;
+    readDateSave: string;
+    readDateCancel: string;
+    publicationYearLabel: string;
+    publisherLabel: string;
+    isbnLabel: string;
+    languageLabel: string;
+    descriptionLabel: string;
+    removeButton: string;
+    removeConfirmTitle: string;
+    removeConfirmMessage: string;
+    removeConfirmButton: string;
+    removeCancelButton: string;
+    removeSuccess: string;
+    statusUpdateSuccess: string;
+    statusUpdateError: string;
+    readDateUpdateSuccess: string;
+    readDateUpdateError: string;
+    notFound: string;
+    backToLibrary: string;
+  };
+  addBook: {
+    title: string;
+    subtitle: string;
+    titleLabel: string;
+    titlePlaceholder: string;
+    authorLabel: string;
+    authorPlaceholder: string;
+    statusLabel: string;
+    publicationYearLabel: string;
+    publicationYearPlaceholder: string;
+    coverLabel: string;
+    coverUploadButton: string;
+    coverRemoveButton: string;
+    coverFormatHint: string;
+    submitButton: string;
+    submittingButton: string;
+    successMessage: string;
+    errorMessage: string;
+    validationTitleRequired: string;
+    validationAuthorRequired: string;
+  };
+  status: {
+    read: string;
+    reading: string;
+    wantToRead: string;
+  };
+  sort: {
+    recentlyAdded: string;
+    titleAZ: string;
+    authorAZ: string;
+    publicationYear: string;
   };
   footer: {
-    copyright: string;
+    attribution: string;
   };
 }
 
@@ -173,23 +224,73 @@ export const dictionaries: Record<Locale, Dictionary> = {
       filterReading: 'Reading',
       filterWantToRead: 'Want to Read',
       addBookButton: '+ Add Book',
-      addBookTooltip: 'Book adding will be available soon.',
+      addBookTooltip: 'Add a book to your personal library.',
       emptyTitle: 'Your digital library is empty',
-      emptySubtitle: 'Scan or add your first book to start building your bookshelf.',
+      emptySubtitle: 'Add your first book to start building your personal bookshelf.',
+      searchPlaceholder: 'Search by title or author...',
+      sortLabel: 'Sort by',
+      noResultsTitle: 'No books match your search',
+      noResultsSubtitle: 'Try adjusting your search or filters.',
+      booksCount: 'books',
     },
-    shell: {
-      welcome: 'Digital Library Architecture Operational',
-      description:
-        'NU Digital Library authentication, session management, profile settings, and bookshelf shell are operational.',
-      readStatus: 'Read',
-      readingStatus: 'Reading',
-      wantToReadStatus: 'Want to Read',
-      systemHealth: 'System Health',
-      environment: 'Environment',
-      databaseStatus: 'Database Connectivity',
+    bookDetail: {
+      statusLabel: 'Reading Status',
+      readDateLabel: 'Date Read',
+      readDateEdit: 'Edit',
+      readDateSave: 'Save',
+      readDateCancel: 'Cancel',
+      publicationYearLabel: 'Publication Year',
+      publisherLabel: 'Publisher',
+      isbnLabel: 'ISBN',
+      languageLabel: 'Language',
+      descriptionLabel: 'Description',
+      removeButton: 'Remove from Library',
+      removeConfirmTitle: 'Remove this book?',
+      removeConfirmMessage: 'This will remove the book from your personal library. The book record itself is preserved.',
+      removeConfirmButton: 'Remove',
+      removeCancelButton: 'Cancel',
+      removeSuccess: 'Book removed from your library.',
+      statusUpdateSuccess: 'Reading status updated.',
+      statusUpdateError: 'Failed to update reading status.',
+      readDateUpdateSuccess: 'Read date updated.',
+      readDateUpdateError: 'Failed to update read date.',
+      notFound: 'Book not found in your library.',
+      backToLibrary: 'Back to Library',
+    },
+    addBook: {
+      title: 'Add a Book',
+      subtitle: 'Manually add a book to your personal library.',
+      titleLabel: 'Book Title',
+      titlePlaceholder: 'Enter the book title',
+      authorLabel: 'Author',
+      authorPlaceholder: 'Enter the author name',
+      statusLabel: 'Reading Status',
+      publicationYearLabel: 'Publication Year',
+      publicationYearPlaceholder: 'e.g. 2024',
+      coverLabel: 'Cover Image',
+      coverUploadButton: 'Upload Cover',
+      coverRemoveButton: 'Remove',
+      coverFormatHint: 'JPEG, PNG or WebP. Max 5 MB.',
+      submitButton: 'Add to Library',
+      submittingButton: 'Adding...',
+      successMessage: 'Book added to your library!',
+      errorMessage: 'Failed to add book. Please try again.',
+      validationTitleRequired: 'Book title is required.',
+      validationAuthorRequired: 'Author name is required.',
+    },
+    status: {
+      read: 'Read',
+      reading: 'Reading',
+      wantToRead: 'Want to Read',
+    },
+    sort: {
+      recentlyAdded: 'Recently Added',
+      titleAZ: 'Title (A–Z)',
+      authorAZ: 'Author (A–Z)',
+      publicationYear: 'Publication Year',
     },
     footer: {
-      copyright: '© 2026 NU Digital Library. All rights reserved.',
+      attribution: 'NU Digital Library · by Nazov Ventures',
     },
   },
   tr: {
@@ -240,7 +341,7 @@ export const dictionaries: Record<Locale, Dictionary> = {
     },
     profile: {
       title: 'Profil ve Ayarlar',
-      subtitle: 'Hesap kimliğinizi, arayüz dilinizi ve kütüpane görünürlüğünüzü yönetin.',
+      subtitle: 'Hesap kimliğinizi, arayüz dilinizi ve kütüphane görünürlüğünüzü yönetin.',
       displayNameLabel: 'Görüntülenen Ad',
       displayNamePlaceholder: 'Adınızı veya tercih ettiğiniz unvanı girin',
       avatarLabel: 'Profil Avatarı',
@@ -268,23 +369,73 @@ export const dictionaries: Record<Locale, Dictionary> = {
       filterReading: 'Okunuyor',
       filterWantToRead: 'Okunacak',
       addBookButton: '+ Kitap Ekle',
-      addBookTooltip: 'Kitap ekleme yakında aktif olacaktır.',
+      addBookTooltip: 'Kişisel kütüphanenize kitap ekleyin.',
       emptyTitle: 'Dijital kütüphaneniz henüz boş',
-      emptySubtitle: 'Kitaplığınızı oluşturmaya başlamak için ilk kitabınızı tarayın veya ekleyin.',
+      emptySubtitle: 'Kişisel kitaplığınızı oluşturmaya başlamak için ilk kitabınızı ekleyin.',
+      searchPlaceholder: 'Başlığa veya yazara göre ara...',
+      sortLabel: 'Sıralama',
+      noResultsTitle: 'Aramanızla eşleşen kitap yok',
+      noResultsSubtitle: 'Aramanızı veya filtrelerinizi ayarlamayı deneyin.',
+      booksCount: 'kitap',
     },
-    shell: {
-      welcome: 'Dijital Kütüphane Mimarisi Aktif',
-      description:
-        'NU Dijital Kütüphane kimlik doğrulama, oturum yönetimi, profil ayarları ve kütüphane kabuğu çalışmaktadır.',
-      readStatus: 'Okundu',
-      readingStatus: 'Okunuyor',
-      wantToReadStatus: 'Okunacak',
-      systemHealth: 'Sistem Durumu',
-      environment: 'Ortam',
-      databaseStatus: 'Veritabanı Bağlantısı',
+    bookDetail: {
+      statusLabel: 'Okuma Durumu',
+      readDateLabel: 'Okunma Tarihi',
+      readDateEdit: 'Düzenle',
+      readDateSave: 'Kaydet',
+      readDateCancel: 'İptal',
+      publicationYearLabel: 'Yayın Yılı',
+      publisherLabel: 'Yayınevi',
+      isbnLabel: 'ISBN',
+      languageLabel: 'Dil',
+      descriptionLabel: 'Açıklama',
+      removeButton: 'Kütüphaneden Kaldır',
+      removeConfirmTitle: 'Bu kitap kaldırılsın mı?',
+      removeConfirmMessage: 'Bu kitap kişisel kütüphanenizden kaldırılacaktır. Kitap kaydı korunur.',
+      removeConfirmButton: 'Kaldır',
+      removeCancelButton: 'İptal',
+      removeSuccess: 'Kitap kütüphanenizden kaldırıldı.',
+      statusUpdateSuccess: 'Okuma durumu güncellendi.',
+      statusUpdateError: 'Okuma durumu güncellenemedi.',
+      readDateUpdateSuccess: 'Okunma tarihi güncellendi.',
+      readDateUpdateError: 'Okunma tarihi güncellenemedi.',
+      notFound: 'Kitap kütüphanenizde bulunamadı.',
+      backToLibrary: 'Kütüphaneye Dön',
+    },
+    addBook: {
+      title: 'Kitap Ekle',
+      subtitle: 'Kişisel kütüphanenize manuel olarak bir kitap ekleyin.',
+      titleLabel: 'Kitap Başlığı',
+      titlePlaceholder: 'Kitap başlığını girin',
+      authorLabel: 'Yazar',
+      authorPlaceholder: 'Yazar adını girin',
+      statusLabel: 'Okuma Durumu',
+      publicationYearLabel: 'Yayın Yılı',
+      publicationYearPlaceholder: 'ör. 2024',
+      coverLabel: 'Kapak Görseli',
+      coverUploadButton: 'Kapak Yükle',
+      coverRemoveButton: 'Kaldır',
+      coverFormatHint: 'JPEG, PNG veya WebP. Maksimum 5 MB.',
+      submitButton: 'Kütüphaneye Ekle',
+      submittingButton: 'Ekleniyor...',
+      successMessage: 'Kitap kütüphanenize eklendi!',
+      errorMessage: 'Kitap eklenemedi. Lütfen tekrar deneyin.',
+      validationTitleRequired: 'Kitap başlığı zorunludur.',
+      validationAuthorRequired: 'Yazar adı zorunludur.',
+    },
+    status: {
+      read: 'Okundu',
+      reading: 'Reading',
+      wantToRead: 'Okunacak',
+    },
+    sort: {
+      recentlyAdded: 'Son Eklenen',
+      titleAZ: 'Başlık (A–Z)',
+      authorAZ: 'Yazar (A–Z)',
+      publicationYear: 'Yayın Yılı',
     },
     footer: {
-      copyright: '© 2026 NU Dijital Kütüphane. Tüm hakları saklıdır.',
+      attribution: 'NU Digital Library · by Nazov Ventures',
     },
   },
 };

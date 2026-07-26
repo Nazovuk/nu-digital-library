@@ -19,7 +19,7 @@
 ## ADR-003: Supabase as Primary Backend (PostgreSQL, Auth, Storage)
 - **Status**: Decided & Verified in Phase 1
 - **Context**: Require a unified relational database, authentication system, storage service, and fine-grained authorization policies without managing custom infrastructure.
-- **Decision**: Use Supabase for PostgreSQL database (`mdobafhmqzalppqtwcui`), Supabase Auth for identity management, and Supabase Storage for cover image hosting. Enforce Row Level Security (RLS) across all tables.
+- **Decision**: Use Supabase for PostgreSQL database (`xysuysrxtogicwixjrqz`), Supabase Auth for identity management, and Supabase Storage for cover image hosting. Enforce Row Level Security (RLS) across all tables.
 - **Consequences**: Reduced backend boilerplate; declarative database security via SQL RLS policies; seamless client session handling.
 
 ---
@@ -73,7 +73,7 @@
 ---
 
 ## ADR-010: Internationalization (i18n) Preparedness
-- **Status**: Decided & Implemented in Phase 1 & Expanded in Phase 2
+- **Status**: Decided & Implemented in Phase 1 & Expanded in Phase 2 & Phase 3
 - **Context**: Product must support English (`en`) and Turkish (`tr`) from early releases.
 - **Decision**: Implemented a type-safe, lightweight dictionary strategy (`src/lib/utils/i18n.ts`) compatible with React 19 and Next.js 16 App Router RSC & Client Components without client bundle bloat or hydration mismatches.
 - **Consequences**: Zero-dependency i18n architecture ready for full multi-language translations in future phases.
@@ -84,7 +84,7 @@
 - **Status**: Decided & Applied in Phase 1
 - **Context**: Need to establish foundational database schema without deploying speculative tables prior to feature implementation.
 - **Decision**: Deployed `20260726000000_initial_schema.sql` containing `profiles` table, `handle_updated_at` trigger, `on_auth_user_created` trigger, and strict owner-only RLS policies.
-- **Consequences**: Clean foundation schema verified live on remote Supabase instance `mdobafhmqzalppqtwcui`.
+- **Consequences**: Clean foundation schema verified live on remote Supabase instance `xysuysrxtogicwixjrqz`.
 
 ---
 
@@ -100,7 +100,7 @@
 - **Status**: Decided & Executed in Phase 1 Security Incident Remediation
 - **Context**: Exposure of sensitive keys in logs requires immediate remediation, empirical revocation testing, and secure Keychain storage.
 - **Decision**:
-  1. Rotated database password via Supabase Management API (`PATCH /v1/projects/mdobafhmqzalppqtwcui/database/password`).
+  1. Rotated database password via Supabase Management API (`PATCH /v1/projects/xysuysrxtogicwixjrqz/database/password`).
   2. Stored replacement database password securely in macOS Keychain under service name `nu-digital-library-db-pass`.
   3. Enforced strict output redaction: no secret fragment, prefix, or hash may be logged or displayed.
   4. Updated local `.env.local` and Vercel Production/Preview environment variables automatically.
@@ -109,7 +109,7 @@
 ---
 
 ## ADR-014: Historical Read Date (`read_at`) Specification
-- **Status**: Decided in Phase 2 for Phase 3 Implementation
+- **Status**: Decided in Phase 2 & Implemented in Phase 3
 - **Context**: Need a simple historical date timestamp for books marked as `Read` without creating reading habit logs or calendar session tracking.
 - **Decision**: Add `read_at` (DATE nullable) to `user_library_entries`. Automatically default to addition date when added as `Read`, preserve historical `read_at` when status changes away from `Read`, reuse existing `read_at` if returned to `Read`, and allow manual edit/save.
 - **Consequences**: Clean historical timestamp without habit tracking or complex session logs.
@@ -124,3 +124,15 @@
   2. Implement dual-mode OTP/PKCE exchange in `src/app/auth/callback/route.ts` supporting both `token_hash` + `type` (`verifyOtp`) and `code` (`exchangeCodeForSession`).
   3. Enforce strict relative URL sanitization (`getSafeRedirectPath`) on `next` parameters.
 - **Consequences**: Exactly one header and footer rendered across all authenticated pages. Zero post-verification error screens.
+
+---
+
+## ADR-016: Atomic Security Definer RPC for Manual Book Ingestion & Global Table Revocation
+- **Status**: Decided & Implemented in Phase 3
+- **Context**: Prevent ordinary authenticated clients from inserting arbitrary data directly into global bibliographic tables (`books`, `authors`, `book_authors`).
+- **Decision**:
+  1. Revoke direct `INSERT`, `UPDATE`, `DELETE` access on `books`, `authors`, and `book_authors` from `authenticated` and `anon`.
+  2. Implement `add_manual_book_to_library` PostgreSQL RPC as a `SECURITY DEFINER` function with fixed search path (`SET search_path = public`).
+  3. Derive caller identity strictly from `auth.uid()`, rejecting unauthenticated execution.
+  4. Perform normalized author lookup/creation, book creation, `book_authors` junction link, and `user_library_entries` creation transactionally.
+- **Consequences**: Bulletproof DB security model where clients cannot contaminate global tables directly.

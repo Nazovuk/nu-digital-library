@@ -189,7 +189,7 @@ export default function SignInPage() {
 
       {/* Footer */}
       <footer className="w-full max-w-5xl mx-auto py-2 text-center text-xs text-slate-600">
-        {dict.footer.copyright}
+        {dict.footer.attribution}
       </footer>
     </>
   );

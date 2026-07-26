@@ -1,6 +1,6 @@
 # Current Project Status — NU Digital Library
 
-## Current Phase: Phase 2 Hotfix (Completed & Empirically Verified)
+## Current Phase: Phase 3 (Completed & Empirically Verified)
 
 ### Status Summary
 - **Phase 0 Status**: COMPLETED.
@@ -8,25 +8,24 @@
 - **Phase 1 Security Incident Remediation**: COMPLETED & EMPIRICALLY VERIFIED.
 - **Phase 2 Status**: COMPLETED & EMPIRICALLY VERIFIED.
 - **Phase 2 Hotfix**: COMPLETED & EMPIRICALLY VERIFIED.
-  - **Duplicate Header/Footer Fix**: Fixed component layout ownership. Root layout `src/app/layout.tsx` provides clean HTML/body wrapper; `src/app/(app)/layout.tsx` owns application `<Header data-testid="app-header">` and `<Footer data-testid="app-footer">` exactly once; `LibraryPage` and `ProfilePage` render zero duplicate layout elements.
-  - **Email Verification Callback Fix**: Updated `src/app/auth/callback/route.ts` to handle `token_hash` + `type` (`verifyOtp`) alongside `code` (`exchangeCodeForSession`). Added open redirect protection (`getSafeRedirectPath`). Added graceful handling for verified users without active session (`/sign-in?verified=true`) and invalid/expired links (`/sign-in?error=invalid_verification_link`).
-  - **Production UI Cleanup**: Removed internal development labels ("Phase 2 Protected Shell", "Coming in Phase 3") from production UI. Add Book button uses clean user-facing copy "+ Add Book" with accessible tooltip "Book adding will be available soon.".
-  - **Supabase Configuration Verification**: Verified production redirect callback URL (`https://nu-digital-library.vercel.app/auth/callback`) and localhost callback URL (`http://localhost:3000/auth/callback`).
-  - **Test Suite Verification**: Vitest unit/component suite passing 100% (19 tests). Playwright E2E suite passing 100% (14 tests). ESLint passing 0 errors/warnings. Next.js Turbopack build compiling cleanly.
+- **Phase 3 Status**: COMPLETED & EMPIRICALLY VERIFIED.
+  - **Database Migration & Security (CLI)**: Remote Supabase database migration (`20260726143000_phase3_manual_book_ingestion.sql`) pushed directly via `supabase db push`.
+  - **Atomic Security Definer RPC**: Direct client `INSERT`/`UPDATE`/`DELETE` revoked on global bibliographic tables (`books`, `authors`, `book_authors`). Authenticated users are granted `EXECUTE` only on `add_manual_book_to_library` RPC.
+  - **Manual Book Ingestion & Cover Upload**: Add Book page (`/library/new`) and form with manual entry, status selection, and secure image upload to `book-covers` Supabase Storage bucket.
+  - **Interactive Bookshelf Grid & Views**: `/library` updated with responsive grid (`BookGrid`), 2:3 aspect ratio cards (`BookCard`), status filter tabs (`StatusFilter`), debounced search (`SearchBar`), and sorting (`SortSelect`).
+  - **Book Detail & Read Date Controls**: `/library/[id]` page and client component (`BookDetailClient`) supporting reading status toggle, editable `read_at` date, and entry removal confirmation.
+  - **Branding Standard Compliance**: Header displays title only (`NU Digital Library`); single subtle footer attribution line (`NU Digital Library · by Nazov Ventures`).
+  - **Comprehensive Verification**: 26 Vitest unit and integration tests passing 100%. 16 Playwright E2E tests passing 100%. Next.js production build succeeded.
 
 ---
 
-## Hotfix Audit & Verification Summary Table
-| Issue / Requirement | Root Cause / Fix | Validation Result |
+## Phase 3 Audit & Verification Summary Table
+| Feature / Component | Implementation Details | Validation Result |
 | :--- | :--- | :--- |
-| Duplicate Header/Footer | Layout rendered in RootLayout & page files -> Moved to `(app)/layout.tsx` | Playwright DOM count test verified (`1 header, 1 footer`) |
-| Email Callback Error | `auth/callback` ignored `token_hash` & `type` -> Added `verifyOtp` & safe fallback | Vitest & Playwright E2E verified |
-| Open Redirect Risk | Unsanitized `next` parameter -> Added `getSafeRedirectPath` validator | Callback unit tests passing 100% |
-| Internal Phase Labels | Internal labels in UI -> Removed from i18n & pages | Production UI verified clean |
-| Automated Test Suite | Added layout & callback regression tests | 19 Vitest tests, 14 Playwright tests passing |
-
----
-
-## Next Intended Phase
-**Phase 3 — Multi-Modal Book Ingestion & Catalog Metadata**
-- Objectives: Implement barcode scan, cover camera scan, Google Books / Open Library search, manual entry form, status selection with default/edit `read_at` behavior, and duplicate handling.
+| Security Definer RPC | `add_manual_book_to_library` handles author lookup/insert, book creation, relationship, and user library entry atomically. | Verified via remote schema inspect & integration test suite |
+| Table Permission Revocation | `books`, `authors`, `book_authors` direct client write access revoked for `authenticated` and `anon`. | Verified via integration test suite |
+| Cover Upload & Storage RLS | Storage bucket `book-covers` created with MIME validation, 5MB limit, and owner path RLS. | Verified via server actions & storage policies |
+| Interactive Bookshelf | Responsive grid with status tabs, search, and sorting. | Verified via component tests & Playwright E2E |
+| Book Detail & Read Date | Editable `read_at` date, status toggle, and entry removal modal. | Verified via client component & E2E suite |
+| Branding Compliance | Header title only; subtle footer attribution line. | Unit tests & layout DOM checks passing 100% |
+| Verification Suite | Vitest unit/integration suite & Playwright E2E suite. | 26 Vitest tests passing, 16 Playwright E2E tests passing |

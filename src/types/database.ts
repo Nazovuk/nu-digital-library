@@ -39,6 +39,108 @@ export type Database = {
   }
   public: {
     Tables: {
+      authors: {
+        Row: {
+          created_at: string
+          id: string
+          name: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          name: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          name?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      book_authors: {
+        Row: {
+          author_id: string
+          author_order: number
+          book_id: string
+        }
+        Insert: {
+          author_id: string
+          author_order?: number
+          book_id: string
+        }
+        Update: {
+          author_id?: string
+          author_order?: number
+          book_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "book_authors_author_id_fkey"
+            columns: ["author_id"]
+            isOneToOne: false
+            referencedRelation: "authors"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "book_authors_book_id_fkey"
+            columns: ["book_id"]
+            isOneToOne: false
+            referencedRelation: "books"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      books: {
+        Row: {
+          cover_url: string | null
+          created_at: string
+          description: string | null
+          external_source_id: string | null
+          id: string
+          language: string | null
+          metadata_source: string
+          primary_isbn: string | null
+          publication_year: number | null
+          publisher: string | null
+          subtitle: string | null
+          title: string
+          updated_at: string
+        }
+        Insert: {
+          cover_url?: string | null
+          created_at?: string
+          description?: string | null
+          external_source_id?: string | null
+          id?: string
+          language?: string | null
+          metadata_source?: string
+          primary_isbn?: string | null
+          publication_year?: number | null
+          publisher?: string | null
+          subtitle?: string | null
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          cover_url?: string | null
+          created_at?: string
+          description?: string | null
+          external_source_id?: string | null
+          id?: string
+          language?: string | null
+          metadata_source?: string
+          primary_isbn?: string | null
+          publication_year?: number | null
+          publisher?: string | null
+          subtitle?: string | null
+          title?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       profiles: {
         Row: {
           avatar_url: string | null
@@ -72,15 +174,70 @@ export type Database = {
         }
         Relationships: []
       }
+      user_library_entries: {
+        Row: {
+          added_at: string
+          book_id: string
+          id: string
+          read_at: string | null
+          status: Database["public"]["Enums"]["book_status"]
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          added_at?: string
+          book_id: string
+          id?: string
+          read_at?: string | null
+          status?: Database["public"]["Enums"]["book_status"]
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          added_at?: string
+          book_id?: string
+          id?: string
+          read_at?: string | null
+          status?: Database["public"]["Enums"]["book_status"]
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "user_library_entries_book_id_fkey"
+            columns: ["book_id"]
+            isOneToOne: false
+            referencedRelation: "books"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "user_library_entries_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Views: {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      add_manual_book_to_library: {
+        Args: {
+          p_author_name: string
+          p_cover_url?: string
+          p_publication_year?: number
+          p_read_at?: string
+          p_status?: Database["public"]["Enums"]["book_status"]
+          p_title: string
+        }
+        Returns: string
+      }
     }
     Enums: {
-      [_ in never]: never
+      book_status: "read" | "reading" | "want_to_read"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -660,7 +817,9 @@ export const Constants = {
     Enums: {},
   },
   public: {
-    Enums: {},
+    Enums: {
+      book_status: ["read", "reading", "want_to_read"],
+    },
   },
   storage: {
     Enums: {
