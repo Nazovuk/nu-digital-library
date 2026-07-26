@@ -23,4 +23,16 @@ describe('Phase 3 i18n Dictionaries', () => {
     expect(dict.sort.recentlyAdded).toBe('Son Eklenen');
     expect(dict.footer.attribution).toBe('NU Digital Library · by Nazov Ventures');
   });
+
+  it('has exact Add Book button label without duplicated plus sign in English', () => {
+    const dict = getDictionary('en');
+    expect(dict.library.addBookButton).toBe('Add Book');
+    expect(dict.library.addBookButton).not.toContain('+');
+  });
+
+  it('has exact Add Book button label without duplicated plus sign in Turkish', () => {
+    const dict = getDictionary('tr');
+    expect(dict.library.addBookButton).toBe('Kitap Ekle');
+    expect(dict.library.addBookButton).not.toContain('+');
+  });
 });
