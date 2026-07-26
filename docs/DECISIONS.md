@@ -9,25 +9,25 @@
 ---
 
 ## ADR-002: Next.js (App Router) & TypeScript Core Stack
-- **Status**: Decided
+- **Status**: Decided & Verified in Phase 1
 - **Context**: Need a unified full-stack framework with React Server Components, server actions, robust SEO capabilities for shared public links, and strict type safety.
-- **Decision**: Standardise on Next.js (App Router) with strict TypeScript.
+- **Decision**: Standardise on Next.js (App Router, Next.js 16) with strict TypeScript.
 - **Consequences**: Simplified data fetching using server components; secure server-only execution for AI API keys; excellent Vercel deployment integration.
 
 ---
 
 ## ADR-003: Supabase as Primary Backend (PostgreSQL, Auth, Storage)
-- **Status**: Decided
+- **Status**: Decided & Verified in Phase 1
 - **Context**: Require a unified relational database, authentication system, storage service, and fine-grained authorization policies without managing custom infrastructure.
-- **Decision**: Use Supabase for PostgreSQL database, Supabase Auth for identity management, and Supabase Storage for cover image hosting. Enforce Row Level Security (RLS) across all tables.
+- **Decision**: Use Supabase for PostgreSQL database (`mdobafhmqzalppqtwcui`), Supabase Auth for identity management, and Supabase Storage for cover image hosting. Enforce Row Level Security (RLS) across all tables.
 - **Consequences**: Reduced backend boilerplate; declarative database security via SQL RLS policies; seamless client session handling.
 
 ---
 
 ## ADR-004: Vercel Deployment & GitHub Private Repository
-- **Status**: Decided
+- **Status**: Decided & Verified in Phase 1
 - **Context**: Application hosting requiring zero-downtime deployments, automatic preview environments, edge network distribution, and serverless API route execution.
-- **Decision**: Host source code in a GitHub private repository and deploy via Vercel continuous integration.
+- **Decision**: Host source code in a GitHub private repository (`nu-digital-library`) and deploy via Vercel continuous integration (`nu-digital-library.vercel.app`).
 - **Consequences**: Frictionless Next.js optimization; instant deployment pipeline on Git push; serverless function scalability.
 
 ---
@@ -73,7 +73,23 @@
 ---
 
 ## ADR-010: Internationalization (i18n) Preparedness
-- **Status**: Decided (Requires Implementation Validation in Phase 1-3)
+- **Status**: Decided & Implemented in Phase 1
 - **Context**: Product must support English (`en`) and Turkish (`tr`) from early releases.
-- **Decision**: Architect route structure and dictionary mappings to support locale switching.
-- **Validation Needed**: Select optimal Next.js i18n routing library (`next-intl` vs lightweight dictionary context) during Phase 1.
+- **Decision**: Implemented a type-safe, lightweight dictionary strategy (`src/lib/utils/i18n.ts`) compatible with React 19 and Next.js 16 App Router RSC & Client Components without client bundle bloat or hydration mismatches.
+- **Consequences**: Zero-dependency i18n architecture ready for full multi-language translations in future phases.
+
+---
+
+## ADR-011: Phase 1 Initial Schema & RLS Scope
+- **Status**: Decided & Applied in Phase 1
+- **Context**: Need to establish foundational database schema without deploying speculative tables prior to feature implementation.
+- **Decision**: Deployed `20260726000000_initial_schema.sql` containing `profiles` table, `handle_updated_at` trigger, `on_auth_user_created` trigger, and strict owner-only RLS policies.
+- **Consequences**: Clean foundation schema verified live on remote Supabase instance `mdobafhmqzalppqtwcui`.
+
+---
+
+## ADR-012: Environment Variable Validation & Service Role Protection
+- **Status**: Decided & Implemented in Phase 1
+- **Context**: Need robust type-safe environment variable checking without risking server secret exposure to client bundles.
+- **Decision**: Created `src/lib/validation/env.ts` using Zod. Public variables validated for client access, server-only variables (`SUPABASE_SERVICE_ROLE_KEY`) restricted via server guards and `createAdminClient` in `src/lib/supabase/admin.ts`.
+- **Consequences**: Guaranteed secret isolation and runtime validation.

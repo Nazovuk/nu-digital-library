@@ -1,42 +1,43 @@
 # Current Project Status — NU Digital Library
 
-## Current Phase: Phase 0 — Product & Architecture Specification
+## Current Phase: Phase 1 — Foundation and Cloud Integrations (Completed & Verified)
 
 ### Status Summary
 - **Phase 0 Status**: COMPLETED.
-- **Application Code**: 0 lines (No Next.js application initialized yet).
-- **Dependencies**: None installed.
-- **Cloud Infrastructure**: No Supabase or Vercel resources provisioned yet.
-- **Repository Integration**: Initialized local specification documentation.
+- **Phase 1 Status**: COMPLETED & VERIFIED.
+- **Application Code**: Next.js 16 (App Router) initialized with TypeScript strict mode, Tailwind CSS design system tokens, and accessible shell components.
+- **Dependencies**: Clean installation of Next.js, React 19, `@supabase/supabase-js`, `@supabase/ssr`, `zod`, `vitest`, `@testing-library/react`, `jsdom`, `@playwright/test`, `lucide-react`, `clsx`, `tailwind-merge`.
+- **Cloud Infrastructure**:
+  - **Supabase Project**: Created and linked (`mdobafhmqzalppqtwcui`, London `eu-west-2`). Initial database migration `20260726000000_initial_schema.sql` applied. TypeScript database types generated from remote schema (`src/types/database.ts`).
+  - **Vercel Deployment**: Created project `nu-digital-library` (`nazovuks-projects`). Production URL live at `https://nu-digital-library.vercel.app`. Environment variables (`NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`) configured across Production & Preview.
+  - **Live Verification**: Endpoint `/api/health` tested live on production returning `200 OK` (`{"status":"healthy","database":"connected"}`).
+- **Repository Integration**: Git initialized on `main` branch. 59 files committed.
 
 ---
 
-## Deliverables Completed in Phase 0
-- [x] `docs/PRODUCT.md` (Product Vision, Scope, Non-Goals, i18n Strategy)
-- [x] `docs/USER_FLOWS.md` (Step-by-step flows for acquisition, status, notes, sharing)
-- [x] `docs/SCREEN_SPECIFICATIONS.md` (15 screen specs, layouts, states, accessibility)
-- [x] `docs/ARCHITECTURE.md` (Tech stack, server boundaries, AI layer, caching, Sanity/Render rationale)
-- [x] `docs/DATABASE.md` (Normalized 3NF schema, tables, RLS policies, indexes)
-- [x] `docs/DESIGN_SYSTEM.md` (Visual principles, typography, layout, component rules, motion)
-- [x] `docs/AI_BEHAVIOUR.md` (Factuality rules, spoiler policy, JSON schemas, cost controls)
-- [x] `docs/SECURITY.md` (Auth boundaries, RLS policy rules, secret handling, note shielding)
-- [x] `docs/ROADMAP.md` (Phases 0-8 objectives, deliverables, acceptance criteria)
-- [x] `docs/DECISIONS.md` (ADR log covering stack, PWA, metadata fallback, privacy)
-- [x] `docs/TESTING.md` (Testing strategy covering unit, integration, scanner, RLS, accessibility)
-- [x] `AGENTS.md` (Strict instructions for future Antigravity AI sessions)
-- [x] `README.md` (Project overview, current status, documentation index)
-- [x] `.env.example` (Placeholder environment keys)
-- [x] `.gitignore` (Ignore rules for Next.js, Supabase, Vercel)
+## Deliverables Completed in Phase 1
+- [x] Initialized Next.js 16 App Router application in root preserving Phase 0 documentation (`AGENTS.md`, `README.md`, `docs/`).
+- [x] Established scalable project structure (`src/app`, `src/components`, `src/lib/supabase`, `src/lib/validation`, `src/lib/utils`, `src/types`, `supabase/migrations`, `tests/`).
+- [x] Built responsive application shell (Header with branding & secondary "by Nazov Ventures" attribution, Footer, Home page, Loading, Error, and 404 boundaries).
+- [x] Implemented type-safe English (`en`) and Turkish (`tr`) i18n dictionary architecture (`src/lib/utils/i18n.ts`).
+- [x] Created typed Zod environment validation (`src/lib/validation/env.ts`) distinguishing public and server-only secrets.
+- [x] Created Supabase client helpers (`client.ts`, `server.ts`, `middleware.ts`, `admin.ts` with strict server-only service-role isolation).
+- [x] Created server-side health check API route `/api/health` verifying database connectivity safely.
+- [x] Created & provisioned real Supabase project (`mdobafhmqzalppqtwcui` in `eu-west-2`).
+- [x] Applied initial migration (`profiles` table, `handle_updated_at` trigger, `on_auth_user_created` trigger, owner RLS policies).
+- [x] Generated TypeScript database types from live Supabase schema (`src/types/database.ts`).
+- [x] Created & linked Vercel project (`nu-digital-library`), configured production and preview environment variables, and deployed live to production (`https://nu-digital-library.vercel.app`).
+- [x] Configured testing framework: Vitest unit & component tests (5 passing), Playwright E2E smoke tests (2 passing across Desktop & Mobile viewports), `verify` script (`npm run lint && npm run typecheck && npm run test`).
+- [x] Created GitHub Actions CI workflow (`.github/workflows/ci.yml`).
 
 ---
 
 ## Next Intended Phase
-**Phase 1 — Foundation and Cloud Integrations**
-- Objectives: Initialize Next.js project codebase, set up Tailwind CSS design tokens, configure Supabase client/server helper packages, apply SQL database schema migration scripts.
+**Phase 2 — Authentication & Profiles**
+- Objectives: Build complete authentication UI (`/auth`), sign-up, sign-in, session management, password reset redirect flows, profile settings screen (`/profile`), and Supabase Auth route protection middleware.
 
 ---
 
 ## Unanswered Questions & Technical Risks
-1. **Camera Barcode Performance**: Testing browser-based barcode scanning accuracy across diverse mobile hardware and low-light environments.
-2. **Google Books Quota Restrictions**: Confirming rate-limit thresholds and smooth fallback transition to Open Library API under high lookup volumes.
-3. **Cover Image OCR Accuracy**: Evaluating AI vision accuracy on artistic or stylized typography on book cover images.
+1. **GitHub CLI Push Authentication**: Local Git branch `main` is committed and ready for push to private GitHub repository `nu-digital-library` once `gh auth login` or manual repository link is executed.
+2. **Camera Barcode Hardware Variance**: Planned testing for browser camera barcode decoding accuracy across mobile devices in Phase 5.
