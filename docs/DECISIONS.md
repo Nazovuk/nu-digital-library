@@ -73,7 +73,7 @@
 ---
 
 ## ADR-010: Internationalization (i18n) Preparedness
-- **Status**: Decided & Implemented in Phase 1
+- **Status**: Decided & Implemented in Phase 1 & Expanded in Phase 2
 - **Context**: Product must support English (`en`) and Turkish (`tr`) from early releases.
 - **Decision**: Implemented a type-safe, lightweight dictionary strategy (`src/lib/utils/i18n.ts`) compatible with React 19 and Next.js 16 App Router RSC & Client Components without client bundle bloat or hydration mismatches.
 - **Consequences**: Zero-dependency i18n architecture ready for full multi-language translations in future phases.
@@ -105,3 +105,11 @@
   3. Enforced strict output redaction: no secret fragment, prefix, or hash may be logged or displayed.
   4. Updated local `.env.local` and Vercel Production/Preview environment variables automatically.
 - **Consequences**: Empirical security verification enforced across all present and future development workflows.
+
+---
+
+## ADR-014: Historical Read Date (`read_at`) Specification
+- **Status**: Decided in Phase 2 for Phase 3 Implementation
+- **Context**: Need a simple historical date timestamp for books marked as `Read` without creating reading habit logs or calendar session tracking.
+- **Decision**: Add `read_at` (DATE nullable) to `user_library_entries`. Automatically default to addition date when added as `Read`, preserve historical `read_at` when status changes away from `Read`, reuse existing `read_at` if returned to `Read`, and allow manual edit/save.
+- **Consequences**: Clean historical timestamp without habit tracking or complex session logs.

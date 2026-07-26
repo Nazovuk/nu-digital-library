@@ -1,58 +1,71 @@
 # NU Digital Library
-*An AI-assisted personal digital library that records, organises, and helps users rediscover the books they have read, are reading, or want to read.*
 
-*(Optional attribution: by Nazov Ventures)*
+> **Your personal zero-entry digital bookshelf.**  
+> *by Nazov Ventures*
 
----
+[![Build & Verification CI](https://github.com/Nazovuk/nu-digital-library/actions/workflows/ci.yml/badge.svg)](https://github.com/Nazovuk/nu-digital-library/actions/workflows/ci.yml)
+[![Vercel Deployment](https://img.shields.io/badge/Vercel-Live-success)](https://nu-digital-library.vercel.app)
 
-## Current Project Status
-> [!NOTE]
-> **Phase 0 — Product & Architecture Specification Complete**.
-> No application code, dependencies, or cloud services have been initialized yet. Implementation commences in Phase 1.
+NU Digital Library is an AI-assisted personal digital library designed to record, organise, and help users rediscover the books they have read, are reading, or want to read.
 
 ---
 
-## Overview & Core Principles
-NU Digital Library is designed around minimal friction and maximum visual clarity. It eliminates manual cataloging effort through multi-modal acquisition (barcode camera scan, cover recognition, auto-suggest search) and automatic AI enrichment.
+## 🚀 Architectural Principles & Zero-Entry Philosophy
 
-### Non-Negotiable Product Rules
-- **No habit tracking** or reading speed metrics.
-- **No page progress** bars or calendar reading logs.
-- **No ratings** or public reviews.
-- **No gamification**, streaks, or badges.
-- **No social network** features or public feeds.
-- **Private notes by default**, strictly excluded from shared links.
-- **Single status assignment**: `Read`, `Reading`, or `Want to Read`.
+- **Near-Zero Manual Entry**: Multi-modal acquisition via camera barcode scan, cover camera scan, or live title/author search.
+- **Visual-First Bookshelf**: Clean, uncluttered layout centered around book cover art.
+- **Single-Status Workflow**: Every book belongs to exactly one status: `Read`, `Reading`, or `Want to Read`.
+- **Historical Read Date (`read_at`)**: Simple historical date timestamp for `Read` books. Defaults automatically to addition date; editable by the user. No habit tracking, calendars, or page progress counters.
+- **Strict Privacy**: Single-user personal library model with optional tokenized link sharing. Personal notes are strictly private.
+- **No Gamification**: Explicitly excludes page progress bars, streaks, daily goals, ratings, or social noise.
 
 ---
 
-## Documentation Map
+## 🛠️ Technology Stack
 
-All specifications are maintained in the [`docs/`](./docs) directory:
-
-| Document | Purpose |
-|---|---|
-| [`docs/PRODUCT.md`](./docs/PRODUCT.md) | Vision, target users, MVP scope, non-goals, functional matrix |
-| [`docs/USER_FLOWS.md`](./docs/USER_FLOWS.md) | Step-by-step user interaction flows & edge case handling |
-| [`docs/SCREEN_SPECIFICATIONS.md`](./docs/SCREEN_SPECIFICATIONS.md) | Complete 15 screen designs, layouts, states, accessibility |
-| [`docs/ARCHITECTURE.md`](./docs/ARCHITECTURE.md) | Tech stack, server boundaries, AI layer, caching, Sanity/Render rationale |
-| [`docs/DATABASE.md`](./docs/DATABASE.md) | Normalized database model, tables, keys, RLS security policies |
-| [`docs/DESIGN_SYSTEM.md`](./docs/DESIGN_SYSTEM.md) | Visual principles, typography, grid layout, component rules, motion |
-| [`docs/AI_BEHAVIOUR.md`](./docs/AI_BEHAVIOUR.md) | AI inputs, outputs, factuality rules, spoiler policy, cost control |
-| [`docs/SECURITY.md`](./docs/SECURITY.md) | Authentication boundaries, RLS rules, secret handling, note shielding |
-| [`docs/ROADMAP.md`](./docs/ROADMAP.md) | 8-phase execution roadmap with acceptance criteria |
-| [`docs/DECISIONS.md`](./docs/DECISIONS.md) | Architecture Decision Records (ADRs) |
-| [`docs/CURRENT_STATUS.md`](./docs/CURRENT_STATUS.md) | Real-time project status and risk tracker |
-| [`docs/TESTING.md`](./docs/TESTING.md) | Testing strategy across unit, integration, E2E, scanner, and RLS |
-| [`AGENTS.md`](./AGENTS.md) | Instructions and rules for AI pair programming sessions |
+- **Framework**: [Next.js 16 (App Router)](https://nextjs.org/) with React 19 & TypeScript Strict Mode.
+- **Styling**: Tailwind CSS & Lucide Icons.
+- **Backend & Database**: [Supabase](https://supabase.com/) PostgreSQL with Row Level Security (RLS).
+- **Authentication**: Supabase Auth with server-side cookie middleware.
+- **Storage**: Supabase Storage (`avatars` bucket).
+- **Hosting & CI**: [Vercel](https://vercel.com/) Continuous Deployment & GitHub Actions.
 
 ---
 
-## Intended Technical Stack
-- **Framework**: Next.js (App Router, React 19, TypeScript)
-- **Styling**: Tailwind CSS & Radix UI / shadcn/ui
-- **Backend & Database**: Supabase PostgreSQL with Row Level Security (RLS)
-- **Auth & Storage**: Supabase Auth & Storage
-- **Hosting**: Vercel
-- **Metadata APIs**: Google Books API (Primary), Open Library API (Fallback)
-- **AI Service**: Abstracted server-side adapter (Google Gemini API / OpenAI API)
+## 📊 Current Implementation Status
+
+- **Phase 0 (Documentation & Specifications)**: Completed.
+- **Phase 1 (Foundation & Cloud Integrations)**: Completed & Verified.
+- **Phase 1 Security Remediation**: Completed & Verified.
+- **Phase 2 (Authentication & Minimal Profile)**: Completed & Verified.
+  - Auth routes (`/sign-in`, `/sign-up`, `/forgot-password`, `/reset-password`, `/auth/callback`).
+  - Session management & server-side route protection.
+  - Minimal profile (`/profile` with display name, avatar storage, language `EN`/`TR`, visibility `Private`/`Public`).
+  - Protected empty library shell (`/library`).
+  - Read date (`read_at`) specifications integrated across all project documentation.
+
+---
+
+## 🧪 Testing & Verification
+
+Run local test suites:
+
+```bash
+# Unit & Component Tests
+npm run test
+
+# Linting Check
+npm run lint
+
+# TypeScript Compilation Check
+npm run build
+
+# End-to-End Playwright Tests
+npx playwright test
+```
+
+---
+
+## 📜 License
+
+© 2026 NU Digital Library by Nazov Ventures. All rights reserved.

@@ -32,8 +32,43 @@ export async function updateSession(request: NextRequest) {
     }
   );
 
-  // Refreshing auth session token if expired
-  await supabase.auth.getUser();
+  // Refresh auth session
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  const pathname = request.nextUrl.pathname;
+
+  const isProtectedPath =
+    pathname.startsWith('/library') || pathname.startsWith('/profile');
+
+  const isAuthPath =
+    pathname.startsWith('/sign-in') ||
+    pathname.startsWith('/sign-up') ||
+    pathname.startsWith('/forgot-password') ||
+    pathname.startsWith('/reset-password');
+
+  // 1. Unauthenticated users trying to access protected routes
+  if (!user && isProtectedPath) {
+    const url = request.nextUrl.clone();
+    url.pathname = '/sign-in';
+    url.searchParams.set('redirectTo', pathname);
+    return NextResponse.redirect(url);
+  }
+
+  // 2. Authenticated users trying to access auth pages
+  if (user && isAuthPath) {
+    const url = request.nextUrl.clone();
+    url.pathname = '/library';
+    return NextResponse.redirect(url);
+  }
+
+  // 3. Root path redirection
+  if (pathname === '/') {
+    const url = request.nextUrl.clone();
+    url.pathname = user ? '/library' : '/sign-in';
+    return NextResponse.redirect(url);
+  }
 
   return supabaseResponse;
 }

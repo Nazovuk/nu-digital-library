@@ -11,7 +11,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:e2e": "playwright test",
-    "db:types": "SUPABASE_TELEMETRY_DISABLED=1 npx supabase gen types typescript --local > src/types/database.ts",
+    "db:types": "SUPABASE_TELEMETRY_DISABLED=1 npx supabase gen types typescript --linked > src/types/database.ts",
     "verify": "npm run lint && npm run typecheck && npm run test"
   },
   "dependencies": {

@@ -17,7 +17,7 @@ Stores user profile attributes linked to Supabase Auth.
 - `full_name` (TEXT, Nullable)
 - `avatar_url` (TEXT, Nullable)
 - `is_public` (BOOLEAN, Default: `false`)
-- `preferred_language` (VARCHAR(5), Default: `'en'`) -- Supports `en`, `tr`
+- `preferred_language` (VARCHAR(5), Default: `'en'`, Check: `preferred_language IN ('en', 'tr')`)
 - `created_at` (TIMESTAMPTZ, Default: `NOW()`)
 - `updated_at` (TIMESTAMPTZ, Default: `NOW()`)
 
@@ -77,14 +77,22 @@ AI-generated and system topic tags.
   - Primary Key: `(book_id, tag_id)`
 
 ### 2.7 `user_library_entries`
-Maps a user to a book in their personal collection with status.
+Maps a user to a book in their personal collection with status and historical read date.
 - `id` (UUID, Primary Key, Default: `gen_random_uuid()`)
 - `user_id` (UUID, Foreign Key -> `profiles.id` ON DELETE CASCADE, Index)
 - `book_id` (UUID, Foreign Key -> `books.id` ON DELETE CASCADE, Index)
 - `status` (VARCHAR(20), NOT NULL, Check: `status IN ('READ', 'READING', 'WANT_TO_READ')`)
+- `read_at` (DATE, Nullable) -- Historical read date timestamp for 'READ' status
 - `created_at` (TIMESTAMPTZ, Default: `NOW()`)
 - `updated_at` (TIMESTAMPTZ, Default: `NOW()`)
 - Uniqueness Constraint: `UNIQUE(user_id, book_id)` (Prevents duplicate book entries)
+
+#### Read Date (`read_at`) Data Rules:
+1. `read_at` stores a date-only value (no time component).
+2. When a book is added directly with status `READ`, `read_at` automatically defaults to `CURRENT_DATE`.
+3. If a non-read book (`READING` or `WANT_TO_READ`) changes to `READ`, if `read_at` IS NULL, it defaults to `CURRENT_DATE`.
+4. If a book status changes away from `READ`, `read_at` is preserved (not deleted) to retain historical data.
+5. If the book status later returns to `READ`, the existing `read_at` is reused unless manually updated by the user.
 
 ### 2.8 `user_notes`
 Private notes attached to a user's library entry.

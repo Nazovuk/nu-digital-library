@@ -8,11 +8,11 @@ User interaction in NU Digital Library is designed around minimal friction and m
 ## 2. Comprehensive User Flows
 
 ### Flow 1: First-Time Registration & Onboarding
-1. User lands on the root URL (`/`). If unauthenticated, redirect to `/auth`.
-2. User chooses **Sign Up** (email/password or OAuth provider via Supabase Auth).
-3. Upon successful registration, Supabase creates the `profiles` record via database trigger.
-4. User is redirected to `/home` with an inviting empty state ("Welcome to NU Digital Library! Add your first book in seconds.").
-5. Quick action CTA button **"Add a Book"** is prominently displayed.
+1. User lands on the root URL (`/`). If unauthenticated, server middleware redirects to `/sign-in`.
+2. User chooses **Sign Up** (`/sign-up`) entering email, password, and password confirmation.
+3. Upon registration, Supabase Auth creates the user and database trigger creates the `profiles` record.
+4. If email confirmation is required, clear verification notice is displayed; once confirmed/authenticated, user lands on `/library`.
+5. User lands on `/library` featuring the polished empty bookshelf state ("Your digital library is empty. Scan or add your first book.").
 
 ### Flow 2: Adding a Book by Barcode / ISBN Scan
 1. User taps **"Add Book"** -> selects **"Scan Barcode"** on mobile/desktop camera view (`/add/scan-barcode`).
@@ -25,8 +25,9 @@ User interaction in NU Digital Library is designed around minimal friction and m
    - **If duplicate**: Triggers Flow 6 (Duplicate-Book Handling).
    - **If new**: Navigates to confirmation drawer/modal with pre-fetched metadata (cover, title, author, year).
 8. User selects status (`Read`, `Reading`, `Want to Read`) — defaults to `Want to Read`.
-9. User clicks **"Add to My Library"**.
-10. Background job triggers AI enrichment (category, tags, summary). User is returned to `/library` or `/book/[id]`.
+9. If status is `Read`, `read_at` automatically defaults to the addition date (no required date entry).
+10. User clicks **"Add to My Library"**.
+11. Background job triggers AI enrichment (category, tags, summary). User is returned to `/library` or `/book/[id]`.
 
 ### Flow 3: Adding a Book by Cover Scan
 1. User taps **"Add Book"** -> selects **"Scan Cover"** (`/add/scan-cover`).
@@ -36,7 +37,7 @@ User interaction in NU Digital Library is designed around minimal friction and m
 5. Endpoint queries Google Books / Open Library with extracted title/author/ISBN candidate.
 6. Returns top matching candidates ordered by confidence score.
 7. User verifies and selects the correct book match.
-8. User chooses status (`Read`, `Reading`, `Want to Read`) and clicks **"Save Book"**.
+8. User chooses status (`Read`, `Reading`, `Want to Read`) and clicks **"Save Book"**. If `Read`, `read_at` defaults to addition date.
 
 ### Flow 4: Adding a Book by Search (Title / Author)
 1. User taps **"Add Book"** -> enters text in search input (`/add/search`).
@@ -52,7 +53,7 @@ User interaction in NU Digital Library is designed around minimal friction and m
 1. User searches or scans, but no match is found (or user explicitly taps **"Enter Manually"**).
 2. Clean, minimal form renders (`/add/manual`):
    - **Required fields**: Title, Primary Author.
-   - **Optional fields**: ISBN, Publication Year, Language, Publisher, Cover Image Upload (or AI placeholder generator).
+   - **Optional fields**: ISBN, Publication Year, Language, Publisher, Cover Image Upload.
 3. User fills minimum details and selects Status (`Read`, `Reading`, `Want to Read`).
 4. User taps **"Save Manual Book"**.
 5. Custom book record is created and assigned to user's library.
@@ -68,10 +69,15 @@ User interaction in NU Digital Library is designed around minimal friction and m
      - **"Cancel"**.
 3. No duplicate database entry is created.
 
-### Flow 7: Selecting & Changing Book Status
+### Flow 7: Selecting & Changing Book Status and Historical Read Date (`read_at`)
 1. From any book card, detail page, or add drawer, status buttons are available: `Read` | `Reading` | `Want to Read`.
 2. Selecting a status performs an optimistic UI update and issues `PATCH /api/library/[id]/status`.
-3. Toast notification confirms update: *"Moved to 'Reading'"*.
+3. Read Date (`read_at`) rules:
+   - If a book is assigned status `Read` for the first time, `read_at` defaults to `CURRENT_DATE`.
+   - The user may later manually edit the `read_at` date from the book details screen (date-only, no time).
+   - If a book changes status away from `Read` (e.g. to `Reading`), the existing `read_at` value is preserved.
+   - If the book later returns to `Read`, the existing `read_at` date is reused.
+4. Toast notification confirms update: *"Moved to 'Reading'"*.
 
 ### Flow 8: Writing Personal Notes
 1. User opens Book Detail screen (`/book/[id]`).
@@ -99,14 +105,14 @@ User interaction in NU Digital Library is designed around minimal friction and m
 
 ### Flow 11: Sharing a Library or Status List
 1. User navigates to **Profile & Privacy Settings** (`/profile`).
-2. User toggles **"Public Profile & Library"** or selects specific shelf sharing (e.g., "Public 'Read' List").
+2. User toggles **"Library Visibility"** to `Public` (or generates shelf share links).
 3. System creates a unique slug or token URL (e.g. `nudigitallibrary.com/share/u/[username]` or `nudigitallibrary.com/share/list/[token]`).
 4. User copies link to share publicly.
 5. Anyone accessing the share link sees a clean, read-only bookshelf (Notes completely omitted).
 
 ### Flow 12: Making a Public Profile / Share Link Private Again
 1. User goes to `/profile` or opens book share settings.
-2. User clicks **"Revoke Link"** or toggles **"Public Profile"** to OFF.
+2. User clicks **"Revoke Link"** or toggles **"Library Visibility"** to `Private`.
 3. System updates database flag `is_public = false` or invalidates share token.
 4. Subsequent public visits return `404 Not Found` or `410 Gone`.
 

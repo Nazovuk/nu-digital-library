@@ -34,20 +34,27 @@ Optional supporting attribution: *by Nazov Ventures* (kept subtle and secondary 
 3. **Automated Metadata Retrieval**: Title, author(s), high-resolution cover image, description, ISBN, publication year, language, and publisher.
 4. **Automated Classification**: Main category assignment, optional subcategory, and useful AI-generated topic tags.
 5. **Single-Status Workflow**: Books are explicitly assigned to exactly one status: `Read`, `Reading`, or `Want to Read`.
-6. **Visual Library View**: Grid/Bookshelf view supporting status filters (`All`, `Read`, `Reading`, `Want to Read`), category/author filters, and sorting (`Recently Added`, `Title`, `Author`, `Publication Year`).
-7. **Book Details & AI Summary**: Comprehensive metadata display with concise AI-generated summary (spoiler-free by default for fiction).
-8. **Optional Personal Notes**: A single optional Markdown/plain text personal notes area per book, strictly private by default.
-9. **AI Recommendations**: Similar-book recommendations with brief explanations of why each book was suggested, plus list of other works by the same author.
-10. **Controlled Sharing**: Tokenized public link generation for an individual book, a status list, or a full public profile. Personal notes are strictly excluded from shared payloads.
-11. **Responsive Web & PWA**: Seamless operation across desktop and mobile devices with PWA installation support.
-12. **Internationalization Readiness**: Architectural architecture ready for multi-language support (starting with English `en` and Turkish `tr`).
+6. **Read Date Historical Timestamp (`read_at`)**:
+   - Books with status `Read` may have a `read_at` date.
+   - When added directly with status `Read`, `read_at` automatically defaults to the addition date without forcing manual input.
+   - The user may later manually edit and save the date (date-only, no time).
+   - Changing status away from `Read` preserves historical `read_at` data; returning to `Read` reuses existing `read_at`.
+   - Shown only for `Read` books with locale-aware formatting (`en` and `tr`).
+   - *Note*: Specification & database model updated in Phase 2; actual CRUD behavior implemented in Phase 3.
+7. **Visual Library View**: Grid/Bookshelf view supporting status filters (`All`, `Read`, `Reading`, `Want to Read`), category/author filters, and sorting (`Recently Added`, `Title`, `Author`, `Publication Year`).
+8. **Book Details & AI Summary**: Comprehensive metadata display with concise AI-generated summary (spoiler-free by default for fiction).
+9. **Optional Personal Notes**: A single optional Markdown/plain text personal notes area per book, strictly private by default.
+10. **AI Recommendations**: Similar-book recommendations with brief explanations of why each book was suggested, plus list of other works by the same author.
+11. **Controlled Sharing**: Tokenized public link generation for an individual book, a status list, or a full public profile. Personal notes are strictly excluded from shared payloads.
+12. **Responsive Web & PWA**: Seamless operation across desktop and mobile devices with PWA installation support.
+13. **Internationalization**: System localization for English (`en`) and Turkish (`tr`).
 
 ---
 
 ## 5. Explicit Non-Goals (Non-Negotiable Rules)
 - **NO Habit/Productivity Tracking**: No reading speed metrics, daily page counters, or reading time logs.
 - **NO Page Progress**: No "page 142 of 350" progress bars or percentage trackers.
-- **NO Start or Finish Dates**: No reading logs tied to calendar start/end timestamps.
+- **NO Reading Session Logs**: No calendar reading-session logs, reading start-date tracking, or finish-date workflows (simple historical `read_at` date timestamp only).
 - **NO Ratings or Reviews**: No 5-star ratings or public text reviews.
 - **NO Reading Goals or Gamification**: No yearly goal badges, reading streaks, challenges, or points.
 - **NO Social Network Features**: No direct messaging, user follow graphs, activity feeds, comments, or public likes.
@@ -67,6 +74,7 @@ Optional supporting attribution: *by Nazov Ventures* (kept subtle and secondary 
 | FR-05 | Ingestion | Provide manual fallback input form for unlisted titles | MVP |
 | FR-06 | Metadata | Automatically populate title, author, cover, description, ISBN, year, publisher, language | MVP |
 | FR-07 | Status | Assign one status (`Read`, `Reading`, `Want to Read`) and switch statuses instantly | MVP |
+| FR-07b | Read Date | Optional historical `read_at` date for `Read` books with auto-default and edit support | MVP (Phase 3) |
 | FR-08 | AI | Generate main category, optional subcategory, and 3-5 topic tags | MVP |
 | FR-09 | AI | Generate concise, spoiler-free book summary (fiction spoiler flag respected) | MVP |
 | FR-10 | AI | Generate 3-5 similar book recommendations with concise justification | MVP |
@@ -74,7 +82,7 @@ Optional supporting attribution: *by Nazov Ventures* (kept subtle and secondary 
 | FR-12 | Notes | Provide private personal notes text area per user library item | MVP |
 | FR-13 | Sharing | Generate read-only public share links for single books, lists, or profiles | MVP |
 | FR-14 | PWA | Support offline shell, install prompt, and responsive viewport sizing | MVP |
-| FR-15 | i18n | System localization architecture ready for English and Turkish | Post-MVP Enablement |
+| FR-15 | i18n | System localization for English and Turkish | MVP |
 
 ---
 

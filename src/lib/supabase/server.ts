@@ -1,4 +1,4 @@
-import { createServerClient } from '@supabase/ssr';
+import { createServerClient as supabaseCreateServerClient } from '@supabase/ssr';
 import { cookies } from 'next/headers';
 import { Database } from '@/types/database';
 import { getPublicEnv } from '@/lib/validation/env';
@@ -7,7 +7,7 @@ export async function createClient() {
   const cookieStore = await cookies();
   const env = getPublicEnv();
 
-  return createServerClient<Database>(
+  return supabaseCreateServerClient<Database>(
     env.NEXT_PUBLIC_SUPABASE_URL,
     env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
     {
@@ -28,3 +28,5 @@ export async function createClient() {
     }
   );
 }
+
+export const createServerClient = createClient;

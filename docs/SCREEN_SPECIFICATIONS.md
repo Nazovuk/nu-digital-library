@@ -6,15 +6,15 @@ Every screen in NU Digital Library is clean, spacious, visual-first, and book-co
 
 ---
 
-## 1. Authentication (`/auth`)
+## 1. Authentication (`/sign-in`, `/sign-up`, `/forgot-password`, `/reset-password`)
 - **Purpose**: Authenticate returning users or onboard new users securely.
 - **Content Hierarchy**:
   1. Brand header: NU Digital Library (*by Nazov Ventures* attribution, subtle).
   2. Minimalist form (Email, Password, Sign In / Sign Up toggle).
-  3. OAuth single-click button (Google / GitHub via Supabase Auth).
+  3. Form validation messages & inline status banners.
 - **Primary Action**: "Sign In" / "Create Account".
 - **Secondary Actions**: "Forgot Password?", "Toggle Sign Up / Sign In".
-- **Desktop Layout**: Centered card floating over ambient dark/light background with book cover subtle collage background.
+- **Desktop Layout**: Centered card floating over ambient dark background.
 - **Mobile Layout**: Full-screen layout with top brand logo and bottom-anchored auth controls.
 - **Loading State**: Form buttons show inline spinner; inputs disabled during auth check.
 - **Empty State**: N/A.
@@ -45,15 +45,16 @@ Every screen in NU Digital Library is clean, spacious, visual-first, and book-co
 ## 3. My Library (`/library`)
 - **Purpose**: Full searchable, filterable visual bookshelf.
 - **Content Hierarchy**:
-  1. Search & Filter Bar: Text query filter, Status tabs (`All`, `Read`, `Reading`, `Want to Read`), Dropdowns (Category, Subcategory, Author), Sort selector (`Recently Added`, `Title`, `Author`, `Publication Year`).
-  2. View Switcher: Cover Grid View vs. Compact Detail View.
-  3. Main Bookshelf Display (Grid of book covers with status badges).
+  1. Header Bar: Navigation links (`My Library`, `Profile`), Language Switcher (`EN`/`TR`), Sign Out action.
+  2. Heading: *"My Library"* / *"Kütüphanem"*.
+  3. Status Tabs: `All`, `Read`, `Reading`, `Want to Read`.
+  4. Bookshelf Display (Grid of book covers with status badges).
 - **Primary Action**: Tap book cover to open Book Details.
 - **Secondary Actions**: Quick status change on cover hover/long-press.
 - **Desktop Layout**: Filter bar sticky at top, 4 to 6 column cover grid with hover tilt effect.
 - **Mobile Layout**: Filter bar with horizontal scroll pills; 2 to 3 column cover grid.
 - **Loading State**: Grid of 12 skeleton card rectangles pulsing smoothly.
-- **Empty State**: Filter-specific empty states (e.g. *"You have no books marked 'Reading'. Tap '+' to add one."*).
+- **Empty State**: Warm polished empty state: *"Your digital library is empty. Scan or add your first book."*
 - **Error State**: Full screen error alert with "Reload Library" CTA.
 - **Accessibility**: ARIA tabs for status filters, grid keyboard navigation, filter live-regions.
 
@@ -148,16 +149,17 @@ Every screen in NU Digital Library is clean, spacious, visual-first, and book-co
 ---
 
 ## 9. Book Details Screen (`/book/[id]`)
-- **Purpose**: Complete view of a book in user's library with metadata, AI summary, personal notes, and recommendations.
+- **Purpose**: Complete view of a book in user's library with metadata, AI summary, personal notes, read date, and recommendations.
 - **Content Hierarchy**:
   1. Hero Header: Large crisp book cover, Title, Author(s), Status Pill selector (`Read` | `Reading` | `Want to Read`), Share button.
-  2. Metadata strip: Year, Publisher, Language, ISBN, Main Category, Subcategory, AI Topic Tags.
-  3. **Concise AI Summary**: Spoiler-free badge, 2-3 paragraph summary.
-  4. **Personal Notes Area**: Private Markdown/text area with auto-save.
-  5. **AI Recommendations**: Related books carousel with rationale.
-  6. **More by Author**: Author catalog row.
-  7. Footer Actions: Remove from Library.
-- **Primary Action**: Status dropdown selection & Personal Notes auto-save.
+  2. Historical Read Date (`read_at`): Displayed only for books with status `Read` (locale-aware date format, with edit & save action).
+  3. Metadata strip: Year, Publisher, Language, ISBN, Main Category, Subcategory, AI Topic Tags.
+  4. **Concise AI Summary**: Spoiler-free badge, 2-3 paragraph summary.
+  5. **Personal Notes Area**: Private Markdown/text area with auto-save.
+  6. **AI Recommendations**: Related books carousel with rationale.
+  7. **More by Author**: Author catalog row.
+  8. Footer Actions: Remove from Library.
+- **Primary Action**: Status dropdown selection, Read Date edit, & Personal Notes auto-save.
 - **Secondary Actions**: Share Book, Delete Book.
 - **Desktop Layout**: Two-column layout (Left: Sticky large cover art & status pill; Right: Metadata, AI summary, Notes, Recommendations).
 - **Mobile Layout**: Single vertical scrolling page starting with cover hero header.
@@ -208,21 +210,17 @@ Every screen in NU Digital Library is clean, spacious, visual-first, and book-co
 ## 12. Profile & Privacy Settings (`/profile`)
 - **Purpose**: Manage account identity, app theme, privacy controls, and data exports.
 - **Content Hierarchy**:
-  1. Account Details (Email, Name/Username).
-  2. **Privacy Controls**:
-     - Public Profile Toggle (ON/OFF).
-     - Active Shared Links manager (with Revoke buttons).
-     - Personal Notes Privacy Confirmation (*"Notes are strictly private"*).
-  3. App Preferences: Theme selection (System / Dark / Light), Language (`English` / `Türkçe`).
-  4. Data Export & Account Deletion.
-- **Primary Action**: Save Privacy & Preferences.
-- **Secondary Actions**: "Revoke Share Link", "Export Library (JSON/CSV)", "Delete Account".
-- **Desktop Layout**: Tabbed or sectioned settings layout.
-- **Mobile Layout**: Vertical settings menu list.
+  1. Account Details: Display Name (`full_name`), Avatar upload/change/remove (`avatar_url`).
+  2. App Preferences: Language (`English` / `Türkçe`).
+  3. **Privacy Controls**: Library Visibility (`Private` / `Public`).
+- **Primary Action**: Save Profile Changes.
+- **Secondary Actions**: Avatar Upload, Avatar Remove.
+- **Desktop Layout**: Single-column centered form cards with clear section headers.
+- **Mobile Layout**: Vertical stacked settings cards.
 - **Loading State**: Form save spinner.
 - **Empty State**: N/A.
 - **Error State**: Inline alert for setting save failures.
-- **Accessibility**: Toggle switches with explicit `aria-checked` states.
+- **Accessibility**: Toggle controls with explicit `aria-checked` states.
 
 ---
 
