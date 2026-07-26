@@ -2,41 +2,51 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { createBrowserClient } from '@/lib/supabase/client';
 import { getDictionary, type Locale } from '@/lib/utils/i18n';
 import { BookOpen, AlertCircle, CheckCircle2, Loader2 } from 'lucide-react';
 
-export default function ForgotPasswordPage() {
+export default function ResetPasswordPage() {
+  const router = useRouter();
+
   const [locale, setLocale] = useState<Locale>('en');
-  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
   const dict = getDictionary(locale);
 
-  const handleSendReset = async (e: React.FormEvent) => {
+  const handleUpdatePassword = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg(null);
     setSuccessMsg(null);
 
-    if (!email || !email.includes('@')) {
-      setErrorMsg(dict.auth.invalidEmailError);
+    if (!password || password.length < 6) {
+      setErrorMsg(dict.auth.shortPasswordError);
+      return;
+    }
+    if (password !== confirmPassword) {
+      setErrorMsg(dict.auth.passwordMismatchError);
       return;
     }
 
     setLoading(true);
     try {
       const supabase = createBrowserClient();
-      const origin = typeof window !== 'undefined' ? window.location.origin : '';
-      const { error } = await supabase.auth.resetPasswordForEmail(email, {
-        redirectTo: `${origin}/reset-password`,
+      const { error } = await supabase.auth.updateUser({
+        password,
       });
 
       if (error) {
         setErrorMsg(error.message || dict.auth.generalAuthError);
       } else {
-        setSuccessMsg(dict.auth.resetEmailSentSuccess);
+        setSuccessMsg(dict.auth.passwordUpdatedSuccess);
+        setTimeout(() => {
+          router.push('/library');
+        }, 1500);
       }
     } catch {
       setErrorMsg(dict.auth.generalAuthError);
@@ -46,7 +56,7 @@ export default function ForgotPasswordPage() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col justify-between p-4 sm:p-6 md:p-8 selection:bg-amber-500/30">
+    <>
       <header className="w-full max-w-5xl mx-auto flex items-center justify-between py-2">
         <div className="flex items-center gap-2">
           <BookOpen className="w-6 h-6 text-amber-500" />
@@ -79,9 +89,9 @@ export default function ForgotPasswordPage() {
         <div className="bg-slate-900/70 backdrop-blur-md border border-slate-800/80 rounded-2xl p-6 sm:p-8 shadow-2xl space-y-6">
           <div className="space-y-2 text-center">
             <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-100">
-              {dict.auth.forgotPasswordTitle}
+              {dict.auth.resetPasswordTitle}
             </h1>
-            <p className="text-sm text-slate-400">{dict.auth.forgotPasswordSubtitle}</p>
+            <p className="text-sm text-slate-400">{dict.auth.resetPasswordSubtitle}</p>
           </div>
 
           {errorMsg && (
@@ -97,18 +107,34 @@ export default function ForgotPasswordPage() {
               <span>{successMsg}</span>
             </div>
           ) : (
-            <form onSubmit={handleSendReset} className="space-y-4" noValidate>
+            <form onSubmit={handleUpdatePassword} className="space-y-4" noValidate>
               <div className="space-y-1.5">
-                <label htmlFor="email" className="block text-xs font-medium text-slate-300">
-                  {dict.auth.emailLabel}
+                <label htmlFor="password" className="block text-xs font-medium text-slate-300">
+                  {dict.auth.passwordLabel}
                 </label>
                 <input
-                  id="email"
-                  type="email"
+                  id="password"
+                  type="password"
                   required
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="reader@example.com"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="••••••••"
+                  disabled={loading}
+                  className="w-full px-3.5 py-2.5 bg-slate-950/80 border border-slate-800 rounded-xl text-slate-100 placeholder:text-slate-600 focus:outline-none focus:ring-2 focus:ring-amber-500/50 focus:border-amber-500/50 transition-all text-sm disabled:opacity-50"
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <label htmlFor="confirmPassword" className="block text-xs font-medium text-slate-300">
+                  {dict.auth.confirmPasswordLabel}
+                </label>
+                <input
+                  id="confirmPassword"
+                  type="password"
+                  required
+                  value={confirmPassword}
+                  onChange={(e) => setConfirmPassword(e.target.value)}
+                  placeholder="••••••••"
                   disabled={loading}
                   className="w-full px-3.5 py-2.5 bg-slate-950/80 border border-slate-800 rounded-xl text-slate-100 placeholder:text-slate-600 focus:outline-none focus:ring-2 focus:ring-amber-500/50 focus:border-amber-500/50 transition-all text-sm disabled:opacity-50"
                 />
@@ -122,10 +148,10 @@ export default function ForgotPasswordPage() {
                 {loading ? (
                   <>
                     <Loader2 className="w-4 h-4 animate-spin" />
-                    <span>{dict.auth.sendResetLinkButton}...</span>
+                    <span>{dict.auth.updatePasswordButton}...</span>
                   </>
                 ) : (
-                  <span>{dict.auth.sendResetLinkButton}</span>
+                  <span>{dict.auth.updatePasswordButton}</span>
                 )}
               </button>
             </form>
@@ -145,6 +171,6 @@ export default function ForgotPasswordPage() {
       <footer className="w-full max-w-5xl mx-auto py-2 text-center text-xs text-slate-600">
         {dict.footer.copyright}
       </footer>
-    </div>
+    </>
   );
 }

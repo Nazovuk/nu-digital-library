@@ -1,9 +1,9 @@
 import { render, screen, fireEvent } from '@testing-library/react';
 import { describe, it, expect, vi } from 'vitest';
-import SignInPage from '../../src/app/sign-in/page';
-import SignUpPage from '../../src/app/sign-up/page';
-import ForgotPasswordPage from '../../src/app/forgot-password/page';
-import ResetPasswordPage from '../../src/app/reset-password/page';
+import SignInPage from '../../src/app/(auth)/sign-in/page';
+import SignUpPage from '../../src/app/(auth)/sign-up/page';
+import ForgotPasswordPage from '../../src/app/(auth)/forgot-password/page';
+import ResetPasswordPage from '../../src/app/(auth)/reset-password/page';
 
 // Mock Next.js navigation
 vi.mock('next/navigation', () => ({

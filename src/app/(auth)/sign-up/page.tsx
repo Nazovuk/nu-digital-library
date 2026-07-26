@@ -56,7 +56,7 @@ export default function SignUpPage() {
         setErrorMsg(error.message || dict.auth.generalAuthError);
         setLoading(false);
       } else if (data.session) {
-        // Immediate session granted (email confirmation disabled or auto-confirmed)
+        // Immediate session granted
         router.push('/library');
         router.refresh();
       } else {
@@ -71,8 +71,7 @@ export default function SignUpPage() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col justify-between p-4 sm:p-6 md:p-8 selection:bg-amber-500/30">
-      {/* Header */}
+    <>
       <header className="w-full max-w-5xl mx-auto flex items-center justify-between py-2">
         <div className="flex items-center gap-2">
           <BookOpen className="w-6 h-6 text-amber-500" />
@@ -101,7 +100,6 @@ export default function SignUpPage() {
         </div>
       </header>
 
-      {/* Main Container */}
       <main className="w-full max-w-md mx-auto my-auto py-8">
         <div className="bg-slate-900/70 backdrop-blur-md border border-slate-800/80 rounded-2xl p-6 sm:p-8 shadow-2xl space-y-6">
           <div className="space-y-2 text-center">
@@ -216,10 +214,9 @@ export default function SignUpPage() {
         </div>
       </main>
 
-      {/* Footer */}
       <footer className="w-full max-w-5xl mx-auto py-2 text-center text-xs text-slate-600">
         {dict.footer.copyright}
       </footer>
-    </div>
+    </>
   );
 }

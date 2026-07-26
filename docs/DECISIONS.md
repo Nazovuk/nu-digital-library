@@ -113,3 +113,14 @@
 - **Context**: Need a simple historical date timestamp for books marked as `Read` without creating reading habit logs or calendar session tracking.
 - **Decision**: Add `read_at` (DATE nullable) to `user_library_entries`. Automatically default to addition date when added as `Read`, preserve historical `read_at` when status changes away from `Read`, reuse existing `read_at` if returned to `Read`, and allow manual edit/save.
 - **Consequences**: Clean historical timestamp without habit tracking or complex session logs.
+
+---
+
+## ADR-015: Single Layout Ownership & Dual-OTP Callback Verification
+- **Status**: Decided in Phase 2 Hotfix
+- **Context**: Header and footer rendered twice on authenticated pages due to root layout duplication. Email verification links landed on error page due to missing `token_hash` OTP exchange handling and open-redirect vulnerability in callback route.
+- **Decision**:
+  1. Transfer application `<Header>` and `<Footer>` ownership exclusively to `src/app/(app)/layout.tsx`. Remove layout elements from RootLayout and individual page components.
+  2. Implement dual-mode OTP/PKCE exchange in `src/app/auth/callback/route.ts` supporting both `token_hash` + `type` (`verifyOtp`) and `code` (`exchangeCodeForSession`).
+  3. Enforce strict relative URL sanitization (`getSafeRedirectPath`) on `next` parameters.
+- **Consequences**: Exactly one header and footer rendered across all authenticated pages. Zero post-verification error screens.

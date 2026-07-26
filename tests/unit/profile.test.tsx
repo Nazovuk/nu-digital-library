@@ -1,6 +1,6 @@
 import { render, screen, fireEvent } from '@testing-library/react';
 import { describe, it, expect, vi } from 'vitest';
-import ProfilePage from '../../src/app/profile/page';
+import ProfilePage from '../../src/app/(app)/profile/page';
 import { Header } from '../../src/components/layout/header';
 
 // Mock Next.js navigation

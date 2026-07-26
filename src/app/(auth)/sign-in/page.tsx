@@ -5,12 +5,15 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { createBrowserClient } from '@/lib/supabase/client';
 import { getDictionary, type Locale } from '@/lib/utils/i18n';
-import { BookOpen, AlertCircle, Loader2 } from 'lucide-react';
+import { BookOpen, AlertCircle, CheckCircle2, Loader2 } from 'lucide-react';
 
 export default function SignInPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const redirectTo = searchParams.get('redirectTo') || '/library';
+
+  const verifiedParam = searchParams.get('verified') === 'true';
+  const errorParam = searchParams.get('error');
 
   const [locale, setLocale] = useState<Locale>('en');
   const [email, setEmail] = useState('');
@@ -55,7 +58,7 @@ export default function SignInPage() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col justify-between p-4 sm:p-6 md:p-8 selection:bg-amber-500/30">
+    <>
       {/* Header Attribution & Language Switcher */}
       <header className="w-full max-w-5xl mx-auto flex items-center justify-between py-2">
         <div className="flex items-center gap-2">
@@ -94,6 +97,20 @@ export default function SignInPage() {
             </h1>
             <p className="text-sm text-slate-400">{dict.auth.signInSubtitle}</p>
           </div>
+
+          {verifiedParam && !errorMsg && (
+            <div className="bg-emerald-500/10 border border-emerald-500/30 rounded-xl p-3.5 flex items-start gap-3 text-emerald-400 text-sm">
+              <CheckCircle2 className="w-5 h-5 shrink-0 mt-0.5" />
+              <span>{dict.auth.verificationSuccessNotice}</span>
+            </div>
+          )}
+
+          {errorParam && !errorMsg && (
+            <div className="bg-red-500/10 border border-red-500/30 rounded-xl p-3.5 flex items-start gap-3 text-red-400 text-sm">
+              <AlertCircle className="w-5 h-5 shrink-0 mt-0.5" />
+              <span>{dict.auth.invalidVerificationLinkError}</span>
+            </div>
+          )}
 
           {errorMsg && (
             <div className="bg-red-500/10 border border-red-500/30 rounded-xl p-3.5 flex items-start gap-3 text-red-400 text-sm">
@@ -174,6 +191,6 @@ export default function SignInPage() {
       <footer className="w-full max-w-5xl mx-auto py-2 text-center text-xs text-slate-600">
         {dict.footer.copyright}
       </footer>
-    </div>
+    </>
   );
 }

@@ -38,6 +38,8 @@ export interface Dictionary {
     needAccountLink: string;
     verificationNoticeTitle: string;
     verificationNoticeMessage: string;
+    verificationSuccessNotice: string;
+    invalidVerificationLinkError: string;
     passwordMismatchError: string;
     invalidEmailError: string;
     shortPasswordError: string;
@@ -75,7 +77,7 @@ export interface Dictionary {
     filterReading: string;
     filterWantToRead: string;
     addBookButton: string;
-    addBookComingSoon: string;
+    addBookTooltip: string;
     emptyTitle: string;
     emptySubtitle: string;
   };
@@ -108,7 +110,7 @@ export const dictionaries: Record<Locale, Dictionary> = {
       signIn: 'Sign In',
       signUp: 'Sign Up',
       signOut: 'Sign Out',
-      status: 'Phase 2 Active',
+      status: 'Active',
     },
     auth: {
       signInTitle: 'Welcome back',
@@ -132,6 +134,8 @@ export const dictionaries: Record<Locale, Dictionary> = {
       verificationNoticeTitle: 'Check your email',
       verificationNoticeMessage:
         'We sent a confirmation link to your email address. Please click the link to verify your account.',
+      verificationSuccessNotice: 'Your email address has been verified successfully. Please sign in.',
+      invalidVerificationLinkError: 'Verification link is invalid or has expired.',
       passwordMismatchError: 'Passwords do not match.',
       invalidEmailError: 'Please enter a valid email address.',
       shortPasswordError: 'Password must be at least 6 characters.',
@@ -169,14 +173,14 @@ export const dictionaries: Record<Locale, Dictionary> = {
       filterReading: 'Reading',
       filterWantToRead: 'Want to Read',
       addBookButton: '+ Add Book',
-      addBookComingSoon: '+ Add Book (Coming in Phase 3)',
+      addBookTooltip: 'Book adding will be available soon.',
       emptyTitle: 'Your digital library is empty',
       emptySubtitle: 'Scan or add your first book to start building your bookshelf.',
     },
     shell: {
-      welcome: 'Phase 2 Architecture Active',
+      welcome: 'Digital Library Architecture Operational',
       description:
-        'NU Digital Library Phase 2 authentication, session management, profile settings, and library shell are operational.',
+        'NU Digital Library authentication, session management, profile settings, and bookshelf shell are operational.',
       readStatus: 'Read',
       readingStatus: 'Reading',
       wantToReadStatus: 'Want to Read',
@@ -201,7 +205,7 @@ export const dictionaries: Record<Locale, Dictionary> = {
       signIn: 'Giriş Yap',
       signUp: 'Kayıt Ol',
       signOut: 'Çıkış Yap',
-      status: 'Aşama 2 Aktif',
+      status: 'Aktif',
     },
     auth: {
       signInTitle: 'Tekrar hoş geldiniz',
@@ -225,6 +229,8 @@ export const dictionaries: Record<Locale, Dictionary> = {
       verificationNoticeTitle: 'E-postanızı kontrol edin',
       verificationNoticeMessage:
         'E-posta adresinize bir doğrulama bağlantısı gönderdik. Hesabınızı doğrulamak için lütfen bağlantıya tıklayın.',
+      verificationSuccessNotice: 'E-posta adresiniz başarıyla doğrulandı. Lütfen giriş yapın.',
+      invalidVerificationLinkError: 'Doğrulama bağlantısı geçersiz veya süresi dolmuş.',
       passwordMismatchError: 'Şifreler eşleşmiyor.',
       invalidEmailError: 'Lütfen geçerli bir e-posta adresi girin.',
       shortPasswordError: 'Şifre en az 6 karakter olmalıdır.',
@@ -234,7 +240,7 @@ export const dictionaries: Record<Locale, Dictionary> = {
     },
     profile: {
       title: 'Profil ve Ayarlar',
-      subtitle: 'Hesap kimliğinizi, arayüz dilinizi ve kütüphane görünürlüğünüzü yönetin.',
+      subtitle: 'Hesap kimliğinizi, arayüz dilinizi ve kütüpane görünürlüğünüzü yönetin.',
       displayNameLabel: 'Görüntülenen Ad',
       displayNamePlaceholder: 'Adınızı veya tercih ettiğiniz unvanı girin',
       avatarLabel: 'Profil Avatarı',
@@ -262,14 +268,14 @@ export const dictionaries: Record<Locale, Dictionary> = {
       filterReading: 'Okunuyor',
       filterWantToRead: 'Okunacak',
       addBookButton: '+ Kitap Ekle',
-      addBookComingSoon: '+ Kitap Ekle (Aşama 3\'te Geliyor)',
+      addBookTooltip: 'Kitap ekleme yakında aktif olacaktır.',
       emptyTitle: 'Dijital kütüphaneniz henüz boş',
       emptySubtitle: 'Kitaplığınızı oluşturmaya başlamak için ilk kitabınızı tarayın veya ekleyin.',
     },
     shell: {
-      welcome: 'Aşama 2 Mimarisi Aktif',
+      welcome: 'Dijital Kütüphane Mimarisi Aktif',
       description:
-        'NU Dijital Kütüphane Aşama 2 kimlik doğrulama, oturum yönetimi, profil ayarları ve kütüphane kabuğu çalışmaktadır.',
+        'NU Dijital Kütüphane kimlik doğrulama, oturum yönetimi, profil ayarları ve kütüphane kabuğu çalışmaktadır.',
       readStatus: 'Okundu',
       readingStatus: 'Okunuyor',
       wantToReadStatus: 'Okunacak',

@@ -33,7 +33,7 @@ NU Digital Library is architected as a modern, decoupled web application and Pro
 - **Backend / Database**: Supabase PostgreSQL with Row Level Security (RLS).
 - **Authentication**: Supabase Auth (Email/Password & OAuth).
 - **Storage**: Supabase Storage (Book cover uploads & cached images).
-- **Deployment Platform**: Vercel.
+- **Deployment Platform**: Vercel (`nu-digital-library.vercel.app`).
 - **Metadata Sources**: Google Books API (Primary), Open Library API (Fallback).
 - **Barcode Scanning**: `@zxing/library` or `html5-qrcode` (Client-side browser WASM/JS).
 - **AI Service Layer**: Abstracted server-side adapter pattern (Google Gemini API / OpenAI API).
@@ -41,84 +41,39 @@ NU Digital Library is architected as a modern, decoupled web application and Pro
 
 ---
 
-## 3. Frontend & Server Boundaries
-- **Server Components (RSC)**: Used by default for page rendering, initial library grid fetching, SEO metadata generation, and share link rendering.
-- **Client Components (`'use client'`)**: Isolated to interactive UI elements:
-  - Barcode camera viewport and frame processing.
-  - Cover image upload / capture modal.
-  - Live search debounced input.
-  - Status toggle buttons with optimistic updates.
-  - Markdown personal notes editor.
-- **Server Actions & API Routes**:
-  - `/api/books/lookup`: Server-side proxy querying Google Books / Open Library to avoid leaking API keys and enforce server-side caching.
-  - `/api/books/cover-recognize`: Handles image upload, passes buffer to AI provider for OCR/vision analysis.
-  - `/api/ai/enrich`: Generates category, subcategory, tags, and summary asynchronously.
-  - `/api/ai/recommendations`: Computes or retrieves cached vector/tag-based book recommendations.
+## 3. Layout Hierarchy & Component Ownership
+- **Root Layout (`src/app/layout.tsx`)**:
+  - Provides root `<html>`, `<body>`, global CSS, and `{children}` wrapper.
+  - Does NOT render application header or footer.
+- **Authenticated Application Layout (`src/app/(app)/layout.tsx`)**:
+  - Owned by `(app)` route group covering `/library` and `/profile`.
+  - Renders exactly one `<Header data-testid="app-header">` at top.
+  - Renders `<main className="flex-1">` in center.
+  - Renders exactly one `<Footer data-testid="app-footer">` at bottom.
+  - Individual pages (`LibraryPage`, `ProfilePage`) do not re-render headers or footers.
+- **Public Authentication Layout (`src/app/(auth)/layout.tsx`)**:
+  - Owned by `(auth)` route group covering `/sign-in`, `/sign-up`, `/forgot-password`, `/reset-password`.
+  - Provides clean standalone auth container.
 
 ---
 
-## 4. Book Metadata Provider Strategy
-1. **Primary Provider**: **Google Books API** (`https://www.googleapis.com/books/v1/volumes?q=isbn:{isbn}`).
-   - Fast, comprehensive metadata and high-resolution cover links.
-2. **Fallback Provider**: **Open Library API** (`https://openlibrary.org/api/books?bibkeys=ISBN:{isbn}&format=json&jscmd=data`).
-   - Invoked automatically when Google Books returns 0 results or encounters rate limits.
-3. **Manual Fallback**: If both external APIs fail to resolve metadata, user is directed to the Manual Entry form (`/add/manual`).
+## 4. Authentication Callback & Redirect Architecture
+- **Endpoint**: `/auth/callback` (`src/app/auth/callback/route.ts`).
+- **Supported Parameters**:
+  - `code`: PKCE authorization code.
+  - `token_hash` & `type`: OTP hash verification (`signup`, `email`, `recovery`, `invite`).
+  - `next`: Target redirect destination.
+- **Open Redirect Protection**:
+  - `next` is strictly validated to ensure it is a relative path starting with `/` (and not protocol-relative `//evil.com` or absolute `https://...`). Invalid URLs default safely to `/library`.
+- **Session & Verification Handling**:
+  - If `token_hash` + `type` provided, invokes `supabase.auth.verifyOtp`.
+  - If `code` provided, invokes `supabase.auth.exchangeCodeForSession`.
+  - If verification succeeds and active session exists -> redirect to `/library` (or safe `next` path).
+  - If verification succeeds but no active session exists -> redirect to `/sign-in?verified=true` displaying a clear, translated success message.
+  - If link is invalid or expired -> redirect to `/sign-in?error=invalid_verification_link` displaying a clear, translated error message.
 
 ---
 
-## 5. AI Provider Abstraction Layer
-The AI service is wrapped behind a strict interface interface: `IAIService`.
-
-```typescript
-export interface IAIService {
-  analyzeCover(imageBuffer: Buffer): Promise<CoverRecognitionResult>;
-  enrichBookMetadata(input: BookEnrichmentInput): Promise<BookEnrichmentOutput>;
-  generateSummary(input: SummaryInput): Promise<BookSummaryOutput>;
-  generateRecommendations(input: RecommendationInput): Promise<RecommendationOutput>;
-}
-```
-
-- **Implementation**: `GeminiAIService` or `OpenAIAIService` implements `IAIService`.
-- **Key Isolation**: AI API keys (`GEMINI_API_KEY` or `OPENAI_API_KEY`) reside exclusively in server-side environment variables and are never sent to client bundles.
-
----
-
-## 6. Caching Strategy
-- **Bibliographic Metadata**: Cached in Supabase `books` table globally. Once an ISBN / volume is retrieved, subsequent users adding the same book draw directly from `books` table without calling Google Books API again.
-- **AI Summaries & Tags**: Cached in `ai_summaries` and `book_tags` tables per `book_id`.
-- **HTTP / CDN Caching**: Next.js `fetch` caching (`revalidate: 86400`) applied to external Google Books API responses.
-- **Client Library State**: React Query / SWR or Server Component revalidation (`revalidatePath('/library')`) for snappy status updates.
-
----
-
-## 7. Image Handling
-- External book cover URLs (e.g. from Google Books) are proxy-cached or stored directly in Supabase Storage (`covers` bucket) to eliminate mixed-content issues, broken image links, or third-party hotlinking restrictions.
-- Next.js `<Image>` component configured with strict `remotePatterns` for optimized WebP delivery and responsive sizing.
-
----
-
-## 8. PWA Approach
-- **Manifest**: Web App Manifest (`manifest.json`) supporting `standalone` mode, primary branding icons (`192x192`, `512x512`), and splash screen.
-- **Service Worker**: Caches app shell, static assets, and core UI icons for offline availability.
-- **Offline Strategy**: Read-only access to locally cached library data when network connection is absent.
-
----
-
-## 9. Reasons Sanity & Render Are NOT Required
+## 5. Reasons Sanity & Render Are NOT Required
 - **Sanity CMS**: Not required because NU Digital Library is a user-generated personal catalog app, not an editorial publishing magazine or CMS-driven marketing site. Bibliographic data comes from APIs and user shelves are stored in PostgreSQL.
-- **Render Worker**: Not required because all backend logic (lookup, AI requests, database operations, RLS checks) operates within Vercel Serverless / Edge Functions and Supabase. No persistent background daemon processes or separate microservice containers exist in MVP.
-
----
-
-## 10. Internationalization (i18n) Planning
-- Architectural preparation for multi-language support:
-  - Routing structure prepared for locale prefixes (e.g., `/[locale]/library`) or cookie-based locale detection.
-  - Translation key mappings for English (`en`) and Turkish (`tr`).
-  - AI prompt templates structured to support output localized to the user's preferred language setting.
-
----
-
-## 11. Architectural Areas Requiring Later Validation
-1. **Camera Barcode Detection Precision**: Performance of `@zxing/library` across low-end mobile devices and varied lighting conditions.
-2. **Google Books Rate Limits**: Daily quota monitoring under high traffic; verifying fallback trigger to Open Library.
-3. **AI Vision Accuracy on Covers**: Evaluating OCR accuracy for stylized fonts on fantasy/literary book covers.
+- **Render Worker**: Not required because all backend logic operates within Vercel Serverless / Edge Functions and Supabase.

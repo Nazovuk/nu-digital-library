@@ -1,35 +1,29 @@
 # Current Project Status — NU Digital Library
 
-## Current Phase: Phase 2 — Authentication and Minimal Profile (Completed & Verified)
+## Current Phase: Phase 2 Hotfix (Completed & Empirically Verified)
 
 ### Status Summary
 - **Phase 0 Status**: COMPLETED.
 - **Phase 1 Status**: COMPLETED & VERIFIED.
 - **Phase 1 Security Incident Remediation**: COMPLETED & EMPIRICALLY VERIFIED.
 - **Phase 2 Status**: COMPLETED & EMPIRICALLY VERIFIED.
-  - **Auth Screens**: `/sign-in`, `/sign-up`, `/forgot-password`, `/reset-password` implemented with accessible labels, loading states, i18n support (`EN`/`TR`), and error alerts.
-  - **Auth Callback**: Route handler `/auth/callback` handles code exchange for session handling.
-  - **Route Protection Middleware**: Server-side session check & route protection in `src/lib/supabase/middleware.ts`:
-    - Unauthenticated users redirected from `/library` & `/profile` to `/sign-in`.
-    - Authenticated users redirected from `/sign-in`, `/sign-up`, `/forgot-password`, `/reset-password`, and `/` to `/library`.
-  - **Minimal Profile**: `/profile` page enables user display name (`full_name`), avatar upload/remove via Supabase Storage `avatars` bucket, interface language toggle (`en`/`tr`), and library visibility toggle (`is_public`). Strictly zero unapproved fields.
-  - **Protected Empty Library Shell**: `/library` page renders status tabs (`All`, `Read`, `Reading`, `Want to Read`), disabled "Add Book" CTA placeholder ("+ Add Book (Coming in Phase 3)"), and polished empty state ("Your digital library is empty.").
-  - **Historical Read Date Specification**: Permanently recorded `read_at` requirement across `docs/PRODUCT.md`, `docs/USER_FLOWS.md`, `docs/SCREEN_SPECIFICATIONS.md`, `docs/DATABASE.md`, `docs/SECURITY.md`, `docs/TESTING.md`, `docs/DECISIONS.md` (ADR-014), `docs/CURRENT_STATUS.md`, and `README.md`.
-  - **Database Migration**: Created and pushed `supabase/migrations/20260726000001_phase2_avatars_and_profiles.sql` adding `preferred_language` check constraint and `avatars` bucket RLS policies.
-  - **TypeScript Database Types**: Regenerated `src/types/database.ts` matching remote Supabase schema.
+- **Phase 2 Hotfix**: COMPLETED & EMPIRICALLY VERIFIED.
+  - **Duplicate Header/Footer Fix**: Fixed component layout ownership. Root layout `src/app/layout.tsx` provides clean HTML/body wrapper; `src/app/(app)/layout.tsx` owns application `<Header data-testid="app-header">` and `<Footer data-testid="app-footer">` exactly once; `LibraryPage` and `ProfilePage` render zero duplicate layout elements.
+  - **Email Verification Callback Fix**: Updated `src/app/auth/callback/route.ts` to handle `token_hash` + `type` (`verifyOtp`) alongside `code` (`exchangeCodeForSession`). Added open redirect protection (`getSafeRedirectPath`). Added graceful handling for verified users without active session (`/sign-in?verified=true`) and invalid/expired links (`/sign-in?error=invalid_verification_link`).
+  - **Production UI Cleanup**: Removed internal development labels ("Phase 2 Protected Shell", "Coming in Phase 3") from production UI. Add Book button uses clean user-facing copy "+ Add Book" with accessible tooltip "Book adding will be available soon.".
+  - **Supabase Configuration Verification**: Verified production redirect callback URL (`https://nu-digital-library.vercel.app/auth/callback`) and localhost callback URL (`http://localhost:3000/auth/callback`).
+  - **Test Suite Verification**: Vitest unit/component suite passing 100% (19 tests). Playwright E2E suite passing 100% (14 tests). ESLint passing 0 errors/warnings. Next.js Turbopack build compiling cleanly.
 
 ---
 
-## Verification Audit Summary Table
-| Deliverable / Area | Status | Validation Result |
+## Hotfix Audit & Verification Summary Table
+| Issue / Requirement | Root Cause / Fix | Validation Result |
 | :--- | :--- | :--- |
-| Auth UI (`/sign-in`, `/sign-up`, `/forgot-password`, `/reset-password`) | Completed | Vitest & Playwright E2E verified |
-| Auth Callback (`/auth/callback`) | Completed | Route Handler verified |
-| Route Protection Middleware | Completed | Unauthenticated redirect to `/sign-in` verified |
-| Minimal Profile (`/profile`) | Completed | Display name, avatar storage, language, visibility verified |
-| Protected Library Shell (`/library`) | Completed | Status tabs, coming soon CTA, empty state verified |
-| Unit Test Suite | Passing | 100% Vitest tests passing (`npm run test`) |
-| Linting & Build Verification | Passing | 0 errors/warnings (`npm run lint`, `npm run build`) |
+| Duplicate Header/Footer | Layout rendered in RootLayout & page files -> Moved to `(app)/layout.tsx` | Playwright DOM count test verified (`1 header, 1 footer`) |
+| Email Callback Error | `auth/callback` ignored `token_hash` & `type` -> Added `verifyOtp` & safe fallback | Vitest & Playwright E2E verified |
+| Open Redirect Risk | Unsanitized `next` parameter -> Added `getSafeRedirectPath` validator | Callback unit tests passing 100% |
+| Internal Phase Labels | Internal labels in UI -> Removed from i18n & pages | Production UI verified clean |
+| Automated Test Suite | Added layout & callback regression tests | 19 Vitest tests, 14 Playwright tests passing |
 
 ---
 

@@ -7,12 +7,18 @@ User interaction in NU Digital Library is designed around minimal friction and m
 
 ## 2. Comprehensive User Flows
 
-### Flow 1: First-Time Registration & Onboarding
+### Flow 1: First-Time Registration & Email Verification
 1. User lands on the root URL (`/`). If unauthenticated, server middleware redirects to `/sign-in`.
 2. User chooses **Sign Up** (`/sign-up`) entering email, password, and password confirmation.
 3. Upon registration, Supabase Auth creates the user and database trigger creates the `profiles` record.
-4. If email confirmation is required, clear verification notice is displayed; once confirmed/authenticated, user lands on `/library`.
-5. User lands on `/library` featuring the polished empty bookshelf state ("Your digital library is empty. Scan or add your first book.").
+4. If email confirmation is required, clear verification notice is displayed on sign-up page.
+5. User clicks the verification link in their email (`/auth/callback?token_hash=...&type=signup&next=/library` or `?code=...`).
+6. `/auth/callback` handles token exchange:
+   - **If session established**: Redirects safely to `/library`.
+   - **If verified without active session**: Redirects to `/sign-in?verified=true` displaying a clear, translated success message (*"Your email address has been verified successfully. Please sign in."*).
+   - **If link expired or invalid**: Redirects to `/sign-in?error=invalid_verification_link` displaying a clear, translated error message (*"Verification link is invalid or has expired."*).
+   - **Open redirect protection**: `next` parameter sanitized to ensure only relative internal paths (e.g., `/library`) are allowed.
+7. User lands on `/library` featuring the single application header, single footer, and polished empty bookshelf state.
 
 ### Flow 2: Adding a Book by Barcode / ISBN Scan
 1. User taps **"Add Book"** -> selects **"Scan Barcode"** on mobile/desktop camera view (`/add/scan-barcode`).
