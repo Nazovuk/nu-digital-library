@@ -93,3 +93,15 @@
 - **Context**: Need robust type-safe environment variable checking without risking server secret exposure to client bundles.
 - **Decision**: Created `src/lib/validation/env.ts` using Zod. Public variables validated for client access, server-only variables (`SUPABASE_SERVICE_ROLE_KEY`) restricted via server guards and `createAdminClient` in `src/lib/supabase/admin.ts`.
 - **Consequences**: Guaranteed secret isolation and runtime validation.
+
+---
+
+## ADR-013: Security Incident Remediation & Credential Rotation Standard
+- **Status**: Decided & Executed in Phase 1 Security Incident Remediation
+- **Context**: Exposure of sensitive keys in logs requires immediate remediation, empirical revocation testing, and secure Keychain storage.
+- **Decision**:
+  1. Rotated database password via Supabase Management API (`PATCH /v1/projects/mdobafhmqzalppqtwcui/database/password`).
+  2. Stored replacement database password securely in macOS Keychain under service name `nu-digital-library-db-pass`.
+  3. Enforced strict output redaction: no secret fragment, prefix, or hash may be logged or displayed.
+  4. Updated local `.env.local` and Vercel Production/Preview environment variables automatically.
+- **Consequences**: Empirical security verification enforced across all present and future development workflows.

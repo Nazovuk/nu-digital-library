@@ -18,6 +18,10 @@
 .env.production.local
 *.env
 
+# Scripts & Scratch Files
+/scripts/
+*.tmp
+
 # Debug & Execution Logs
 npm-debug.log*
 yarn-debug.log*
@@ -48,4 +52,3 @@ lerna-debug.log*
 /.nyc_output/
 playwright-report/
 test-results/
-.env*

@@ -1,5 +1,19 @@
 # Permanent Instructions for Antigravity AI Agents
 
+## Mandatory Security Rules (NON-NEGOTIABLE)
+
+1. **Absolute Secret Protection**:
+   - NEVER print, quote, echo, log, display, or return any API key, database password, service role token, or credential fragment in response text, tool calls, or output logs.
+   - NEVER embed credentials directly into shell command arguments or command-line strings.
+   - Use secure environment injection, file-based input, or OS Keychain storage (`security` CLI on macOS) for secret operations.
+   - Redact all command outputs, environment dumps, and API responses before presenting them to the user.
+
+2. **Immediate Remediation & Verification**:
+   - Treat any credential displayed in visible logs or responses as instantly compromised.
+   - Rotate compromised credentials immediately upon exposure.
+   - Empirically verify revocation (confirm old credential returns HTTP 401/403 or auth failure) and verify active replacement credentials before declaring resolution.
+   - NEVER claim cloud integration, database connectivity, or credential rotation success without empirical runtime proof.
+
 ## Mandatory Session Protocol
 Every Antigravity session working on NU Digital Library MUST strictly adhere to the following execution protocol:
 
