@@ -1,0 +1,79 @@
+# Architecture Decision Records (ADR) — NU Digital Library
+
+## ADR-001: Responsive PWA Prioritised Over Native Mobile Apps
+- **Status**: Decided
+- **Context**: The product must work seamlessly across desktop and mobile devices while minimising cross-platform development overhead.
+- **Decision**: Build initially as a responsive web application and Progressive Web App (PWA) using Next.js, HTML5 camera APIs, and Web App Manifests. Native iOS/Android wrapper development deferred to post-MVP.
+- **Consequences**: Single codebase to maintain; instant updates without app store approval friction; full camera barcode access via web browser APIs.
+
+---
+
+## ADR-002: Next.js (App Router) & TypeScript Core Stack
+- **Status**: Decided
+- **Context**: Need a unified full-stack framework with React Server Components, server actions, robust SEO capabilities for shared public links, and strict type safety.
+- **Decision**: Standardise on Next.js (App Router) with strict TypeScript.
+- **Consequences**: Simplified data fetching using server components; secure server-only execution for AI API keys; excellent Vercel deployment integration.
+
+---
+
+## ADR-003: Supabase as Primary Backend (PostgreSQL, Auth, Storage)
+- **Status**: Decided
+- **Context**: Require a unified relational database, authentication system, storage service, and fine-grained authorization policies without managing custom infrastructure.
+- **Decision**: Use Supabase for PostgreSQL database, Supabase Auth for identity management, and Supabase Storage for cover image hosting. Enforce Row Level Security (RLS) across all tables.
+- **Consequences**: Reduced backend boilerplate; declarative database security via SQL RLS policies; seamless client session handling.
+
+---
+
+## ADR-004: Vercel Deployment & GitHub Private Repository
+- **Status**: Decided
+- **Context**: Application hosting requiring zero-downtime deployments, automatic preview environments, edge network distribution, and serverless API route execution.
+- **Decision**: Host source code in a GitHub private repository and deploy via Vercel continuous integration.
+- **Consequences**: Frictionless Next.js optimization; instant deployment pipeline on Git push; serverless function scalability.
+
+---
+
+## ADR-005: Omission of Sanity CMS
+- **Status**: Decided
+- **Context**: Evaluate whether an external headless CMS (Sanity) is required.
+- **Decision**: Explicitly exclude Sanity CMS.
+- **Justification**: NU Digital Library manages user catalog entries and API-sourced bibliographic metadata. There is no requirement for editorial publishing or marketing content management. PostgreSQL holds all application data.
+
+---
+
+## ADR-006: Omission of Render Process Hosting
+- **Status**: Decided
+- **Context**: Evaluate whether dedicated persistent servers or background worker hosts (Render) are required.
+- **Decision**: Explicitly exclude Render.
+- **Justification**: All MVP workloads (API lookups, cover vision processing, AI summaries, RLS authorization) operate comfortably within Next.js serverless functions on Vercel and Supabase. No long-running daemon workers exist.
+
+---
+
+## ADR-007: Multi-Tier Bibliographic Metadata Strategy
+- **Status**: Decided
+- **Context**: Need reliable metadata auto-retrieval (title, author, cover, publisher, year, ISBN) with minimal user manual typing.
+- **Decision**: Use Google Books API as primary source, falling back automatically to Open Library API. Manual form entry provided only when both external sources fail to find a match.
+- **Consequences**: High metadata match rates (>90%); fallback resilience during API outages.
+
+---
+
+## ADR-008: Abstracted Server-Side AI Service Layer
+- **Status**: Decided
+- **Context**: AI is needed for category assignment, topic tagging, concise spoiler-free summaries, and recommendations with rationale. Provider flexibility is essential.
+- **Decision**: Abstract all AI calls behind a server-side `IAIService` interface. Initial implementation backed by Google Gemini API / OpenAI API.
+- **Consequences**: API keys remain securely hidden on server; underlying AI model can be swapped without modifying client components; responses cached in DB to minimize API costs.
+
+---
+
+## ADR-009: Private-by-Default Personal Notes
+- **Status**: Decided
+- **Context**: User personal notes must remain private to prevent accidental disclosure when sharing library lists.
+- **Decision**: Notes stored in `user_notes` table with explicit owner-only RLS policies. Notes fields strictly excluded from public share API routes and shared link UI components.
+- **Consequences**: Complete privacy guarantee for personal user thoughts.
+
+---
+
+## ADR-010: Internationalization (i18n) Preparedness
+- **Status**: Decided (Requires Implementation Validation in Phase 1-3)
+- **Context**: Product must support English (`en`) and Turkish (`tr`) from early releases.
+- **Decision**: Architect route structure and dictionary mappings to support locale switching.
+- **Validation Needed**: Select optimal Next.js i18n routing library (`next-intl` vs lightweight dictionary context) during Phase 1.

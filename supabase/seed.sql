@@ -1,0 +1,2 @@
+-- NU Digital Library — Supabase Seed Data (Development placeholder)
+-- Seed file is intentionally empty for Phase 1 to prevent fake user data insertion.
