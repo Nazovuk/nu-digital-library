@@ -6,7 +6,6 @@
 
 import { describe, it, expect } from 'vitest';
 import { getDictionary } from '@/lib/utils/i18n';
-import { preprocessCoverImage } from '@/lib/services/ocr/image-preprocessing';
 
 describe('Mobile Manual Entry & iPhone PWA Reliability Suite', () => {
   it('verifies exact localized error messages for manual entry and mobile image processing', () => {
