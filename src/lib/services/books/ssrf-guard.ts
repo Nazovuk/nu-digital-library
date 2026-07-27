@@ -1,23 +1,62 @@
 /**
  * SSRF Prevention & Image Download Security Guard — NU Digital Library
  * Enforces strict domain allow-listing, IP range checks (blocking loopback, private IPv4/IPv6, cloud metadata),
- * redirect re-validation, bounded stream chunking, and magic byte verification.
+ * redirect re-validation, bounded stream chunking, magic byte verification, and typed diagnostic failure codes.
  */
 
 import net from 'net';
 
+/**
+ * Approved provider image domain allowlist.
+ * Explicitly trusted metadata provider hosts and their official CDN edge endpoints.
+ */
 const ALLOWED_DOMAINS = [
   'books.google.com',
   'books.googleusercontent.com',
+  'lh3.googleusercontent.com',
+  'lh4.googleusercontent.com',
+  'lh5.googleusercontent.com',
+  'lh6.googleusercontent.com',
   'covers.openlibrary.org',
   'openlibrary.org',
   'images.openlibrary.org',
+  'archive.org',
   'isbndb.com',
   'images.isbndb.com',
   'm.media-amazon.com',
   'images-na.ssl-images-amazon.com',
   'images.amazon.com',
+  'media.amazon.com',
 ];
+
+export type CoverDownloadErrorCode =
+  | 'INVALID_URL'
+  | 'BLOCKED_HOST'
+  | 'REDIRECT_BLOCKED'
+  | 'TOO_MANY_REDIRECTS'
+  | 'HTTP_ERROR'
+  | 'TIMEOUT'
+  | 'EMPTY_BODY'
+  | 'OVERSIZED'
+  | 'UNSUPPORTED_IMAGE'
+  | 'NETWORK_ERROR';
+
+export type CoverDownloadResult =
+  | {
+      success: true;
+      buffer: Buffer;
+      mimeType: 'image/jpeg' | 'image/png' | 'image/webp';
+      extension: 'jpg' | 'png' | 'webp';
+      finalUrl: string;
+      byteLength: number;
+    }
+  | {
+      success: false;
+      code: CoverDownloadErrorCode;
+      safeMessage: string;
+      hostname?: string;
+      httpStatus?: number;
+    };
 
 /**
  * Check if a hostname or IP is a private/internal network target
@@ -25,7 +64,7 @@ const ALLOWED_DOMAINS = [
 export function isPrivateOrReservedHost(hostname: string): boolean {
   const lower = hostname.toLowerCase().trim();
 
-  // Named localhost targets
+  // Named localhost & cloud metadata targets
   if (
     lower === 'localhost' ||
     lower.endsWith('.localhost') ||
@@ -67,22 +106,38 @@ export function isPrivateOrReservedHost(hostname: string): boolean {
 }
 
 /**
+ * Normalizes HTTP provider cover URLs to HTTPS when supported.
+ */
+export function normalizeCoverUrl(targetUrl: string): string {
+  let urlStr = targetUrl.trim();
+  if (urlStr.startsWith('http://')) {
+    const lower = urlStr.toLowerCase();
+    const isAllowlistedProvider = ALLOWED_DOMAINS.some((d) => lower.includes(d));
+    if (isAllowlistedProvider) {
+      urlStr = 'https://' + urlStr.slice(7);
+    }
+  }
+  return urlStr;
+}
+
+/**
  * Validates whether a target URL is allowed for server-side downloading.
  */
-export function isAllowedCoverUrl(targetUrl: string): { valid: boolean; reason?: string; url?: URL } {
+export function isAllowedCoverUrl(targetUrl: string): { valid: boolean; reason?: string; url?: URL; code?: CoverDownloadErrorCode } {
   try {
-    const parsed = new URL(targetUrl);
+    const normalized = normalizeCoverUrl(targetUrl);
+    const parsed = new URL(normalized);
 
     // Only HTTPS and HTTP allowed
     if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
-      return { valid: false, reason: `Unsupported protocol: ${parsed.protocol}` };
+      return { valid: false, code: 'INVALID_URL', reason: `Unsupported protocol: ${parsed.protocol}`, url: parsed };
     }
 
     const hostname = parsed.hostname.toLowerCase();
 
     // Check private/internal host
     if (isPrivateOrReservedHost(hostname)) {
-      return { valid: false, reason: `Blocked SSRF target host: ${hostname}` };
+      return { valid: false, code: 'BLOCKED_HOST', reason: `Blocked SSRF target host: ${hostname}`, url: parsed };
     }
 
     // Check domain allowlist
@@ -91,20 +146,20 @@ export function isAllowedCoverUrl(targetUrl: string): { valid: boolean; reason?:
     );
 
     if (!isDomainAllowed) {
-      return { valid: false, reason: `Domain ${hostname} is not in the cover allowlist` };
+      return { valid: false, code: 'BLOCKED_HOST', reason: `Domain ${hostname} is not in the cover allowlist`, url: parsed };
     }
 
     return { valid: true, url: parsed };
   } catch (err: unknown) {
     const msg = err instanceof Error ? err.message : String(err);
-    return { valid: false, reason: `Invalid URL format: ${msg}` };
+    return { valid: false, code: 'INVALID_URL', reason: `Invalid URL format: ${msg}` };
   }
 }
 
 /**
  * Verifies image magic numbers (header bytes) for JPEG, PNG, and WebP
  */
-export function verifyImageMagicBytes(buffer: Buffer): { valid: boolean; mimeType?: string; ext?: string } {
+export function verifyImageMagicBytes(buffer: Buffer): { valid: boolean; mimeType?: 'image/jpeg' | 'image/png' | 'image/webp'; ext?: 'jpg' | 'png' | 'webp' } {
   if (!buffer || buffer.length < 12) {
     return { valid: false };
   }
@@ -149,26 +204,33 @@ export function verifyImageMagicBytes(buffer: Buffer): { valid: boolean; mimeTyp
  * Safely fetches and downloads an image from an allowed external provider URL with:
  * - Redirect re-validation (no redirects to unauthorized or private targets)
  * - Maximum byte length bounding (max 5MB, aborted chunk streaming)
- * - Timeout handling (5000ms)
- * - Magic byte validation
+ * - Bounded timeout handling (15,000ms)
+ * - Realistic browser headers to prevent provider request rejection
+ * - Magic byte image signature verification
  */
 export async function downloadCoverImageSafely(
   targetUrl: string,
   maxSizeBytes = 5 * 1024 * 1024
-): Promise<{ buffer: Buffer; mimeType: string; ext: string } | null> {
-  let currentUrl = targetUrl;
+): Promise<CoverDownloadResult> {
+  let currentUrl = normalizeCoverUrl(targetUrl);
   let redirectCount = 0;
-  const MAX_REDIRECTS = 3;
+  const MAX_REDIRECTS = 5;
 
   while (redirectCount <= MAX_REDIRECTS) {
     const urlCheck = isAllowedCoverUrl(currentUrl);
     if (!urlCheck.valid || !urlCheck.url) {
-      console.warn(`[SSRFGuard] Refused to fetch URL: ${currentUrl}. Reason: ${urlCheck.reason}`);
-      return null;
+      const hostname = urlCheck.url ? urlCheck.url.hostname : undefined;
+      return {
+        success: false,
+        code: urlCheck.code || 'BLOCKED_HOST',
+        safeMessage: urlCheck.reason || 'Invalid or unauthorized cover URL host',
+        hostname,
+      };
     }
 
+    const hostname = urlCheck.url.hostname;
     const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 5000);
+    const timeoutId = setTimeout(() => controller.abort(), 15000);
 
     try {
       const response = await fetch(currentUrl, {
@@ -176,8 +238,8 @@ export async function downloadCoverImageSafely(
         redirect: 'manual', // Intercept redirects to re-validate target
         signal: controller.signal,
         headers: {
-          'User-Agent': 'NU-Digital-Library/1.0',
-          Accept: 'image/jpeg,image/png,image/webp',
+          'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36 NU-Digital-Library/1.0',
+          'Accept': 'image/avif,image/webp,image/apng,image/jpeg,image/png,image/*,*/*;q=0.8',
         },
       });
       clearTimeout(timeoutId);
@@ -186,33 +248,52 @@ export async function downloadCoverImageSafely(
       if ([301, 302, 307, 308].includes(response.status)) {
         const location = response.headers.get('location');
         if (!location) {
-          console.warn('[SSRFGuard] Redirect returned without Location header');
-          return null;
+          return {
+            success: false,
+            code: 'REDIRECT_BLOCKED',
+            safeMessage: 'Provider redirect returned without location header',
+            hostname,
+            httpStatus: response.status,
+          };
         }
         const resolvedRedirect = new URL(location, currentUrl).toString();
-        currentUrl = resolvedRedirect;
+        currentUrl = normalizeCoverUrl(resolvedRedirect);
         redirectCount++;
         continue;
       }
 
       if (!response.ok) {
-        console.warn(`[SSRFGuard] Image download returned status ${response.status}`);
-        return null;
+        return {
+          success: false,
+          code: 'HTTP_ERROR',
+          safeMessage: `Provider server returned HTTP status ${response.status}`,
+          hostname,
+          httpStatus: response.status,
+        };
       }
 
       // Check Content-Length header if present
       const contentLengthHeader = response.headers.get('content-length');
       if (contentLengthHeader) {
         const contentLength = parseInt(contentLengthHeader, 10);
-        if (contentLength > maxSizeBytes) {
-          console.warn(`[SSRFGuard] Content-Length ${contentLength} exceeds limit ${maxSizeBytes}`);
-          return null;
+        if (!isNaN(contentLength) && contentLength > maxSizeBytes) {
+          return {
+            success: false,
+            code: 'OVERSIZED',
+            safeMessage: `Provider cover image size (${contentLength} bytes) exceeds limit (${maxSizeBytes} bytes)`,
+            hostname,
+          };
         }
       }
 
       // Stream body and enforce max size limit chunk-by-chunk
       if (!response.body) {
-        return null;
+        return {
+          success: false,
+          code: 'EMPTY_BODY',
+          safeMessage: 'Provider response body was empty',
+          hostname,
+        };
       }
 
       const reader = response.body.getReader();
@@ -227,34 +308,72 @@ export async function downloadCoverImageSafely(
           totalBytes += value.length;
           if (totalBytes > maxSizeBytes) {
             reader.cancel();
-            console.warn(`[SSRFGuard] Download aborted: Streamed size ${totalBytes} exceeded max ${maxSizeBytes}`);
-            return null;
+            return {
+              success: false,
+              code: 'OVERSIZED',
+              safeMessage: `Provider cover stream (${totalBytes} bytes) exceeded size limit`,
+              hostname,
+            };
           }
           chunks.push(value);
         }
+      }
+
+      if (totalBytes === 0) {
+        return {
+          success: false,
+          code: 'EMPTY_BODY',
+          safeMessage: 'Provider returned 0 bytes of image data',
+          hostname,
+        };
       }
 
       const fullBuffer = Buffer.concat(chunks);
       const magic = verifyImageMagicBytes(fullBuffer);
 
       if (!magic.valid || !magic.mimeType || !magic.ext) {
-        console.warn('[SSRFGuard] Downloaded buffer failed magic byte image validation');
-        return null;
+        return {
+          success: false,
+          code: 'UNSUPPORTED_IMAGE',
+          safeMessage: 'Downloaded cover failed magic byte image signature verification',
+          hostname,
+        };
       }
 
       return {
+        success: true,
         buffer: fullBuffer,
         mimeType: magic.mimeType,
-        ext: magic.ext,
+        extension: magic.ext,
+        finalUrl: currentUrl,
+        byteLength: totalBytes,
       };
     } catch (err: unknown) {
       clearTimeout(timeoutId);
+      const isTimeout = err instanceof Error && err.name === 'AbortError';
       const msg = err instanceof Error ? err.message : String(err);
-      console.warn(`[SSRFGuard] Network exception fetching ${currentUrl}:`, msg);
-      return null;
+
+      if (isTimeout) {
+        return {
+          success: false,
+          code: 'TIMEOUT',
+          safeMessage: 'Provider image download timed out (exceeded 15s)',
+          hostname,
+        };
+      }
+
+      return {
+        success: false,
+        code: 'NETWORK_ERROR',
+        safeMessage: `Network error downloading cover image: ${msg}`,
+        hostname,
+      };
     }
   }
 
-  console.warn('[SSRFGuard] Too many redirects during cover download');
-  return null;
+  return {
+    success: false,
+    code: 'TOO_MANY_REDIRECTS',
+    safeMessage: 'Provider cover download exceeded maximum redirect limit (5 redirects)',
+  };
 }

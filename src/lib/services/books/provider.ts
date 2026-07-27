@@ -8,7 +8,7 @@ import { lookupByIsbnGoogleBooks, searchGoogleBooks } from './google-books';
 import { lookupByIsbnOpenLibrary, searchOpenLibrary } from './open-library';
 import { IsbnDbProvider } from './isbndb-provider';
 import { rankAndDeduplicateCandidates } from './normalization';
-import { downloadCoverImageSafely } from './ssrf-guard';
+import { downloadCoverImageSafely, type CoverDownloadErrorCode } from './ssrf-guard';
 import type { BookCandidate } from './types';
 import type { SupabaseClient } from '@supabase/supabase-js';
 
@@ -55,7 +55,10 @@ export type CoverMirrorResult = {
   success: boolean;
   storagePath?: string;
   publicUrl?: string;
+  failureCode?: CoverDownloadErrorCode | 'STORAGE_UPLOAD_ERROR' | 'UNKNOWN_ERROR';
   failureReason?: string;
+  safeMessage?: string;
+  hostname?: string;
 };
 
 /**
@@ -67,7 +70,12 @@ export async function mirrorProviderCoverToStorage(
   externalCoverUrl: string
 ): Promise<CoverMirrorResult> {
   if (!externalCoverUrl) {
-    return { success: false, failureReason: 'No external cover URL provided' };
+    return {
+      success: false,
+      failureCode: 'INVALID_URL',
+      failureReason: 'No external cover URL provided',
+      safeMessage: 'No provider cover URL provided',
+    };
   }
 
   const startTime = Date.now();
@@ -75,24 +83,36 @@ export async function mirrorProviderCoverToStorage(
 
   try {
     const downloaded = await downloadCoverImageSafely(externalCoverUrl);
-    if (!downloaded) {
-      const reason = 'SSRF guard rejection, HTTP error, timeout, or invalid image magic bytes';
-      console.warn(`[CoverMirror] [FAILED] ${reason} for URL: ${externalCoverUrl}`);
-      return { success: false, failureReason: reason };
+    if (!downloaded.success) {
+      console.warn(
+        `[CoverMirror] [FAILED] Code: ${downloaded.code}, Reason: ${downloaded.safeMessage}, Hostname: ${downloaded.hostname}`
+      );
+      return {
+        success: false,
+        failureCode: downloaded.code,
+        failureReason: downloaded.safeMessage,
+        safeMessage: downloaded.safeMessage,
+        hostname: downloaded.hostname,
+      };
     }
 
-    const storagePath = `${userId}/${crypto.randomUUID()}.${downloaded.ext}`;
+    const storagePath = `${userId}/${crypto.randomUUID()}.${downloaded.extension}`;
 
     const { error: uploadError } = await supabase.storage
       .from('book-covers')
       .upload(storagePath, downloaded.buffer, {
         contentType: downloaded.mimeType,
-        upsert: false,
+        upsert: true,
       });
 
     if (uploadError) {
       console.warn(`[CoverMirror] [FAILED] Supabase storage upload error: ${uploadError.message}`);
-      return { success: false, failureReason: `Storage upload failure: ${uploadError.message}` };
+      return {
+        success: false,
+        failureCode: 'STORAGE_UPLOAD_ERROR',
+        failureReason: `Storage upload failure: ${uploadError.message}`,
+        safeMessage: 'Storage upload failed',
+      };
     }
 
     const { data: publicUrlData } = supabase.storage
@@ -100,7 +120,9 @@ export async function mirrorProviderCoverToStorage(
       .getPublicUrl(storagePath);
 
     const duration = Date.now() - startTime;
-    console.log(`[CoverMirror] [SUCCESS] Mirrored cover to ${storagePath} in ${duration}ms`);
+    console.log(
+      `[CoverMirror] [SUCCESS] Mirrored cover (${downloaded.byteLength} bytes) to ${storagePath} in ${duration}ms`
+    );
 
     return {
       success: true,
@@ -110,6 +132,11 @@ export async function mirrorProviderCoverToStorage(
   } catch (error: unknown) {
     const msg = error instanceof Error ? error.message : String(error);
     console.warn(`[CoverMirror] [EXCEPTION] ${msg}`);
-    return { success: false, failureReason: `Exception during cover mirror download: ${msg}` };
+    return {
+      success: false,
+      failureCode: 'UNKNOWN_ERROR',
+      failureReason: `Exception during cover mirror download: ${msg}`,
+      safeMessage: 'Cover download network exception',
+    };
   }
 }

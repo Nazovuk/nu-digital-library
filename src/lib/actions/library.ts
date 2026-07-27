@@ -7,6 +7,7 @@ import type { Database } from '@/types/database';
 import { lookupBookByIsbn, searchBookCandidates, mirrorProviderCoverToStorage } from '@/lib/services/books/provider';
 import { checkRateLimit } from '@/lib/services/rate-limit';
 import { normalizeBookTitle } from '@/lib/utils/title-normalization';
+import { normalizeCoverUrl, isAllowedCoverUrl } from '@/lib/services/books/ssrf-guard';
 import type { BookCandidate, IdentifiedBookSelection, AddIdentifiedBookResult } from '@/lib/services/books/types';
 
 type BookStatus = Database['public']['Enums']['book_status'];
@@ -430,27 +431,55 @@ export async function addIdentifiedBookAction(
     matchReasons: ['User manually selected edition'],
   };
 
+  const refId = `ingest_${Date.now()}_${crypto.randomUUID().slice(0, 8)}`;
+
+  // Derive canonical cover URL from revalidated candidate or client matching evidence
+  let targetCoverUrl: string | null = null;
+  if (finalCandidate.coverUrl) {
+    targetCoverUrl = normalizeCoverUrl(finalCandidate.coverUrl);
+  } else if (candidateCoverUrl) {
+    const check = isAllowedCoverUrl(candidateCoverUrl);
+    if (check.valid) {
+      targetCoverUrl = normalizeCoverUrl(candidateCoverUrl);
+    }
+  }
+
   let finalStoragePath: string | null = userCapturedCoverPath || null;
   let finalPublicUrl: string | null = null;
-
-  const targetCoverUrl = candidateCoverUrl || finalCandidate.coverUrl;
+  let newlyMirroredStoragePath: string | null = null;
 
   if (userCapturedCoverPath) {
     const { data: pData } = supabase.storage.from('book-covers').getPublicUrl(userCapturedCoverPath);
     finalPublicUrl = pData.publicUrl;
   } else if (targetCoverUrl && !forceNoCover) {
     const mirrored = await mirrorProviderCoverToStorage(supabase, user.id, targetCoverUrl);
+
+    console.log(
+      '[CoverIngestionDiagnostics]',
+      JSON.stringify({
+        refId,
+        isbn: selectedIsbn || finalCandidate.isbn13,
+        provider: validProvider,
+        providerId,
+        targetCoverUrl,
+        mirrorSuccess: mirrored.success,
+        failureCode: mirrored.failureCode,
+        hostname: mirrored.hostname,
+      })
+    );
+
     if (mirrored.success && mirrored.storagePath && mirrored.publicUrl) {
       finalStoragePath = mirrored.storagePath;
       finalPublicUrl = mirrored.publicUrl;
+      newlyMirroredStoragePath = mirrored.storagePath;
     } else {
       console.warn(
-        `[AddIdentifiedBookAction] Cover mirroring failed for "${finalCandidate.title}" (${targetCoverUrl}): ${mirrored.failureReason}`
+        `[AddIdentifiedBookAction] [${refId}] Cover mirroring failed for "${finalCandidate.title}" (${targetCoverUrl}): ${mirrored.failureReason}`
       );
       return {
         success: false,
         coverImportFailed: true,
-        error: `Cover import failed: ${mirrored.failureReason}`,
+        error: mirrored.safeMessage || 'Cover import failed',
       };
     }
   }
@@ -473,7 +502,11 @@ export async function addIdentifiedBookAction(
   });
 
   if (rpcError) {
-    console.error('[AddIdentifiedBookAction] RPC error:', rpcError.message);
+    console.error(`[AddIdentifiedBookAction] [${refId}] RPC error:`, rpcError.message);
+    // Cleanup newly mirrored storage file on RPC failure to prevent orphaned storage objects
+    if (newlyMirroredStoragePath) {
+      await supabase.storage.from('book-covers').remove([newlyMirroredStoragePath]);
+    }
     return { success: false, error: rpcError.message || 'Failed to add book to library' };
   }
 

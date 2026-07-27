@@ -3,6 +3,8 @@ import {
   isPrivateOrReservedHost,
   isAllowedCoverUrl,
   verifyImageMagicBytes,
+  normalizeCoverUrl,
+  downloadCoverImageSafely,
 } from '@/lib/services/books/ssrf-guard';
 
 describe('SSRF Guard & Image Download Security', () => {
@@ -21,6 +23,19 @@ describe('SSRF Guard & Image Download Security', () => {
 
     expect(isPrivateOrReservedHost('books.google.com')).toBe(false);
     expect(isPrivateOrReservedHost('covers.openlibrary.org')).toBe(false);
+    expect(isPrivateOrReservedHost('lh3.googleusercontent.com')).toBe(false);
+  });
+
+  it('normalizes HTTP provider cover URLs to HTTPS when supported', () => {
+    expect(normalizeCoverUrl('http://books.google.com/books/content?id=123')).toBe(
+      'https://books.google.com/books/content?id=123'
+    );
+    expect(normalizeCoverUrl('http://covers.openlibrary.org/b/id/123-L.jpg')).toBe(
+      'https://covers.openlibrary.org/b/id/123-L.jpg'
+    );
+    expect(normalizeCoverUrl('https://m.media-amazon.com/images/I/71.jpg')).toBe(
+      'https://m.media-amazon.com/images/I/71.jpg'
+    );
   });
 
   it('validates cover URLs against protocol, private hosts, and domain allowlist', () => {
@@ -32,6 +47,8 @@ describe('SSRF Guard & Image Download Security', () => {
     expect(isAllowedCoverUrl('https://books.google.com/books/content?id=123').valid).toBe(true);
     expect(isAllowedCoverUrl('https://covers.openlibrary.org/b/id/98765-L.jpg').valid).toBe(true);
     expect(isAllowedCoverUrl('https://books.googleusercontent.com/cover').valid).toBe(true);
+    expect(isAllowedCoverUrl('https://lh3.googleusercontent.com/cover').valid).toBe(true);
+    expect(isAllowedCoverUrl('https://m.media-amazon.com/images/I/123.jpg').valid).toBe(true);
   });
 
   it('validates magic byte headers for JPEG, PNG, and WebP images', () => {
@@ -60,5 +77,15 @@ describe('SSRF Guard & Image Download Security', () => {
 
     const htmlBuffer = Buffer.from('<html><body>Hacked</body></html>');
     expect(verifyImageMagicBytes(htmlBuffer).valid).toBe(false);
+  });
+
+  it('returns typed CoverDownloadResult on BLOCKED_HOST refusal', async () => {
+    const res = await downloadCoverImageSafely('https://unauthorized-domain.com/image.jpg');
+    expect(res.success).toBe(false);
+    if (!res.success) {
+      expect(res.code).toBe('BLOCKED_HOST');
+      expect(res.hostname).toBe('unauthorized-domain.com');
+      expect(res.safeMessage).toMatch(/allowlist/i);
+    }
   });
 });

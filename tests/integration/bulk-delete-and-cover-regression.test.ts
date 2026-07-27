@@ -2,6 +2,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { bulkRemoveLibraryEntriesAction, repairExistingMissingCoversAction } from '@/lib/actions/library';
 import { searchBookCandidates } from '@/lib/services/books/provider';
+import { downloadCoverImageSafely } from '@/lib/services/books/ssrf-guard';
 
 vi.mock('next/headers', () => ({
   cookies: vi.fn(() => ({
@@ -34,6 +35,21 @@ describe('Bulk Delete & Cover Ingestion Regression Suite', () => {
       expect(withCover?.coverUrl).toMatch(/^https:\/\//);
     }
   }, 40000);
+
+  it('downloads Enlightenment Now cover safely returning success: true, buffer, and extension', async () => {
+    const candidates = await searchBookCandidates('Enlightenment Now Steven Pinker');
+    const candWithCover = candidates.find((c) => Boolean(c.coverUrl));
+    expect(candWithCover?.coverUrl).toBeDefined();
+
+    if (candWithCover?.coverUrl) {
+      const res = await downloadCoverImageSafely(candWithCover.coverUrl);
+      expect(res.success).toBe(true);
+      if (res.success) {
+        expect(res.buffer.length).toBeGreaterThan(100);
+        expect(['jpg', 'png', 'webp']).toContain(res.extension);
+      }
+    }
+  }, 20000);
 
   it('verifies repairExistingMissingCoversAction executes safely for unauthenticated or non-owner sessions', async () => {
     const res = await repairExistingMissingCoversAction();
