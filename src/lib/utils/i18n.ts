@@ -109,6 +109,13 @@ export interface Dictionary {
     readDateUpdateError: string;
     notFound: string;
     backToLibrary: string;
+    findMetadataButton: string;
+    findMetadataTitle: string;
+    findMetadataSubtitle: string;
+    enrichSuccess: string;
+    enrichError: string;
+    noCandidatesFound: string;
+    applySelectedCandidate: string;
   };
   addBook: {
     title: string;
@@ -339,6 +346,13 @@ export const dictionaries: Record<Locale, Dictionary> = {
       readDateUpdateError: 'Failed to update read date.',
       notFound: 'Book not found in your library.',
       backToLibrary: 'Back to Library',
+      findMetadataButton: 'Find Cover & Metadata',
+      findMetadataTitle: 'Enrich Cover & Metadata',
+      findMetadataSubtitle: 'Search online catalogs to find missing covers, descriptions, and publication details.',
+      enrichSuccess: 'Book cover and metadata updated successfully.',
+      enrichError: 'Failed to update book metadata.',
+      noCandidatesFound: 'No catalog matches found for this book. You can upload a cover manually.',
+      applySelectedCandidate: 'Apply This Metadata',
     },
     addBook: {
       title: 'Add a Book',
@@ -567,6 +581,13 @@ export const dictionaries: Record<Locale, Dictionary> = {
       readDateUpdateError: 'Okunma tarihi güncellenemedi.',
       notFound: 'Kitap kütüphanenizde bulunamadı.',
       backToLibrary: 'Kütüphaneye Dön',
+      findMetadataButton: 'Kapak ve Bilgileri Bul',
+      findMetadataTitle: 'Kapak ve Bilgileri Tamamla',
+      findMetadataSubtitle: 'Eksik kapak, açıklama ve yayın bilgilerini bulmak için çevrim içi kataloglarda arayın.',
+      enrichSuccess: 'Kitap kapağı ve bilgileri başarıyla güncellendi.',
+      enrichError: 'Kitap bilgileri güncellenemedi.',
+      noCandidatesFound: 'Bu kitap için katalog eşleşmesi bulunamadı. Kapağı manuel olarak yükleyebilirsiniz.',
+      applySelectedCandidate: 'Bu Bilgileri Uygula',
     },
     addBook: {
       title: 'Kitap Ekle',

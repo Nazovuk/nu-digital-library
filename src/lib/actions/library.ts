@@ -356,7 +356,7 @@ export async function searchBookCandidatesAction(
 // 7. PHASE 4: ADD IDENTIFIED BOOK WITH COVER MIRRORING & RPC
 // ============================================================
 const selectionSchema = z.object({
-  provider: z.enum(['google_books', 'open_library', 'manual']),
+  provider: z.enum(['google_books', 'open_library', 'internal_catalog', 'isbndb', 'manual']),
   providerId: z.string().optional(),
   selectedIsbn: z.string().nullable().optional(),
   status: z.enum(['read', 'reading', 'want_to_read']).default('want_to_read'),
@@ -385,17 +385,17 @@ export async function addIdentifiedBookAction(
   const { provider, providerId, selectedIsbn, status, userCapturedCoverPath, overrideTitle, overrideAuthor } =
     parsed.data;
 
-  const validProvider = provider === 'open_library' ? 'open_library' : 'google_books';
+  const validProvider = provider;
 
   let candidate: BookCandidate | undefined;
   if (selectedIsbn) {
     const isbns = await lookupBookByIsbn(selectedIsbn);
-    candidate = isbns.find((c) => c.provider === validProvider && c.providerId === providerId) || isbns[0];
+    candidate = isbns.find((c) => c.provider === validProvider && c.providerId === providerId) || (providerId ? undefined : isbns[0]);
   }
 
   if (!candidate && overrideTitle) {
     const searchRes = await searchBookCandidates(`${overrideTitle} ${overrideAuthor || ''}`);
-    candidate = searchRes.find((c) => c.provider === validProvider && c.providerId === providerId) || searchRes[0];
+    candidate = searchRes.find((c) => c.provider === validProvider && c.providerId === providerId) || (providerId ? undefined : searchRes[0]);
   }
 
   const finalCandidate: BookCandidate = candidate || {
@@ -427,9 +427,13 @@ export async function addIdentifiedBookAction(
     finalPublicUrl = pData.publicUrl;
   } else if (finalCandidate.coverUrl) {
     const mirrored = await mirrorProviderCoverToStorage(supabase, user.id, finalCandidate.coverUrl);
-    if (mirrored) {
+    if (mirrored.success && mirrored.storagePath && mirrored.publicUrl) {
       finalStoragePath = mirrored.storagePath;
       finalPublicUrl = mirrored.publicUrl;
+    } else {
+      console.warn(
+        `[AddIdentifiedBookAction] Cover mirroring failed for "${finalCandidate.title}" (${finalCandidate.coverUrl}): ${mirrored.failureReason}`
+      );
     }
   }
 
@@ -462,5 +466,293 @@ export async function addIdentifiedBookAction(
     success: true,
     entryId: String(resObj.entry_id || ''),
     alreadyInLibrary: Boolean(resObj.already_in_library),
+  };
+}
+
+// ============================================================
+// 8. PHASE 4 HARDENING: METADATA & COVER ENRICHMENT FOR EXISTING BOOKS
+// ============================================================
+export async function searchEnrichmentCandidatesAction(
+  entryId: string
+): Promise<{ success: boolean; candidates: BookCandidate[]; error?: string }> {
+  const supabase = await createServerClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return { success: false, candidates: [], error: 'Authentication required' };
+
+  // Fetch entry and book details
+  const { data: entry, error: entryError } = await supabase
+    .from('user_library_entries')
+    .select(`
+      id,
+      book:books!inner (
+        id,
+        title,
+        primary_isbn
+      )
+    `)
+    .eq('id', entryId)
+    .eq('user_id', user.id)
+    .single();
+
+  if (entryError || !entry) {
+    return { success: false, candidates: [], error: 'Book entry not found' };
+  }
+
+  const bookData = entry.book as { id: string; title: string; primary_isbn: string | null };
+  const title = bookData.title;
+  const isbn = bookData.primary_isbn;
+
+  let candidates: BookCandidate[] = [];
+
+  if (isbn) {
+    const isbnCandidates = await lookupBookByIsbn(isbn);
+    candidates = [...isbnCandidates];
+  }
+
+  const searchCandidates = await searchBookCandidates(title);
+  const combined = [...candidates, ...searchCandidates];
+
+  const { rankAndDeduplicateCandidates } = await import('@/lib/services/books/normalization');
+  const ranked = rankAndDeduplicateCandidates(combined);
+
+  return { success: true, candidates: ranked };
+}
+
+export async function enrichBookMetadataAction(
+  entryId: string,
+  selectedCandidate?: BookCandidate | null,
+  customCoverFile?: FormData | null
+): Promise<{ success: boolean; error?: string }> {
+  const supabase = await createServerClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return { success: false, error: 'Authentication required' };
+
+  const { data: entry, error: entryError } = await supabase
+    .from('user_library_entries')
+    .select(`
+      id,
+      book:books!inner (
+        id,
+        title,
+        subtitle,
+        description,
+        cover_url,
+        cover_storage_path,
+        publication_year,
+        publisher,
+        language,
+        primary_isbn
+      )
+    `)
+    .eq('id', entryId)
+    .eq('user_id', user.id)
+    .single();
+
+  if (entryError || !entry) {
+    return { success: false, error: 'Book entry not found' };
+  }
+
+  const currentBook = entry.book as Record<string, unknown>;
+  const bookId = String(currentBook.id);
+
+  let newCoverUrl: string | null = (currentBook.cover_url as string) || null;
+  let newCoverStoragePath: string | null = (currentBook.cover_storage_path as string) || null;
+
+  // 1. Handle manual custom cover upload if provided
+  if (customCoverFile) {
+    const file = customCoverFile.get('cover') as File | null;
+    if (file && file.size > 0) {
+      const allowedTypes = ['image/jpeg', 'image/png', 'image/webp'];
+      if (!allowedTypes.includes(file.type)) {
+        return { success: false, error: 'Cover image must be JPEG, PNG, or WebP' };
+      }
+      if (file.size > 5 * 1024 * 1024) {
+        return { success: false, error: 'Cover image must be under 5 MB' };
+      }
+      const ext = file.type === 'image/jpeg' ? 'jpg' : file.type === 'image/png' ? 'png' : 'webp';
+      const safePath = `${user.id}/${crypto.randomUUID()}.${ext}`;
+      const { error: upErr } = await supabase.storage.from('book-covers').upload(safePath, file, {
+        contentType: file.type,
+        upsert: false,
+      });
+      if (upErr) {
+        return { success: false, error: 'Cover upload failed' };
+      }
+      const { data: pUrlData } = supabase.storage.from('book-covers').getPublicUrl(safePath);
+      newCoverStoragePath = safePath;
+      newCoverUrl = pUrlData.publicUrl;
+    }
+  }
+
+  // 2. Handle provider cover mirroring if candidate provided and current book lacks cover
+  if (!newCoverUrl && selectedCandidate?.coverUrl) {
+    const mirrored = await mirrorProviderCoverToStorage(supabase, user.id, selectedCandidate.coverUrl);
+    if (mirrored.success && mirrored.storagePath && mirrored.publicUrl) {
+      newCoverStoragePath = mirrored.storagePath;
+      newCoverUrl = mirrored.publicUrl;
+    } else {
+      console.warn(`[EnrichBookMetadata] Cover mirroring failed: ${mirrored.failureReason}`);
+    }
+  }
+
+  // 3. Prepare non-destructive metadata updates (fill missing fields only)
+  const updatePayload: {
+    updated_at: string;
+    cover_url?: string | null;
+    cover_storage_path?: string | null;
+    description?: string | null;
+    publisher?: string | null;
+    publication_year?: number | null;
+    language?: string | null;
+    primary_isbn?: string | null;
+    title?: string;
+  } = {
+    updated_at: new Date().toISOString(),
+  };
+
+  if (newCoverUrl && !currentBook.cover_url) {
+    updatePayload.cover_url = newCoverUrl;
+    updatePayload.cover_storage_path = newCoverStoragePath;
+  }
+  if (!currentBook.description && selectedCandidate?.description) {
+    updatePayload.description = selectedCandidate.description;
+  }
+  if (!currentBook.publisher && selectedCandidate?.publisher) {
+    updatePayload.publisher = selectedCandidate.publisher;
+  }
+  if (!currentBook.publication_year && selectedCandidate?.publicationYear) {
+    updatePayload.publication_year = selectedCandidate.publicationYear;
+  }
+  if (!currentBook.language && selectedCandidate?.language) {
+    updatePayload.language = selectedCandidate.language;
+  }
+  if (!currentBook.primary_isbn && selectedCandidate?.isbn13) {
+    updatePayload.primary_isbn = selectedCandidate.isbn13;
+  }
+
+  // Normalize existing title defensively
+  if (currentBook.title) {
+    updatePayload.title = normalizeBookTitle(String(currentBook.title));
+  }
+
+  const { error: updateError } = await (
+    supabase.from('books').update as unknown as (
+      payload: typeof updatePayload
+    ) => { eq: (col: string, val: string) => Promise<{ error: { message: string } | null }> }
+  )(updatePayload).eq('id', bookId);
+
+  if (updateError) {
+    console.error('[EnrichBookMetadata] Database update error:', updateError.message);
+    return { success: false, error: updateError.message };
+  }
+
+  revalidatePath('/library');
+  revalidatePath(`/library/${entryId}`);
+  return { success: true };
+}
+
+// ============================================================
+// 9. PHASE 4 HARDENING: AUTOMATIC COVER REPAIR FOR EXISTING RECORDS
+// ============================================================
+interface RepairEntry {
+  id: string;
+  book: {
+    id: string;
+    title: string;
+    primary_isbn: string | null;
+    cover_url: string | null;
+    cover_storage_path: string | null;
+    metadata_source: string;
+  };
+}
+
+export async function repairExistingMissingCoversAction(): Promise<{
+  success: boolean;
+  scannedCount: number;
+  repairedCount: number;
+  failedCount: number;
+}> {
+  const supabase = await createServerClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) {
+    return { success: false, scannedCount: 0, repairedCount: 0, failedCount: 0 };
+  }
+
+  // Fetch user's books missing cover URL or storage path
+  const { data: entries, error } = await supabase
+    .from('user_library_entries')
+    .select(`
+      id,
+      book:books!inner (
+        id,
+        title,
+        primary_isbn,
+        cover_url,
+        cover_storage_path,
+        metadata_source
+      )
+    `)
+    .eq('user_id', user.id);
+
+  if (error || !entries) {
+    return { success: false, scannedCount: 0, repairedCount: 0, failedCount: 0 };
+  }
+
+  let repairedCount = 0;
+  let failedCount = 0;
+  let scannedCount = 0;
+
+  const typedEntries = entries as unknown as RepairEntry[];
+
+  for (const entry of typedEntries) {
+    const b = entry.book;
+    if (!b.cover_url || !b.cover_storage_path) {
+      scannedCount++;
+      let candidates: BookCandidate[] = [];
+
+      if (b.primary_isbn) {
+        candidates = await lookupBookByIsbn(b.primary_isbn);
+      }
+
+      if (candidates.length === 0 && b.title) {
+        candidates = await searchBookCandidates(b.title);
+      }
+
+      const candidateWithCover = candidates.find((c) => Boolean(c.coverUrl));
+      if (candidateWithCover?.coverUrl) {
+        const mirrored = await mirrorProviderCoverToStorage(supabase, user.id, candidateWithCover.coverUrl);
+        if (mirrored.success && mirrored.storagePath && mirrored.publicUrl) {
+          const { error: upErr } = await supabase
+            .from('books')
+            .update({
+              cover_url: mirrored.publicUrl,
+              cover_storage_path: mirrored.storagePath,
+              updated_at: new Date().toISOString(),
+            })
+            .eq('id', b.id);
+
+          if (!upErr) {
+            repairedCount++;
+          } else {
+            failedCount++;
+          }
+        } else {
+          failedCount++;
+        }
+      } else {
+        failedCount++;
+      }
+    }
+  }
+
+  if (repairedCount > 0) {
+    revalidatePath('/library');
+  }
+
+  return {
+    success: true,
+    scannedCount,
+    repairedCount,
+    failedCount,
   };
 }

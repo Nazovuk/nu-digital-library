@@ -51,21 +51,34 @@ export async function searchBookCandidates(query: string): Promise<BookCandidate
   return rankAndDeduplicateCandidates(combined);
 }
 
+export type CoverMirrorResult = {
+  success: boolean;
+  storagePath?: string;
+  publicUrl?: string;
+  failureReason?: string;
+};
+
 /**
- * Server-side cover image downloader & storage uploader with SSRF guard.
+ * Server-side cover image downloader & storage uploader with SSRF guard and structured logging.
  */
 export async function mirrorProviderCoverToStorage(
   supabase: SupabaseClient,
   userId: string,
   externalCoverUrl: string
-): Promise<{ storagePath: string; publicUrl: string } | null> {
-  if (!externalCoverUrl) return null;
+): Promise<CoverMirrorResult> {
+  if (!externalCoverUrl) {
+    return { success: false, failureReason: 'No external cover URL provided' };
+  }
+
+  const startTime = Date.now();
+  console.log(`[CoverMirror] [START] Downloading cover from ${externalCoverUrl} for user ${userId}`);
 
   try {
     const downloaded = await downloadCoverImageSafely(externalCoverUrl);
     if (!downloaded) {
-      console.warn('[CoverMirror] Image download rejected by SSRF guard or failed magic byte check');
-      return null;
+      const reason = 'SSRF guard rejection, HTTP error, timeout, or invalid image magic bytes';
+      console.warn(`[CoverMirror] [FAILED] ${reason} for URL: ${externalCoverUrl}`);
+      return { success: false, failureReason: reason };
     }
 
     const storagePath = `${userId}/${crypto.randomUUID()}.${downloaded.ext}`;
@@ -78,21 +91,25 @@ export async function mirrorProviderCoverToStorage(
       });
 
     if (uploadError) {
-      console.warn('[CoverMirror] Supabase storage upload error:', uploadError.message);
-      return null;
+      console.warn(`[CoverMirror] [FAILED] Supabase storage upload error: ${uploadError.message}`);
+      return { success: false, failureReason: `Storage upload failure: ${uploadError.message}` };
     }
 
     const { data: publicUrlData } = supabase.storage
       .from('book-covers')
       .getPublicUrl(storagePath);
 
+    const duration = Date.now() - startTime;
+    console.log(`[CoverMirror] [SUCCESS] Mirrored cover to ${storagePath} in ${duration}ms`);
+
     return {
+      success: true,
       storagePath,
       publicUrl: publicUrlData.publicUrl,
     };
   } catch (error: unknown) {
     const msg = error instanceof Error ? error.message : String(error);
-    console.warn('[CoverMirror] Exception during cover mirror download:', msg);
-    return null;
+    console.warn(`[CoverMirror] [EXCEPTION] ${msg}`);
+    return { success: false, failureReason: `Exception during cover mirror download: ${msg}` };
   }
 }

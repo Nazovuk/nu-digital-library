@@ -23,6 +23,12 @@ export const serverEnvSchema = publicEnvSchema.extend({
   GOOGLE_BOOKS_API_KEY: z
     .string()
     .optional(),
+  OPEN_LIBRARY_CONTACT_EMAIL: z
+    .string()
+    .optional(),
+  ISBNDB_API_KEY: z
+    .string()
+    .optional(),
   AI_PROVIDER: z
     .enum(['gemini', 'openai'])
     .optional(),
@@ -63,6 +69,8 @@ export function getServerEnv(): ServerEnv {
     NEXT_PUBLIC_SUPABASE_ANON_KEY: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
     SUPABASE_SERVICE_ROLE_KEY: process.env.SUPABASE_SERVICE_ROLE_KEY,
     GOOGLE_BOOKS_API_KEY: process.env.GOOGLE_BOOKS_API_KEY,
+    OPEN_LIBRARY_CONTACT_EMAIL: process.env.OPEN_LIBRARY_CONTACT_EMAIL,
+    ISBNDB_API_KEY: process.env.ISBNDB_API_KEY,
     AI_PROVIDER: process.env.AI_PROVIDER,
     AI_API_KEY: process.env.AI_API_KEY,
     AI_MODEL: process.env.AI_MODEL,

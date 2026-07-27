@@ -2,10 +2,11 @@
 
 import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Calendar, Trash2, BookOpen, Check, Loader2, ArrowLeft } from 'lucide-react';
+import { Calendar, Trash2, BookOpen, Check, Loader2, ArrowLeft, Sparkles } from 'lucide-react';
 import Link from 'next/link';
 import { updateEntryStatus, updateEntryReadDate, removeLibraryEntry } from '@/lib/actions/library';
 import { StatusSelector } from '@/components/library/status-selector';
+import { EnrichMetadataModal } from '@/components/library/enrich-metadata-modal';
 import { normalizeBookTitle } from '@/lib/utils/title-normalization';
 import type { LibraryEntryWithBook } from '@/lib/queries/library';
 import type { Dictionary } from '@/lib/utils/i18n';
@@ -46,6 +47,7 @@ export function BookDetailClient({ entry, dict }: BookDetailClientProps) {
   const [updatingStatus, setUpdatingStatus] = useState(false);
   const [updatingDate, setUpdatingDate] = useState(false);
   const [showRemoveConfirm, setShowRemoveConfirm] = useState(false);
+  const [showEnrichModal, setShowEnrichModal] = useState(false);
   const [removing, setRemoving] = useState(false);
 
   const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
@@ -265,8 +267,21 @@ export function BookDetailClient({ entry, dict }: BookDetailClientProps) {
             </div>
           )}
 
+          {/* Metadata & Cover Enrichment Button */}
+          <div className="pt-4 border-t border-slate-800 flex items-center justify-between">
+            <button
+              type="button"
+              onClick={() => setShowEnrichModal(true)}
+              className="inline-flex items-center gap-2 px-4 py-2.5 bg-amber-500/10 hover:bg-amber-500/20 text-amber-400 font-semibold text-xs rounded-xl border border-amber-500/30 transition-all cursor-pointer shadow-sm"
+              data-testid="find-metadata-button"
+            >
+              <Sparkles className="h-4 w-4" />
+              <span>{dict.bookDetail.findMetadataButton}</span>
+            </button>
+          </div>
+
           {/* Remove Button & Confirmation */}
-          <div className="pt-6 border-t border-slate-800">
+          <div className="pt-4 border-t border-slate-800">
             {showRemoveConfirm ? (
               <div className="rounded-xl border border-red-500/30 bg-red-500/10 p-4 space-y-3" data-testid="remove-confirm-box">
                 <div className="space-y-1">
@@ -308,6 +323,18 @@ export function BookDetailClient({ entry, dict }: BookDetailClientProps) {
           </div>
         </div>
       </div>
+
+      {/* Enrich Metadata Modal */}
+      <EnrichMetadataModal
+        isOpen={showEnrichModal}
+        onClose={() => setShowEnrichModal(false)}
+        entryId={entry.id}
+        dict={dict}
+        onSuccess={() => {
+          setMessage({ type: 'success', text: dict.bookDetail.enrichSuccess });
+          router.refresh();
+        }}
+      />
     </div>
   );
 }

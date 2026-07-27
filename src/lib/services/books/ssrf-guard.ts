@@ -11,6 +11,12 @@ const ALLOWED_DOMAINS = [
   'books.googleusercontent.com',
   'covers.openlibrary.org',
   'openlibrary.org',
+  'images.openlibrary.org',
+  'isbndb.com',
+  'images.isbndb.com',
+  'm.media-amazon.com',
+  'images-na.ssl-images-amazon.com',
+  'images.amazon.com',
 ];
 
 /**

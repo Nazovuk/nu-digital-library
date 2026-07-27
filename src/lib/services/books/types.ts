@@ -2,7 +2,7 @@
  * Book Metadata Provider Types & Interfaces — NU Digital Library
  */
 
-export type BookProviderType = 'internal' | 'google_books' | 'open_library' | 'isbndb' | 'manual';
+export type BookProviderType = 'internal' | 'internal_catalog' | 'google_books' | 'open_library' | 'isbndb' | 'manual';
 
 export type BookCandidateConfidence = 'high' | 'medium' | 'low';
 
