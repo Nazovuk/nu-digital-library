@@ -10,14 +10,15 @@ type BookStatus = Database['public']['Enums']['book_status'];
 interface StatusFilterProps {
   currentStatus: BookStatus | null;
   dict: Dictionary;
-  counts?: { all: number; read: number; reading: number; want_to_read: number };
+  counts?: { all: number; read: number; reading: number; want_to_read: number; to_buy: number };
 }
 
-const STATUSES: { key: BookStatus | null; dictKey: 'filterAll' | 'filterRead' | 'filterReading' | 'filterWantToRead' }[] = [
+const STATUSES: { key: BookStatus | null; dictKey: 'filterAll' | 'filterRead' | 'filterReading' | 'filterWantToRead' | 'filterToBuy' }[] = [
   { key: null, dictKey: 'filterAll' },
   { key: 'read', dictKey: 'filterRead' },
   { key: 'reading', dictKey: 'filterReading' },
   { key: 'want_to_read', dictKey: 'filterWantToRead' },
+  { key: 'to_buy', dictKey: 'filterToBuy' },
 ];
 
 export function StatusFilter({ currentStatus, dict, counts }: StatusFilterProps) {

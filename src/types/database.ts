@@ -263,7 +263,7 @@ export type Database = {
       }
     }
     Enums: {
-      book_status: "read" | "reading" | "want_to_read"
+      book_status: "read" | "reading" | "want_to_read" | "to_buy"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -844,7 +844,7 @@ export const Constants = {
   },
   public: {
     Enums: {
-      book_status: ["read", "reading", "want_to_read"],
+      book_status: ["read", "reading", "want_to_read", "to_buy"],
     },
   },
   storage: {

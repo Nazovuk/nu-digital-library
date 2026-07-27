@@ -189,14 +189,16 @@ export function BookCandidateConfirmation({
         <label className="block text-xs font-bold uppercase tracking-wider text-slate-400">
           {dict.candidate.selectStatusLabel}
         </label>
-        <div className="grid grid-cols-3 gap-2">
-          {(['want_to_read', 'reading', 'read'] as BookStatus[]).map((status) => {
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+          {(['want_to_read', 'reading', 'read', 'to_buy'] as BookStatus[]).map((status) => {
             const isSelected = selectedStatus === status;
             const label =
               status === 'read'
                 ? dict.status.read
                 : status === 'reading'
                 ? dict.status.reading
+                : status === 'to_buy'
+                ? dict.status.toBuy
                 : dict.status.wantToRead;
 
             return (

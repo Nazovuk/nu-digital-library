@@ -1,5 +1,5 @@
 import { createServerClient } from '@/lib/supabase/server';
-import { normalizeForSearch } from '@/lib/utils/title-normalization';
+import { filterAndRankLibraryEntries } from '@/lib/utils/search-utils';
 import type { Database } from '@/types/database';
 
 type BookStatus = Database['public']['Enums']['book_status'];
@@ -154,14 +154,14 @@ export async function getUserLibraryEntries(
   }));
 
   if (params.search && params.search.trim()) {
-    const normQuery = normalizeForSearch(params.search.trim());
     const allEntries = await getUserLibraryEntriesUnfiltered(userId, params.status);
-    result = allEntries.filter((e) => {
-      const normTitle = normalizeForSearch(e.book.title);
-      const normSubtitle = normalizeForSearch(e.book.subtitle);
-      const authorMatch = e.authors.some((a) => normalizeForSearch(a.name).includes(normQuery));
-      return normTitle.includes(normQuery) || normSubtitle.includes(normQuery) || authorMatch;
-    });
+    const searchRes = filterAndRankLibraryEntries(allEntries, params.search.trim(), (e) => ({
+      title: e.book.title,
+      subtitle: e.book.subtitle,
+      authors: e.authors.map((a) => a.name),
+      publisher: e.book.publisher,
+    }));
+    result = searchRes.matches;
   }
 
   if (params.sort === 'author') {

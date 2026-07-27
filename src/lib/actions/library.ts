@@ -18,7 +18,7 @@ type BookStatus = Database['public']['Enums']['book_status'];
 const addBookSchema = z.object({
   title: z.string().trim().min(1, 'Book title is required'),
   authorName: z.string().trim().min(1, 'Author name is required'),
-  status: z.enum(['read', 'reading', 'want_to_read']).default('want_to_read'),
+  status: z.enum(['read', 'reading', 'want_to_read', 'to_buy']).default('want_to_read'),
   publicationYear: z.coerce.number().int().min(1000).max(2100).nullable().optional(),
   coverStoragePath: z.string().nullable().optional(),
 });
@@ -210,7 +210,7 @@ export async function addBookToLibrary(formData: FormData): Promise<ManualBookAc
 // ============================================================
 const updateStatusSchema = z.object({
   entryId: z.string().uuid(),
-  status: z.enum(['read', 'reading', 'want_to_read']),
+  status: z.enum(['read', 'reading', 'want_to_read', 'to_buy']),
 });
 
 export async function updateEntryStatus(entryId: string, newStatus: BookStatus): Promise<{ success: boolean; error?: string }> {
@@ -360,7 +360,7 @@ const selectionSchema = z.object({
   provider: z.enum(['google_books', 'open_library', 'internal_catalog', 'isbndb', 'manual']),
   providerId: z.string().optional(),
   selectedIsbn: z.string().nullable().optional(),
-  status: z.enum(['read', 'reading', 'want_to_read']).default('want_to_read'),
+  status: z.enum(['read', 'reading', 'want_to_read', 'to_buy']).default('want_to_read'),
   userCapturedCoverPath: z.string().nullable().optional(),
   candidateCoverUrl: z.string().nullable().optional(),
   forceNoCover: z.boolean().optional(),

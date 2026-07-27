@@ -76,6 +76,7 @@ export interface Dictionary {
     filterRead: string;
     filterReading: string;
     filterWantToRead: string;
+    filterToBuy: string;
     addBookButton: string;
     addBookTooltip: string;
     emptyTitle: string;
@@ -101,6 +102,8 @@ export interface Dictionary {
     retryCoverButton: string;
     useScannedCoverButton: string;
     addWithoutCoverButton: string;
+    didYouMeanPrefix: string;
+    didYouMeanSuffix: string;
   };
   bookDetail: {
     statusLabel: string;
@@ -241,6 +244,7 @@ export interface Dictionary {
     read: string;
     reading: string;
     wantToRead: string;
+    toBuy: string;
   };
   sort: {
     recentlyAdded: string;
@@ -329,6 +333,7 @@ export const dictionaries: Record<Locale, Dictionary> = {
       filterRead: 'Read',
       filterReading: 'Reading',
       filterWantToRead: 'Want to Read',
+      filterToBuy: 'To Buy',
       addBookButton: 'Add Book',
       addBookTooltip: 'Add a book to your personal library.',
       emptyTitle: 'Your digital library is empty',
@@ -354,6 +359,8 @@ export const dictionaries: Record<Locale, Dictionary> = {
       retryCoverButton: 'Retry Cover Import',
       useScannedCoverButton: 'Use Scanned Cover',
       addWithoutCoverButton: 'Add Without Cover',
+      didYouMeanPrefix: 'Did you mean ',
+      didYouMeanSuffix: '?',
     },
     bookDetail: {
       statusLabel: 'Reading Status',
@@ -494,6 +501,7 @@ export const dictionaries: Record<Locale, Dictionary> = {
       read: 'Read',
       reading: 'Reading',
       wantToRead: 'Want to Read',
+      toBuy: 'To Buy',
     },
     sort: {
       recentlyAdded: 'Recently Added',
@@ -580,6 +588,7 @@ export const dictionaries: Record<Locale, Dictionary> = {
       filterRead: 'Okundu',
       filterReading: 'Okunuyor',
       filterWantToRead: 'Okumak İstiyorum',
+      filterToBuy: 'Satın Alınacak',
       addBookButton: 'Kitap Ekle',
       addBookTooltip: 'Kişisel kütüphanenize kitap ekleyin.',
       emptyTitle: 'Dijital kütüphaneniz henüz boş',
@@ -605,6 +614,8 @@ export const dictionaries: Record<Locale, Dictionary> = {
       retryCoverButton: 'Kapağı Tekrar Dene',
       useScannedCoverButton: 'Taranan Kapağı Kullan',
       addWithoutCoverButton: 'Kapaksız Ekle',
+      didYouMeanPrefix: '',
+      didYouMeanSuffix: ' mi demek istediniz?',
     },
     bookDetail: {
       statusLabel: 'Okuma Durumu',
@@ -745,6 +756,7 @@ export const dictionaries: Record<Locale, Dictionary> = {
       read: 'Okundu',
       reading: 'Okunuyor',
       wantToRead: 'Okumak İstiyorum',
+      toBuy: 'Satın Alınacak',
     },
     sort: {
       recentlyAdded: 'Son Eklenenler',

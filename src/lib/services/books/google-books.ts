@@ -44,14 +44,12 @@ async function fetchGoogleBooks(url: string): Promise<Record<string, unknown> | 
  */
 export async function lookupByIsbnGoogleBooks(isbn: string): Promise<BookCandidate[]> {
   const apiKey = process.env.GOOGLE_BOOKS_API_KEY;
-  let url = `https://www.googleapis.com/books/v1/volumes?q=isbn:${encodeURIComponent(isbn)}`;
-
-  if (apiKey) {
-    url += `&key=${apiKey}`;
-  } else {
-    console.warn('[GoogleBooks] GOOGLE_BOOKS_API_KEY is not configured. Attempting keyless fallback request.');
+  if (!apiKey) {
+    console.warn('[GoogleBooks] GOOGLE_BOOKS_API_KEY is missing. Skipping unauthenticated request (quota 0).');
+    return [];
   }
 
+  const url = `https://www.googleapis.com/books/v1/volumes?q=isbn:${encodeURIComponent(isbn)}&key=${apiKey}`;
   const data = await fetchGoogleBooks(url);
 
   if (!data || !Array.isArray(data.items) || data.items.length === 0) {
@@ -76,14 +74,12 @@ export async function searchGoogleBooks(query: string): Promise<BookCandidate[]>
   if (!query || query.trim().length < 2) return [];
 
   const apiKey = process.env.GOOGLE_BOOKS_API_KEY;
-  let url = `https://www.googleapis.com/books/v1/volumes?q=${encodeURIComponent(query.trim())}&maxResults=20`;
-
-  if (apiKey) {
-    url += `&key=${apiKey}`;
-  } else {
-    console.warn('[GoogleBooks] GOOGLE_BOOKS_API_KEY is not configured. Attempting keyless fallback request.');
+  if (!apiKey) {
+    console.warn('[GoogleBooks] GOOGLE_BOOKS_API_KEY is missing. Skipping unauthenticated request (quota 0).');
+    return [];
   }
 
+  const url = `https://www.googleapis.com/books/v1/volumes?q=${encodeURIComponent(query.trim())}&maxResults=20&key=${apiKey}`;
   const data = await fetchGoogleBooks(url);
 
   if (!data || !Array.isArray(data.items) || data.items.length === 0) {

@@ -40,6 +40,8 @@ export function DuplicateDialog({
       ? dict.status.read
       : currentStatus === 'reading'
       ? dict.status.reading
+      : currentStatus === 'to_buy'
+      ? dict.status.toBuy
       : dict.status.wantToRead;
 
   return (

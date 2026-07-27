@@ -182,3 +182,36 @@ export async function mirrorProviderCoverToStorage(
     };
   }
 }
+
+export type ProviderAuditReport = {
+  google_books: { status: 'CONFIGURED' | 'MISSING' | 'INACCESSIBLE'; details: string };
+  open_library: { status: 'CONFIGURED' | 'MISSING' | 'INACCESSIBLE'; details: string };
+  isbndb: { status: 'CONFIGURED' | 'MISSING' | 'INACCESSIBLE'; details: string };
+};
+
+export function auditProviderConfiguration(): ProviderAuditReport {
+  const hasGoogleKey = !!process.env.GOOGLE_BOOKS_API_KEY;
+  const hasOlEmail = !!process.env.OPEN_LIBRARY_CONTACT_EMAIL;
+  const hasIsbndbKey = !!process.env.ISBNDB_API_KEY;
+
+  return {
+    google_books: {
+      status: hasGoogleKey ? 'CONFIGURED' : 'MISSING',
+      details: hasGoogleKey
+        ? 'GOOGLE_BOOKS_API_KEY is configured.'
+        : 'GOOGLE_BOOKS_API_KEY is missing. Unauthenticated requests return HTTP 429 Resource Exhausted / Quota 0 in Google Cloud v1 API.',
+    },
+    open_library: {
+      status: hasOlEmail ? 'CONFIGURED' : 'MISSING',
+      details: hasOlEmail
+        ? `OPEN_LIBRARY_CONTACT_EMAIL is set (${process.env.OPEN_LIBRARY_CONTACT_EMAIL}).`
+        : 'OPEN_LIBRARY_CONTACT_EMAIL is missing. Fallback header NU-Digital-Library/1.0 (contact@nudigitallibrary.com) is in use.',
+    },
+    isbndb: {
+      status: hasIsbndbKey ? 'CONFIGURED' : 'MISSING',
+      details: hasIsbndbKey
+        ? 'ISBNDB_API_KEY is configured.'
+        : 'ISBNDB_API_KEY is missing. Optional commercial provider is inactive.',
+    },
+  };
+}

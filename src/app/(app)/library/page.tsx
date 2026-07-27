@@ -32,7 +32,7 @@ export default async function LibraryPage({ searchParams }: PageProps) {
   const userLocale = await getAppLocale();
   const dict = getDictionary(userLocale);
 
-  const currentStatus = (['read', 'reading', 'want_to_read'].includes(params.status || '')
+  const currentStatus = (['read', 'reading', 'want_to_read', 'to_buy'].includes(params.status || '')
     ? params.status
     : null) as BookStatus | null;
   const currentQuery = params.q || '';
@@ -56,6 +56,7 @@ export default async function LibraryPage({ searchParams }: PageProps) {
     read: allEntries?.filter((e) => e.status === 'read').length || 0,
     reading: allEntries?.filter((e) => e.status === 'reading').length || 0,
     want_to_read: allEntries?.filter((e) => e.status === 'want_to_read').length || 0,
+    to_buy: allEntries?.filter((e) => e.status === 'to_buy').length || 0,
   };
 
   return (

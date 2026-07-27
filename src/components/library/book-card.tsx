@@ -26,6 +26,7 @@ const STATUS_STYLES: Record<BookStatus, string> = {
   read: 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30',
   reading: 'bg-amber-500/15 text-amber-400 border-amber-500/30',
   want_to_read: 'bg-indigo-500/15 text-indigo-400 border-indigo-500/30',
+  to_buy: 'bg-rose-500/15 text-rose-400 border-rose-500/30',
 };
 
 function formatReadAt(dateStr: string, isTr: boolean): string {
@@ -62,6 +63,7 @@ export function BookCard({
     read: dict.status.read,
     reading: dict.status.reading,
     want_to_read: dict.status.wantToRead,
+    to_buy: dict.status.toBuy,
   }[status];
 
   const handleClick = (e: React.MouseEvent) => {

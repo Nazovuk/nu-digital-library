@@ -24,12 +24,13 @@ import { SearchBar } from './search-bar';
 import { SortSelect } from './sort-select';
 import { EmptyState } from './empty-state';
 import { bulkRemoveLibraryEntriesAction } from '@/lib/actions/library';
+import { filterAndRankLibraryEntries } from '@/lib/utils/search-utils';
 
 type BookStatus = Database['public']['Enums']['book_status'];
 
 interface LibraryClientViewProps {
   initialEntries: LibraryEntryWithBook[];
-  initialCounts: { all: number; read: number; reading: number; want_to_read: number };
+  initialCounts: { all: number; read: number; reading: number; want_to_read: number; to_buy: number };
   currentStatus: BookStatus | null;
   currentQuery: string;
   currentSort: LibraryQueryParams['sort'];
@@ -63,8 +64,26 @@ export function LibraryClientView({
   const [isDeleting, setIsDeleting] = useState(false);
   const [toastMessage, setToastMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
+  const searchResult = React.useMemo(() => {
+    return filterAndRankLibraryEntries(entries, currentQuery, (e) => ({
+      title: e.book.title,
+      subtitle: e.book.subtitle,
+      authors: e.authors.map((a) => a.name),
+      publisher: e.book.publisher,
+    }));
+  }, [entries, currentQuery]);
+
+  const displayedEntries = searchResult.matches;
+  const suggestion = searchResult.suggestion;
+
+  const handleSuggestionClick = (suggestedQuery: string) => {
+    const params = new URLSearchParams(window.location.search);
+    params.set('q', suggestedQuery);
+    router.push(`/library?${params.toString()}`);
+  };
+
   const hasAnyBooks = counts.all > 0;
-  const isAllSelected = entries.length > 0 && selectedEntryIds.length === entries.length;
+  const isAllSelected = displayedEntries.length > 0 && selectedEntryIds.length === displayedEntries.length;
 
   const toggleSelectionMode = () => {
     if (isSelectionMode) {
@@ -216,17 +235,36 @@ export function LibraryClientView({
         </div>
       )}
 
+      {/* Did You Mean Suggestion Banner */}
+      {suggestion && (
+        <div
+          className="flex items-center gap-2 p-4 rounded-xl bg-amber-500/10 border border-amber-500/30 text-sm text-slate-300 shadow-md animate-in fade-in duration-150"
+          data-testid="did-you-mean-banner"
+        >
+          {dict.library.didYouMeanPrefix && <span>{dict.library.didYouMeanPrefix}</span>}
+          <button
+            type="button"
+            onClick={() => handleSuggestionClick(suggestion)}
+            className="font-bold text-amber-400 underline hover:text-amber-300 transition-colors cursor-pointer"
+            data-testid="did-you-mean-suggestion-button"
+          >
+            {suggestion}
+          </button>
+          {dict.library.didYouMeanSuffix && <span>{dict.library.didYouMeanSuffix}</span>}
+        </div>
+      )}
+
       {/* Main Content Area */}
       {!hasAnyBooks ? (
         <EmptyState variant="empty" dict={dict} />
-      ) : entries.length === 0 ? (
+      ) : displayedEntries.length === 0 ? (
         <EmptyState variant="no-results" dict={dict} />
       ) : (
         <div
           className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4 sm:gap-5 lg:gap-6"
           data-testid="book-grid"
         >
-          {entries.map((entry) => (
+          {displayedEntries.map((entry) => (
             <BookCard
               key={entry.id}
               entryId={entry.id}

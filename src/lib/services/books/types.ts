@@ -52,7 +52,7 @@ export type IdentifiedBookSelection = {
   provider: BookProviderType;
   providerId?: string;
   selectedIsbn?: string | null;
-  status: 'read' | 'reading' | 'want_to_read';
+  status: 'read' | 'reading' | 'want_to_read' | 'to_buy';
   userCapturedCoverPath?: string | null;
   candidateCoverUrl?: string | null;
   forceNoCover?: boolean;
