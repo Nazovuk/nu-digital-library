@@ -6,7 +6,14 @@ import { getDictionary, type Locale } from '@/lib/utils/i18n';
 import { ArrowLeft, PenTool } from 'lucide-react';
 import { AddBookForm } from '@/components/library/add-book-form';
 
-export default async function ManualAddPage() {
+interface PageProps {
+  searchParams: Promise<{ isbn?: string }>;
+}
+
+export default async function ManualAddPage({ searchParams }: PageProps) {
+  const resolvedSearchParams = await searchParams;
+  const initialIsbn = resolvedSearchParams?.isbn || null;
+
   const supabase = await createServerClient();
   const {
     data: { user },
@@ -53,7 +60,7 @@ export default async function ManualAddPage() {
 
       {/* Form */}
       <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-6 sm:p-8 backdrop-blur-md shadow-xl">
-        <AddBookForm dict={dict} />
+        <AddBookForm dict={dict} initialIsbn={initialIsbn} />
       </div>
     </div>
   );

@@ -1,10 +1,17 @@
 /**
- * Book Metadata Provider Types — NU Digital Library
+ * Book Metadata Provider Types & Interfaces — NU Digital Library
  */
 
-export type BookProviderType = 'google_books' | 'open_library' | 'manual';
+export type BookProviderType = 'internal' | 'google_books' | 'open_library' | 'isbndb' | 'manual';
 
 export type BookCandidateConfidence = 'high' | 'medium' | 'low';
+
+export type MatchType =
+  | 'exact_isbn'
+  | 'exact_provider_edition'
+  | 'probable_edition'
+  | 'work_level'
+  | 'manual';
 
 export type BookCandidate = {
   title: string;
@@ -18,13 +25,28 @@ export type BookCandidate = {
   isbn10: string | null;
   isbn13: string | null;
   coverUrl: string | null;
-  provider: 'google_books' | 'open_library';
+  provider: BookProviderType;
   providerId: string;
   editionKey: string | null;
   sourceUrl: string | null;
   confidence: BookCandidateConfidence;
+  matchType: MatchType;
   matchReasons: string[];
+  metadataConfirmedByUser?: boolean;
 };
+
+export interface BookMetadataProvider {
+  id: BookProviderType;
+  enabled: boolean;
+
+  lookupByIsbn(isbn13: string): Promise<BookCandidate[]>;
+
+  searchByTitleAuthor(input: {
+    title: string;
+    author?: string | null;
+    language?: string | null;
+  }): Promise<BookCandidate[]>;
+}
 
 export type IdentifiedBookSelection = {
   provider: BookProviderType;
@@ -34,6 +56,7 @@ export type IdentifiedBookSelection = {
   userCapturedCoverPath?: string | null;
   overrideTitle?: string | null;
   overrideAuthor?: string | null;
+  matchType?: MatchType;
 };
 
 export type AddIdentifiedBookResult = {

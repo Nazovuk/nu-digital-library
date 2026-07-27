@@ -129,13 +129,51 @@ export async function addBookToLibrary(formData: FormData): Promise<ManualBookAc
       dbCoverUrl = publicUrlData.publicUrl;
     }
 
-    const { data: entryId, error: rpcError } = await supabase.rpc('add_manual_book_to_library', {
-      p_title: title,
-      p_author_name: authorName,
-      p_status: status as BookStatus,
-      p_publication_year: publicationYear ? publicationYear : undefined,
-      p_cover_url: dbCoverUrl ?? undefined,
-    });
+    const rawIsbn = formData.get('isbn') || formData.get('primaryIsbn');
+    const primaryIsbn = rawIsbn && String(rawIsbn).trim() !== '' ? String(rawIsbn).trim() : null;
+
+    let entryId: string | null = null;
+    let rpcError: { message: string } | null = null;
+
+    if (primaryIsbn) {
+      const { data: rpcRes, error } = await supabase.rpc('add_identified_book_to_library', {
+        p_title: title,
+        p_author_name: authorName,
+        p_status: status as BookStatus,
+        p_publication_year: publicationYear ? publicationYear : undefined,
+        p_cover_url: dbCoverUrl ?? undefined,
+        p_cover_storage_path: coverStoragePath ?? undefined,
+        p_cover_source: coverStoragePath ? 'user_upload' : 'none',
+        p_isbn_13: primaryIsbn,
+        p_metadata_source: 'manual',
+      });
+
+      if (error) {
+        rpcError = error;
+      } else if (rpcRes && typeof rpcRes === 'object') {
+        const resObj = rpcRes as Record<string, unknown>;
+        if (resObj.alreadyInLibrary) {
+          return {
+            ok: false,
+            code: 'DUPLICATE',
+            messageKey: 'duplicateModal.message',
+            existingEntryId: String(resObj.entryId || ''),
+            referenceId,
+          };
+        }
+        entryId = String(resObj.entryId || '');
+      }
+    } else {
+      const { data: idData, error } = await supabase.rpc('add_manual_book_to_library', {
+        p_title: title,
+        p_author_name: authorName,
+        p_status: status as BookStatus,
+        p_publication_year: publicationYear ? publicationYear : undefined,
+        p_cover_url: dbCoverUrl ?? undefined,
+      });
+      if (error) rpcError = error;
+      else entryId = idData as string;
+    }
 
     if (rpcError) {
       if (coverUrl) {
@@ -375,6 +413,7 @@ export async function addIdentifiedBookAction(
     editionKey: null,
     sourceUrl: null,
     confidence: 'low',
+    matchType: 'exact_isbn',
     matchReasons: ['User manually selected edition'],
   };
 

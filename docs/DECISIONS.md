@@ -160,3 +160,14 @@
   4. If `GOOGLE_BOOKS_API_KEY` is unconfigured, Google Books is cleanly skipped and Open Library acts as the primary external provider without user-facing errors.
 - **Consequences**: Protection against SSRF and arbitrary database URL injection, verified cover mirroring, and resilient fallback execution.
 
+---
+
+## ADR-019: Modular Metadata Provider Architecture & Preserved ISBN Fallback Recovery
+- **Status**: Decided & Implemented in Phase 4 Metadata Coverage Hotfix
+- **Context**: Real production testing revealed that Google Books and Open Library alone do not provide complete metadata coverage for all commercial, Turkish, and regional editions (e.g. ISBN `9786256896246` Neksus / Yuval Noah Harari, ISBN `9798257358173` The Digital Collar).
+- **Decision**:
+  1. Abstract metadata lookup behind a modular `BookMetadataProvider` interface (`id`, `enabled`, `lookupByIsbn`, `searchByTitleAuthor`).
+  2. Search sequence: (1) Local Internal Catalog -> (2) Exact-ISBN external providers (Google Books, Open Library) -> (3) Optional ISBNdb commercial provider (`ISBNDB_API_KEY`) -> (4) Candidate normalization, Turkish diacritic normalization (`normalizeTurkishText`), and ranking by `matchType` (`exact_isbn` > `exact_provider_edition` > `probable_edition` > `work_level` > `manual`).
+  3. When an ISBN scan returns no catalog candidate, preserve the scanned ISBN-13 through all fallback routes (Scan Cover, Add with this ISBN, Search by Title or Author) without requiring re-typing.
+  4. When a no-result ISBN is added manually or via OCR assist, store `primary_isbn` in global `books` table with `metadata_source = 'manual'`. Subsequent scans of the exact same ISBN resolve immediately from the local internal database.
+- **Consequences**: Deterministic recovery for regional and self-published editions, accurate local catalog learning, and zero silent edition mismatches.

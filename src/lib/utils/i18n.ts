@@ -160,6 +160,12 @@ export interface Dictionary {
     manualIsbnInput: string;
     invalidIsbn: string;
     scanning: string;
+    noResultTitle: string;
+    noResultInstruction: string;
+    btnScanCover: string;
+    btnAddWithIsbn: string;
+    btnSearchTitle: string;
+    btnTryAnother: string;
   };
   coverScan: {
     title: string;
@@ -384,6 +390,12 @@ export const dictionaries: Record<Locale, Dictionary> = {
       manualIsbnInput: 'Type ISBN Manually',
       invalidIsbn: 'Invalid ISBN checksum or length',
       scanning: 'Looking up ISBN...',
+      noResultTitle: 'The barcode was read successfully, but this edition is not available in the connected catalogues.',
+      noResultInstruction: 'You can scan the cover, search by title, or add the book while keeping this ISBN.',
+      btnScanCover: 'Scan Cover',
+      btnAddWithIsbn: 'Add with this ISBN',
+      btnSearchTitle: 'Search by Title or Author',
+      btnTryAnother: 'Try Another Scan',
     },
     coverScan: {
       title: 'Scan Book Cover',
@@ -603,9 +615,15 @@ export const dictionaries: Record<Locale, Dictionary> = {
       flipCamera: 'Kamerayı Değiştir',
       torch: 'Flaş',
       uploadImage: 'Barkod Görseli Yükle',
-      manualIsbnInput: 'ISBN Elle Gir',
-      invalidIsbn: 'Geçersiz ISBN kontrol rakamı veya uzunluğu',
+      manualIsbnInput: 'ISBN’yi Manuel Girin',
+      invalidIsbn: 'Geçersiz ISBN kontrol rakamı veya uzunluk',
       scanning: 'ISBN aranıyor...',
+      noResultTitle: 'Barkod başarıyla okundu ancak bu baskı bağlı kataloglarda bulunamadı.',
+      noResultInstruction: 'Kapağı tarayabilir, başlıkla arayabilir veya bu ISBN’yi koruyarak kitabı ekleyebilirsiniz.',
+      btnScanCover: 'Kapağı Tara',
+      btnAddWithIsbn: 'Bu ISBN ile Ekle',
+      btnSearchTitle: 'Başlıkla veya Yazarla Ara',
+      btnTryAnother: 'Başka Bir Barkod Tara',
     },
     coverScan: {
       title: 'Kitap Kapağı Tara',

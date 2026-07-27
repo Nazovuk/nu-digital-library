@@ -3,7 +3,27 @@
  */
 
 import { normalizeIsbn } from './isbn';
-import type { BookCandidate, BookCandidateConfidence } from './types';
+import type { BookCandidate, BookCandidateConfidence, MatchType } from './types';
+
+/**
+ * Normalizes Turkish diacritics and special characters for search recall matching while preserving display values.
+ */
+export function normalizeTurkishText(text?: string | null): string {
+  if (!text) return '';
+  return text
+    .toLowerCase()
+    .replace(/â|â/g, 'a')
+    .replace(/î|î/g, 'i')
+    .replace(/û|û/g, 'u')
+    .replace(/ç/g, 'c')
+    .replace(/ğ/g, 'g')
+    .replace(/ı/g, 'i')
+    .replace(/i̇/g, 'i')
+    .replace(/ö/g, 'o')
+    .replace(/ş/g, 's')
+    .replace(/ü/g, 'u')
+    .trim();
+}
 
 /**
  * Strips HTML tags, decodes common entities, and truncates text cleanly to max 2000 chars.
@@ -86,6 +106,7 @@ export function normalizeGoogleBook(item: Record<string, unknown>, searchIsbn?: 
 
   const matchReasons: string[] = ['Source: Google Books API'];
   let confidence: BookCandidateConfidence = 'medium';
+  let matchType: MatchType = 'probable_edition';
 
   if (searchIsbn) {
     const normSearch = normalizeIsbn(searchIsbn);
@@ -94,10 +115,15 @@ export function normalizeGoogleBook(item: Record<string, unknown>, searchIsbn?: 
       (normSearch.isbn10 && normSearch.isbn10 === isbn10)
     ) {
       confidence = 'high';
+      matchType = 'exact_isbn';
       matchReasons.push('Exact ISBN-13 match');
+    } else {
+      matchType = 'work_level';
+      matchReasons.push('Work-level title/author match (ISBN differs)');
     }
   } else if (title && authors.length > 0 && coverUrl) {
     confidence = 'high';
+    matchType = 'exact_provider_edition';
     matchReasons.push('Complete metadata & cover image');
   }
 
@@ -118,6 +144,7 @@ export function normalizeGoogleBook(item: Record<string, unknown>, searchIsbn?: 
     editionKey: null,
     sourceUrl: typeof volumeInfo.infoLink === 'string' ? volumeInfo.infoLink : null,
     confidence,
+    matchType,
     matchReasons,
   };
 }
@@ -163,6 +190,7 @@ export function normalizeOpenLibraryBook(doc: Record<string, unknown>, searchIsb
 
   const matchReasons: string[] = ['Source: Open Library Catalog'];
   let confidence: BookCandidateConfidence = 'medium';
+  let matchType: MatchType = 'probable_edition';
 
   if (searchIsbn) {
     const normSearch = normalizeIsbn(searchIsbn);
@@ -171,7 +199,11 @@ export function normalizeOpenLibraryBook(doc: Record<string, unknown>, searchIsb
       (normSearch.isbn10 && normSearch.isbn10 === isbn10)
     ) {
       confidence = 'high';
+      matchType = 'exact_isbn';
       matchReasons.push('Exact ISBN match in Open Library');
+    } else {
+      matchType = 'work_level';
+      matchReasons.push('Work-level title/author match (ISBN differs)');
     }
   }
 
@@ -194,26 +226,41 @@ export function normalizeOpenLibraryBook(doc: Record<string, unknown>, searchIsb
     editionKey: Array.isArray(doc.cover_edition_key) ? String(doc.cover_edition_key[0] || '') : null,
     sourceUrl: typeof doc.key === 'string' ? `https://openlibrary.org${doc.key}` : null,
     confidence,
+    matchType,
     matchReasons,
   };
 }
 
 /**
- * Deduplicates and ranks candidates by confidence, cover availability, and completeness
+ * Deduplicates and ranks candidates by matchType priority:
+ * 1. exact_isbn
+ * 2. exact_provider_edition
+ * 3. probable_edition
+ * 4. work_level
+ * 5. manual
  */
 export function rankAndDeduplicateCandidates(candidates: BookCandidate[]): BookCandidate[] {
   const map = new Map<string, BookCandidate>();
 
+  const matchTypePriority: Record<MatchType, number> = {
+    exact_isbn: 5,
+    exact_provider_edition: 4,
+    probable_edition: 3,
+    work_level: 2,
+    manual: 1,
+  };
+
   for (const item of candidates) {
-    const key = item.isbn13 || item.isbn10 || `${item.title.toLowerCase()}::${(item.authors[0] || '').toLowerCase()}`;
+    const key = item.isbn13 || item.isbn10 || `${normalizeTurkishText(item.title)}::${normalizeTurkishText(item.authors[0] || '')}`;
 
     if (!map.has(key)) {
       map.set(key, item);
     } else {
       const existing = map.get(key)!;
-      if (item.confidence === 'high' && existing.confidence !== 'high') {
-        map.set(key, item);
-      } else if (item.coverUrl && !existing.coverUrl) {
+      const existingScore = matchTypePriority[existing.matchType] + (existing.coverUrl ? 0.5 : 0);
+      const itemScore = matchTypePriority[item.matchType] + (item.coverUrl ? 0.5 : 0);
+
+      if (itemScore > existingScore) {
         map.set(key, item);
       }
     }
@@ -221,10 +268,9 @@ export function rankAndDeduplicateCandidates(candidates: BookCandidate[]): BookC
 
   const result = Array.from(map.values());
 
-  const confidenceScore = { high: 3, medium: 2, low: 1 };
   result.sort((a, b) => {
-    const scoreA = confidenceScore[a.confidence] + (a.coverUrl ? 1 : 0);
-    const scoreB = confidenceScore[b.confidence] + (b.coverUrl ? 1 : 0);
+    const scoreA = matchTypePriority[a.matchType] + (a.coverUrl ? 0.5 : 0);
+    const scoreB = matchTypePriority[b.matchType] + (b.coverUrl ? 0.5 : 0);
     return scoreB - scoreA;
   });
 

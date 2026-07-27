@@ -316,43 +316,84 @@ export default function BarcodeScanPage() {
           }}
         />
       ) : unsupportedCode ? (
-        <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-4 shadow-xl text-center">
+        <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-5 shadow-xl text-center" data-testid="no-result-panel">
           <div className="w-12 h-12 bg-amber-500/10 border border-amber-500/30 rounded-xl text-amber-400 flex items-center justify-center mx-auto">
             <HelpCircle className="w-6 h-6" />
           </div>
-          <div>
+
+          <div className="space-y-2">
+            {unsupportedCode.kind === 'isbn' && (
+              <div className="inline-flex items-center gap-2 px-3 py-1 bg-amber-500/10 border border-amber-500/30 rounded-full text-xs font-bold text-amber-300">
+                <Barcode className="w-4 h-4 text-amber-400" />
+                <span>Scanned ISBN: {unsupportedCode.isbn13}</span>
+              </div>
+            )}
+
             <h3 className="text-base font-bold text-white">
-              {unsupportedCode.kind === 'unsupported_gtin'
+              {unsupportedCode.kind === 'isbn'
+                ? dict.barcodeScan.noResultTitle
+                : unsupportedCode.kind === 'unsupported_gtin'
                 ? 'Product Barcode Read'
                 : 'Barcode Read Successfully'}
             </h3>
-            <p className="text-xs text-slate-400 mt-1 max-w-md mx-auto">
-              {statusNotice ||
-                (unsupportedCode.kind === 'unsupported_gtin'
-                  ? `Decoded GTIN ${unsupportedCode.gtin} is a product barcode, not a book ISBN.`
-                  : `Decoded value "${unsupportedCode.rawValue}" is not a recognized book ISBN.`)}
+
+            <p className="text-xs text-slate-400 max-w-md mx-auto leading-relaxed">
+              {unsupportedCode.kind === 'isbn'
+                ? dict.barcodeScan.noResultInstruction
+                : statusNotice || `Decoded value "${unsupportedCode.rawValue}" is not a recognized book ISBN.`}
             </p>
           </div>
 
           <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
-            <button
-              onClick={startCamera}
-              className="px-4 py-2 bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold rounded-xl transition-all shadow-md"
-            >
-              Try Another Scan
-            </button>
-            <Link
-              href="/library/add/search"
-              className="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-white text-xs font-semibold rounded-xl border border-slate-700 transition-colors"
-            >
-              Search Catalog
-            </Link>
-            <Link
-              href="/library/add/manual"
-              className="px-4 py-2 bg-slate-950 hover:bg-slate-800 text-slate-400 hover:text-white text-xs font-medium rounded-xl border border-slate-800 transition-colors"
-            >
-              Manual Entry
-            </Link>
+            {unsupportedCode.kind === 'isbn' ? (
+              <>
+                <Link
+                  href={`/library/add/cover?isbn=${unsupportedCode.isbn13}`}
+                  className="px-4 py-2.5 bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold rounded-xl transition-all shadow-md"
+                >
+                  {dict.barcodeScan.btnScanCover}
+                </Link>
+                <Link
+                  href={`/library/add/manual?isbn=${unsupportedCode.isbn13}`}
+                  className="px-4 py-2.5 bg-slate-800 hover:bg-slate-700 text-white text-xs font-semibold rounded-xl border border-slate-700 transition-colors"
+                >
+                  {dict.barcodeScan.btnAddWithIsbn}
+                </Link>
+                <Link
+                  href={`/library/add/search?isbn=${unsupportedCode.isbn13}`}
+                  className="px-4 py-2.5 bg-slate-900 hover:bg-slate-800 text-slate-300 hover:text-white text-xs font-medium rounded-xl border border-slate-800 transition-colors"
+                >
+                  {dict.barcodeScan.btnSearchTitle}
+                </Link>
+                <button
+                  onClick={startCamera}
+                  className="px-4 py-2.5 bg-slate-950 hover:bg-slate-800 text-slate-400 hover:text-white text-xs font-medium rounded-xl border border-slate-800 transition-colors"
+                >
+                  {dict.barcodeScan.btnTryAnother}
+                </button>
+              </>
+            ) : (
+              <>
+                <button
+                  onClick={startCamera}
+                  className="px-4 py-2.5 bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold rounded-xl transition-all shadow-md"
+                >
+                  {dict.barcodeScan.btnTryAnother}
+                </button>
+                <Link
+                  href="/library/add/search"
+                  className="px-4 py-2.5 bg-slate-800 hover:bg-slate-700 text-white text-xs font-semibold rounded-xl border border-slate-700 transition-colors"
+                >
+                  {dict.barcodeScan.btnSearchTitle}
+                </Link>
+                <Link
+                  href="/library/add/manual"
+                  className="px-4 py-2.5 bg-slate-950 hover:bg-slate-800 text-slate-400 hover:text-white text-xs font-medium rounded-xl border border-slate-800 transition-colors"
+                >
+                  {dict.addHub.manualTitle}
+                </Link>
+              </>
+            )}
           </div>
         </div>
       ) : (

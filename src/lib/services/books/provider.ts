@@ -1,45 +1,58 @@
 /**
- * Provider Orchestrator & Server Cover Image Mirroring Service — NU Digital Library
+ * Provider Orchestration & Server Cover Mirroring Service — NU Digital Library
+ * Modular provider architecture: Internal Catalog -> Google Books -> Open Library -> Optional ISBNdb
  */
 
+import { InternalCatalogProvider } from './internal-provider';
 import { lookupByIsbnGoogleBooks, searchGoogleBooks } from './google-books';
 import { lookupByIsbnOpenLibrary, searchOpenLibrary } from './open-library';
+import { IsbnDbProvider } from './isbndb-provider';
 import { rankAndDeduplicateCandidates } from './normalization';
 import { downloadCoverImageSafely } from './ssrf-guard';
 import type { BookCandidate } from './types';
 import type { SupabaseClient } from '@supabase/supabase-js';
 
+const internalProvider = new InternalCatalogProvider();
+const isbndbProvider = new IsbnDbProvider();
+
 /**
- * Searches candidates by exact ISBN across providers.
+ * Searches candidates by exact ISBN across internal catalog and configured external providers.
  */
 export async function lookupBookByIsbn(isbn: string): Promise<BookCandidate[]> {
-  const [googleResults, openLibraryResults] = await Promise.all([
+  // 1. First check local internal catalog
+  const internalResults = await internalProvider.lookupByIsbn(isbn);
+  if (internalResults.length > 0) {
+    return internalResults;
+  }
+
+  // 2. Query external providers concurrently
+  const [googleResults, openLibraryResults, isbndbResults] = await Promise.all([
     lookupByIsbnGoogleBooks(isbn),
     lookupByIsbnOpenLibrary(isbn),
+    isbndbProvider.lookupByIsbn(isbn),
   ]);
 
-  const combined = [...googleResults, ...openLibraryResults];
+  const combined = [...googleResults, ...openLibraryResults, ...isbndbResults];
   return rankAndDeduplicateCandidates(combined);
 }
 
 /**
- * Searches candidates by general title/author query across providers.
+ * Searches candidates by general title/author query across internal catalog and external providers.
  */
 export async function searchBookCandidates(query: string): Promise<BookCandidate[]> {
-  const [googleResults, openLibraryResults] = await Promise.all([
+  const [internalResults, googleResults, openLibraryResults, isbndbResults] = await Promise.all([
+    internalProvider.searchByTitleAuthor({ title: query }),
     searchGoogleBooks(query),
     searchOpenLibrary(query),
+    isbndbProvider.searchByTitleAuthor({ title: query }),
   ]);
 
-  const combined = [...googleResults, ...openLibraryResults];
+  const combined = [...internalResults, ...googleResults, ...openLibraryResults, ...isbndbResults];
   return rankAndDeduplicateCandidates(combined);
 }
 
 /**
- * Server-side cover image downloader & storage uploader.
- * Uses SSRF guard: validates domain allowlist, blocks loopback/private IPs, intercepts redirects,
- * bounds stream size to 5MB, and validates magic bytes.
- * Uploads to Supabase Storage bucket 'book-covers' with safe path: {userId}/{uuid}.{ext}
+ * Server-side cover image downloader & storage uploader with SSRF guard.
  */
 export async function mirrorProviderCoverToStorage(
   supabase: SupabaseClient,

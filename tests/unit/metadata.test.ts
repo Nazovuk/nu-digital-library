@@ -98,6 +98,7 @@ describe('Metadata Normalization & Provider Services', () => {
       editionKey: null,
       sourceUrl: null,
       confidence: 'medium',
+      matchType: 'probable_edition',
       matchReasons: [],
     };
 
@@ -118,6 +119,7 @@ describe('Metadata Normalization & Provider Services', () => {
       editionKey: null,
       sourceUrl: null,
       confidence: 'high',
+      matchType: 'exact_isbn',
       matchReasons: [],
     };
 

@@ -1,8 +1,8 @@
 'use client';
 
 import React, { useState } from 'react';
-import { useRouter } from 'next/navigation';
-import { Upload, X, Loader2 } from 'lucide-react';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { Upload, X, Loader2, Barcode } from 'lucide-react';
 import Link from 'next/link';
 import { addBookToLibrary } from '@/lib/actions/library';
 import { StatusSelector } from '@/components/library/status-selector';
@@ -13,14 +13,19 @@ type BookStatus = Database['public']['Enums']['book_status'];
 
 interface AddBookFormProps {
   dict: Dictionary;
+  initialIsbn?: string | null;
 }
 
-export function AddBookForm({ dict }: AddBookFormProps) {
+export function AddBookForm({ dict, initialIsbn }: AddBookFormProps) {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const preservedIsbn = initialIsbn || searchParams.get('isbn') || '';
+
   const [title, setTitle] = useState('');
   const [authorName, setAuthorName] = useState('');
   const [status, setStatus] = useState<BookStatus>('want_to_read');
   const [publicationYear, setPublicationYear] = useState('');
+  const [isbn, setIsbn] = useState(preservedIsbn);
   const [coverFile, setCoverFile] = useState<File | null>(null);
   const [coverPreviewUrl, setCoverPreviewUrl] = useState<string | null>(null);
 
@@ -77,6 +82,9 @@ export function AddBookForm({ dict }: AddBookFormProps) {
       if (publicationYear.trim()) {
         formData.append('publicationYear', publicationYear.trim());
       }
+      if (isbn.trim()) {
+        formData.append('isbn', isbn.trim());
+      }
       if (coverFile) {
         formData.append('cover', coverFile);
       }
@@ -113,6 +121,14 @@ export function AddBookForm({ dict }: AddBookFormProps) {
       {error && (
         <div className="rounded-xl bg-red-500/10 border border-red-500/30 p-4 text-sm text-red-400">
           {error}
+        </div>
+      )}
+
+      {/* Scanned ISBN Badge if Preserved */}
+      {isbn && (
+        <div className="flex items-center gap-2.5 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-xs font-semibold text-amber-300">
+          <Barcode className="w-4 h-4 flex-shrink-0 text-amber-400" />
+          <span>Preserved Scanned ISBN: {isbn}</span>
         </div>
       )}
 
@@ -160,22 +176,39 @@ export function AddBookForm({ dict }: AddBookFormProps) {
         </div>
       </div>
 
-      {/* Publication Year */}
-      <div className="space-y-2">
-        <label className="block text-sm font-semibold text-slate-200">
-          {dict.addBook.publicationYearLabel}
-        </label>
-        <input
-          type="number"
-          value={publicationYear}
-          onChange={(e) => setPublicationYear(e.target.value)}
-          placeholder={dict.addBook.publicationYearPlaceholder}
-          min="1000"
-          max="2100"
-          disabled={loading}
-          className="w-full sm:w-48 rounded-xl border border-slate-800 bg-slate-900/80 px-4 py-3 text-sm text-white placeholder-slate-500 focus:border-amber-500/40 focus:outline-none focus:ring-2 focus:ring-amber-500/20"
-          data-testid="publication-year-input"
-        />
+      {/* Publication Year & Optional ISBN */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div className="space-y-2">
+          <label className="block text-sm font-semibold text-slate-200">
+            {dict.addBook.publicationYearLabel}
+          </label>
+          <input
+            type="number"
+            value={publicationYear}
+            onChange={(e) => setPublicationYear(e.target.value)}
+            placeholder={dict.addBook.publicationYearPlaceholder}
+            min="1000"
+            max="2100"
+            disabled={loading}
+            className="w-full rounded-xl border border-slate-800 bg-slate-900/80 px-4 py-3 text-sm text-white placeholder-slate-500 focus:border-amber-500/40 focus:outline-none focus:ring-2 focus:ring-amber-500/20"
+            data-testid="publication-year-input"
+          />
+        </div>
+
+        <div className="space-y-2">
+          <label className="block text-sm font-semibold text-slate-200">
+            ISBN (Optional)
+          </label>
+          <input
+            type="text"
+            value={isbn}
+            onChange={(e) => setIsbn(e.target.value)}
+            placeholder="e.g. 9786256896246"
+            disabled={loading}
+            className="w-full rounded-xl border border-slate-800 bg-slate-900/80 px-4 py-3 text-sm text-white placeholder-slate-500 focus:border-amber-500/40 focus:outline-none focus:ring-2 focus:ring-amber-500/20"
+            data-testid="isbn-input"
+          />
+        </div>
       </div>
 
       {/* Cover Image Upload */}
