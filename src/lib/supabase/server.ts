@@ -3,6 +3,12 @@ import { cookies } from 'next/headers';
 import { Database } from '@/types/database';
 import { getPublicEnv } from '@/lib/validation/env';
 
+// Polyfill minimal WebSocket constructor for server-side Node environments (< Node 22)
+if (typeof window === 'undefined' && !globalThis.WebSocket) {
+  // @ts-expect-error Safe server-side fallback for Supabase RealtimeClient initialization
+  globalThis.WebSocket = class DummyWebSocket {};
+}
+
 export async function createClient() {
   const cookieStore = await cookies();
   const env = getPublicEnv();
