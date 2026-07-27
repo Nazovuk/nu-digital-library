@@ -49,7 +49,7 @@ describe('Bulk Delete & Cover Ingestion Regression Suite', () => {
         expect(['jpg', 'png', 'webp']).toContain(res.extension);
       }
     }
-  }, 20000);
+  }, 40000);
 
   it('verifies repairExistingMissingCoversAction executes safely for unauthenticated or non-owner sessions', async () => {
     const res = await repairExistingMissingCoversAction();

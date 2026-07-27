@@ -6,6 +6,7 @@ import { Upload, X, Loader2, Barcode } from 'lucide-react';
 import Link from 'next/link';
 import { addBookToLibrary } from '@/lib/actions/library';
 import { StatusSelector } from '@/components/library/status-selector';
+import { preprocessCoverImage } from '@/lib/services/ocr/image-preprocessing';
 import type { Dictionary } from '@/lib/utils/i18n';
 import type { Database } from '@/types/database';
 
@@ -18,8 +19,15 @@ interface AddBookFormProps {
 
 export function AddBookForm({ dict, initialIsbn }: AddBookFormProps) {
   const router = useRouter();
-  const searchParams = useSearchParams();
-  const preservedIsbn = initialIsbn || searchParams.get('isbn') || '';
+
+  let searchParamsIsbn = '';
+  try {
+    const searchParams = useSearchParams();
+    searchParamsIsbn = searchParams?.get('isbn') || '';
+  } catch {
+    // Fallback if searchParams context is unavailable
+  }
+  const preservedIsbn = initialIsbn || searchParamsIsbn || '';
 
   const [title, setTitle] = useState('');
   const [authorName, setAuthorName] = useState('');
@@ -30,25 +38,55 @@ export function AddBookForm({ dict, initialIsbn }: AddBookFormProps) {
   const [coverPreviewUrl, setCoverPreviewUrl] = useState<string | null>(null);
 
   const [loading, setLoading] = useState(false);
+  const [isPreprocessing, setIsPreprocessing] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
-    const allowedTypes = ['image/jpeg', 'image/png', 'image/webp'];
-    if (!allowedTypes.includes(file.type)) {
-      setError(dict.addBook.coverFormatHint);
-      return;
-    }
-    if (file.size > 5 * 1024 * 1024) {
-      setError(dict.addBook.coverFormatHint);
+    setError(null);
+
+    // HEIC/HEIF or unsupported type detection
+    const filename = file.name.toLowerCase();
+    const isHeic = filename.endsWith('.heic') || filename.endsWith('.heif') || file.type.includes('heic') || file.type.includes('heif');
+
+    if (isHeic) {
+      setError(dict.addBook.unsupportedFormat);
       return;
     }
 
-    setError(null);
-    setCoverFile(file);
-    setCoverPreviewUrl(URL.createObjectURL(file));
+    const allowedTypes = ['image/jpeg', 'image/png', 'image/webp'];
+    if (file.type && !allowedTypes.includes(file.type)) {
+      setError(dict.addBook.unsupportedFormat);
+      return;
+    }
+
+    if (file.size > 15 * 1024 * 1024) {
+      setError(dict.addBook.imageTooLarge);
+      return;
+    }
+
+    setIsPreprocessing(true);
+
+    try {
+      // Preprocess, rotate EXIF, and compress image to max 1200px JPEG (<300KB)
+      const res = await preprocessCoverImage(file, { maxDimension: 1200 });
+      const processedFile = new File([res.blob], 'cover.jpg', { type: 'image/jpeg' });
+
+      if (coverPreviewUrl) {
+        URL.revokeObjectURL(coverPreviewUrl);
+      }
+
+      setCoverFile(processedFile);
+      setCoverPreviewUrl(res.dataUrl);
+    } catch {
+      setError(dict.addBook.unsupportedFormat);
+      setCoverFile(null);
+      setCoverPreviewUrl(null);
+    } finally {
+      setIsPreprocessing(false);
+    }
   };
 
   const handleRemoveCover = () => {
@@ -61,6 +99,7 @@ export function AddBookForm({ dict, initialIsbn }: AddBookFormProps) {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (loading || isPreprocessing) return;
     setError(null);
 
     if (!title.trim()) {
@@ -108,7 +147,6 @@ export function AddBookForm({ dict, initialIsbn }: AddBookFormProps) {
       }
 
       router.push('/library');
-      router.refresh();
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : dict.addBook.errorMessage;
       setError(msg);

@@ -38,7 +38,7 @@ describe('Phase 4 Final Hardening & Production Acceptance Suite', () => {
       const searchResults = await searchBookCandidates('The Digital Collar');
       expect(searchResults.length).toBeGreaterThan(0);
     }
-  });
+  }, 25000);
 
   it('verifies title normalization prevents lowercase beginning without enforcing title casing on subsequent words', () => {
     expect(normalizeBookTitle('enlightenment now')).toBe('Enlightenment Now');

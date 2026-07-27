@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { Suspense } from 'react';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { createServerClient } from '@/lib/supabase/server';
@@ -52,7 +52,9 @@ export default async function ManualAddPage({ searchParams }: PageProps) {
 
       {/* Form */}
       <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-6 sm:p-8 backdrop-blur-md shadow-xl">
-        <AddBookForm dict={dict} initialIsbn={initialIsbn} />
+        <Suspense fallback={<div className="animate-pulse h-48 bg-slate-800/40 rounded-xl" />}>
+          <AddBookForm dict={dict} initialIsbn={initialIsbn} />
+        </Suspense>
       </div>
     </AppPageContainer>
   );

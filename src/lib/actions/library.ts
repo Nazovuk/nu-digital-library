@@ -58,21 +58,21 @@ export async function addBookToLibrary(formData: FormData): Promise<ManualBookAc
     const coverFile = formData.get('cover') as File | null;
     if (coverFile && coverFile.size > 0) {
       const allowedTypes = ['image/jpeg', 'image/png', 'image/webp'];
-      if (!allowedTypes.includes(coverFile.type)) {
+      if (coverFile.type && !allowedTypes.includes(coverFile.type)) {
         return {
           ok: false,
           code: 'VALIDATION_ERROR',
-          messageKey: 'addBook.coverFormatHint',
+          messageKey: 'addBook.unsupportedFormat',
           fieldErrors: { cover: 'Cover must be JPEG, PNG, or WebP.' },
           referenceId,
         };
       }
-      if (coverFile.size > 5 * 1024 * 1024) {
+      if (coverFile.size > 10 * 1024 * 1024) {
         return {
           ok: false,
           code: 'VALIDATION_ERROR',
-          messageKey: 'addBook.coverFormatHint',
-          fieldErrors: { cover: 'Cover size must be under 5 MB.' },
+          messageKey: 'addBook.imageTooLarge',
+          fieldErrors: { cover: 'Cover size must be under 10 MB.' },
           referenceId,
         };
       }

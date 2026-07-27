@@ -154,6 +154,8 @@ export interface Dictionary {
     submittingButton: string;
     successMessage: string;
     errorMessage: string;
+    unsupportedFormat: string;
+    imageTooLarge: string;
     validationTitleRequired: string;
     validationAuthorRequired: string;
   };
@@ -411,6 +413,8 @@ export const dictionaries: Record<Locale, Dictionary> = {
       submittingButton: 'Adding...',
       successMessage: 'Book added to your library!',
       errorMessage: 'We could not add this book. Please try again.',
+      unsupportedFormat: 'This image format could not be processed. Choose another image or add the book without a cover.',
+      imageTooLarge: 'The cover image is too large. Please choose a smaller image.',
       validationTitleRequired: 'Book title is required.',
       validationAuthorRequired: 'Author name is required.',
     },
@@ -666,6 +670,8 @@ export const dictionaries: Record<Locale, Dictionary> = {
       submittingButton: 'Ekleniyor...',
       successMessage: 'Kitap kütüphanenize eklendi!',
       errorMessage: 'Bu kitap eklenemedi. Lütfen tekrar deneyin.',
+      unsupportedFormat: 'Bu görsel biçimi işlenemedi. Başka bir görsel seçin veya kitabı kapaksız ekleyin.',
+      imageTooLarge: 'Kapak görseli çok büyük. Lütfen daha küçük bir görsel seçin.',
       validationTitleRequired: 'Kitap başlığı zorunludur.',
       validationAuthorRequired: 'Yazar adı zorunludur.',
     },
