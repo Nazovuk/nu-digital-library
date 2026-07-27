@@ -6,6 +6,8 @@ import { BookCheck, ExternalLink, X } from 'lucide-react';
 import type { Dictionary } from '@/lib/utils/i18n';
 import type { Database } from '@/types/database';
 
+import { normalizeBookTitle } from '@/lib/utils/title-normalization';
+
 type BookStatus = Database['public']['Enums']['book_status'];
 
 interface DuplicateDialogProps {
@@ -30,6 +32,8 @@ export function DuplicateDialog({
   entryId,
 }: DuplicateDialogProps) {
   if (!isOpen) return null;
+
+  const displayTitle = normalizeBookTitle(bookTitle);
 
   const statusLabel =
     currentStatus === 'read'
@@ -63,12 +67,12 @@ export function DuplicateDialog({
           </div>
         </div>
 
-        {bookTitle && (
+        {displayTitle && (
           <div className="flex items-center gap-4 bg-slate-950/60 border border-slate-800/80 rounded-xl p-3">
             {coverUrl ? (
               <img
                 src={coverUrl}
-                alt={bookTitle}
+                alt={displayTitle}
                 className="w-12 h-16 object-cover rounded-md shadow-sm border border-slate-700/50"
               />
             ) : (
@@ -77,7 +81,7 @@ export function DuplicateDialog({
               </div>
             )}
             <div className="flex-1 min-w-0">
-              <h4 className="text-sm font-semibold text-white truncate">{bookTitle}</h4>
+              <h4 className="text-sm font-semibold text-white truncate">{displayTitle}</h4>
               {authorName && <p className="text-xs text-slate-400 truncate">{authorName}</p>}
               {currentStatus && (
                 <div className="mt-2 inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-amber-500/10 border border-amber-500/30 text-amber-400 text-[11px] font-medium">

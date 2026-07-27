@@ -318,8 +318,8 @@ export const dictionaries: Record<Locale, Dictionary> = {
     },
     bookDetail: {
       statusLabel: 'Reading Status',
-      readDateLabel: 'Date Read',
-      readDateEdit: 'Edit',
+      readDateLabel: 'Read on',
+      readDateEdit: 'Edit read date',
       readDateSave: 'Save',
       readDateCancel: 'Cancel',
       publicationYearLabel: 'Publication Year',
@@ -546,8 +546,8 @@ export const dictionaries: Record<Locale, Dictionary> = {
     },
     bookDetail: {
       statusLabel: 'Okuma Durumu',
-      readDateLabel: 'Okunma Tarihi',
-      readDateEdit: 'Düzenle',
+      readDateLabel: 'Okunma tarihi',
+      readDateEdit: 'Okunma tarihini düzenle',
       readDateSave: 'Kaydet',
       readDateCancel: 'İptal',
       publicationYearLabel: 'Yayın Yılı',

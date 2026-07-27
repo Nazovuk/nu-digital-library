@@ -6,6 +6,7 @@ import { Calendar, Trash2, BookOpen, Check, Loader2, ArrowLeft } from 'lucide-re
 import Link from 'next/link';
 import { updateEntryStatus, updateEntryReadDate, removeLibraryEntry } from '@/lib/actions/library';
 import { StatusSelector } from '@/components/library/status-selector';
+import { normalizeBookTitle } from '@/lib/utils/title-normalization';
 import type { LibraryEntryWithBook } from '@/lib/queries/library';
 import type { Dictionary } from '@/lib/utils/i18n';
 import type { Database } from '@/types/database';
@@ -17,8 +18,24 @@ interface BookDetailClientProps {
   dict: Dictionary;
 }
 
+function formatFullReadDate(dateStr: string, isTr: boolean): string {
+  const parts = dateStr.split('T')[0].split('-');
+  if (parts.length !== 3) return dateStr;
+  const year = parseInt(parts[0], 10);
+  const month = parseInt(parts[1], 10) - 1;
+  const day = parseInt(parts[2], 10);
+  const d = new Date(Date.UTC(year, month, day));
+  return d.toLocaleDateString(isTr ? 'tr-TR' : 'en-US', {
+    year: 'numeric',
+    month: 'long',
+    day: 'numeric',
+    timeZone: 'UTC',
+  });
+}
+
 export function BookDetailClient({ entry, dict }: BookDetailClientProps) {
   const router = useRouter();
+  const isTr = dict.library.title === 'Kütüphanem';
 
   const [status, setStatus] = useState<BookStatus>(entry.status);
   const [readAt, setReadAt] = useState<string>(
@@ -87,6 +104,7 @@ export function BookDetailClient({ entry, dict }: BookDetailClientProps) {
   };
 
   const { book, authors } = entry;
+  const displayTitle = normalizeBookTitle(book.title);
 
   return (
     <div className="space-y-8" data-testid="book-detail-page">
@@ -119,7 +137,7 @@ export function BookDetailClient({ entry, dict }: BookDetailClientProps) {
         {/* Cover Image */}
         <div className="relative aspect-[2/3] w-full max-w-xs mx-auto md:max-w-none rounded-2xl overflow-hidden bg-slate-900 border border-slate-800 shadow-2xl">
           {book.cover_url ? (
-            <img src={book.cover_url} alt={book.title} className="h-full w-full object-cover" />
+            <img src={book.cover_url} alt={displayTitle} className="h-full w-full object-cover" />
           ) : (
             <div className="flex h-full w-full items-center justify-center">
               <div className="flex flex-col items-center gap-2 text-slate-600">
@@ -133,7 +151,7 @@ export function BookDetailClient({ entry, dict }: BookDetailClientProps) {
         {/* Book Info & Controls */}
         <div className="md:col-span-2 space-y-6">
           <div className="space-y-2 border-b border-slate-800 pb-6">
-            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-white">{book.title}</h1>
+            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-white">{displayTitle}</h1>
             {book.subtitle && <p className="text-lg text-slate-400">{book.subtitle}</p>}
             <p className="text-base font-semibold text-amber-500">
               {authors.length > 0 ? authors.map((a) => a.name).join(', ') : 'Unknown Author'}
@@ -203,13 +221,7 @@ export function BookDetailClient({ entry, dict }: BookDetailClientProps) {
                 </div>
               ) : (
                 <p className="text-sm font-medium text-slate-200">
-                  {entry.read_at
-                    ? new Date(entry.read_at + 'T00:00:00').toLocaleDateString(undefined, {
-                        year: 'numeric',
-                        month: 'long',
-                        day: 'numeric',
-                      })
-                    : 'Not set'}
+                  {entry.read_at ? formatFullReadDate(entry.read_at, isTr) : 'Not set'}
                 </p>
               )}
             </div>

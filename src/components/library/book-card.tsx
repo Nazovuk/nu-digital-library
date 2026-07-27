@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { BookOpen } from 'lucide-react';
 import type { Database } from '@/types/database';
 import type { Dictionary } from '@/lib/utils/i18n';
+import { normalizeBookTitle } from '@/lib/utils/title-normalization';
 
 type BookStatus = Database['public']['Enums']['book_status'];
 
@@ -24,7 +25,25 @@ const STATUS_STYLES: Record<BookStatus, string> = {
   want_to_read: 'bg-indigo-500/15 text-indigo-400 border-indigo-500/30',
 };
 
+function formatReadAt(dateStr: string, isTr: boolean): string {
+  const parts = dateStr.split('T')[0].split('-');
+  if (parts.length !== 3) return dateStr;
+  const year = parseInt(parts[0], 10);
+  const month = parseInt(parts[1], 10) - 1;
+  const day = parseInt(parts[2], 10);
+  const d = new Date(Date.UTC(year, month, day));
+  return d.toLocaleDateString(isTr ? 'tr-TR' : 'en-US', {
+    year: 'numeric',
+    month: 'short',
+    day: 'numeric',
+    timeZone: 'UTC',
+  });
+}
+
 export function BookCard({ entryId, title, authors, coverUrl, status, readAt, dict }: BookCardProps) {
+  const displayTitle = normalizeBookTitle(title);
+  const isTr = dict.library.title === 'Kütüphanem';
+
   const statusLabel = {
     read: dict.status.read,
     reading: dict.status.reading,
@@ -42,7 +61,7 @@ export function BookCard({ entryId, title, authors, coverUrl, status, readAt, di
         {coverUrl ? (
           <img
             src={coverUrl}
-            alt={title}
+            alt={displayTitle}
             className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-105"
             loading="lazy"
           />
@@ -67,18 +86,18 @@ export function BookCard({ entryId, title, authors, coverUrl, status, readAt, di
       {/* Card Body */}
       <div className="flex flex-1 flex-col gap-1 p-3">
         <h3 className="text-sm font-semibold text-white line-clamp-2 leading-snug">
-          {title}
+          {displayTitle}
         </h3>
         <p className="text-xs text-slate-400 line-clamp-1">
           {authors.length > 0 ? authors.join(', ') : '\u00A0'}
         </p>
         {status === 'read' && readAt && (
-          <p className="mt-auto text-[10px] text-slate-500 tabular-nums">
-            {new Date(readAt + 'T00:00:00').toLocaleDateString(undefined, {
-              year: 'numeric',
-              month: 'short',
-              day: 'numeric',
-            })}
+          <p
+            className="mt-auto text-[10px] text-slate-400 font-medium truncate pt-1 flex items-center gap-1"
+            title={`${dict.bookDetail.readDateLabel}: ${formatReadAt(readAt, isTr)}`}
+          >
+            <span className="text-slate-500">{dict.bookDetail.readDateLabel}:</span>
+            <span className="text-slate-300 font-semibold">{formatReadAt(readAt, isTr)}</span>
           </p>
         )}
       </div>

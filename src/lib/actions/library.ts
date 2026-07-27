@@ -6,6 +6,7 @@ import { z } from 'zod';
 import type { Database } from '@/types/database';
 import { lookupBookByIsbn, searchBookCandidates, mirrorProviderCoverToStorage } from '@/lib/services/books/provider';
 import { checkRateLimit } from '@/lib/services/rate-limit';
+import { normalizeBookTitle } from '@/lib/utils/title-normalization';
 import type { BookCandidate, IdentifiedBookSelection, AddIdentifiedBookResult } from '@/lib/services/books/types';
 
 type BookStatus = Database['public']['Enums']['book_status'];
@@ -119,7 +120,8 @@ export async function addBookToLibrary(formData: FormData): Promise<ManualBookAc
       };
     }
 
-    const { title, authorName, status, publicationYear, coverStoragePath } = parsed.data;
+    const { title: rawTitle, authorName, status, publicationYear, coverStoragePath } = parsed.data;
+    const title = normalizeBookTitle(rawTitle);
 
     let dbCoverUrl: string | null = null;
     if (coverStoragePath) {
@@ -432,7 +434,7 @@ export async function addIdentifiedBookAction(
   }
 
   const { data: rpcRes, error: rpcError } = await supabase.rpc('add_identified_book_to_library', {
-    p_title: finalCandidate.title,
+    p_title: normalizeBookTitle(finalCandidate.title),
     p_author_name: finalCandidate.authors[0] || overrideAuthor || 'Unknown Author',
     p_cover_url: finalPublicUrl ?? undefined,
     p_cover_storage_path: finalStoragePath ?? undefined,

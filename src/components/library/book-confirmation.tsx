@@ -8,6 +8,8 @@ import type { Database } from '@/types/database';
 import { MatchConfidenceBadge } from './confidence-badge';
 import { addIdentifiedBookAction } from '@/lib/actions/library';
 
+import { normalizeBookTitle } from '@/lib/utils/title-normalization';
+
 type BookStatus = Database['public']['Enums']['book_status'];
 
 interface BookCandidateConfirmationProps {
@@ -29,6 +31,7 @@ export function BookCandidateConfirmation({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
+  const displayTitle = normalizeBookTitle(candidate.title);
   const displayCover = userCapturedCoverPath ? null : candidate.coverUrl;
 
   const handleConfirmAdd = async () => {
@@ -90,19 +93,19 @@ export function BookCandidateConfirmation({
         {displayCover ? (
           <img
             src={displayCover}
-            alt={candidate.title}
+            alt={displayTitle}
             className="w-32 h-44 object-cover rounded-lg border border-slate-700/60 shadow-lg flex-shrink-0"
           />
         ) : (
           <div className="w-32 h-44 bg-slate-800/80 rounded-lg border border-slate-700/60 flex flex-col items-center justify-center p-3 text-center flex-shrink-0">
             <BookPlus className="w-8 h-8 text-slate-600 mb-2" />
-            <span className="text-xs font-semibold text-slate-400 line-clamp-2">{candidate.title}</span>
+            <span className="text-xs font-semibold text-slate-400 line-clamp-2">{displayTitle}</span>
           </div>
         )}
 
         <div className="flex-1 space-y-3 text-center sm:text-left min-w-0">
           <div>
-            <h3 className="text-lg sm:text-xl font-bold text-white tracking-tight">{candidate.title}</h3>
+            <h3 className="text-lg sm:text-xl font-bold text-white tracking-tight">{displayTitle}</h3>
             {candidate.subtitle && <p className="text-xs text-slate-400 italic mt-0.5">{candidate.subtitle}</p>}
             {candidate.authors.length > 0 && (
               <p className="text-sm font-medium text-amber-400 mt-1">{candidate.authors.join(', ')}</p>

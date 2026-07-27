@@ -121,4 +121,45 @@ Phase 8: PWA, Hardening & Production Release
   - Lighthouse performance & accessibility score > 90.
   - Production Vercel deployment and domain linkage.
 - **Dependencies**: Phases 1 through 7 complete.
-- **Acceptance Criteria**: App is installable as PWA, meets performance benchmarks, passes test suite, deployed live.
+---
+
+## Personal Book Collections (`Collections` / `Koleksiyonlar`) — Planned Organizational Feature
+- **Status**: Documented Architectural Feature (Requires Product-Owner Prioritization Before Scheduling)
+- **Scope & Core Philosophy**: Allows users to group books into custom personal shelves (e.g., "Favorite Sci-Fi", "Summer 2026", "Work Reference") without social overhead or gamification.
+
+### 1. Data Model & Entity Specifications
+- **`user_book_collections` Table**:
+  - `id`: UUID (Primary Key)
+  - `user_id`: UUID (Foreign Key -> `profiles.id` ON DELETE CASCADE)
+  - `name`: TEXT NOT NULL
+  - `description`: TEXT NULL
+  - `color`: TEXT NULL
+  - `created_at`: TIMESTAMPTZ DEFAULT NOW()
+  - `updated_at`: TIMESTAMPTZ DEFAULT NOW()
+  - **Constraint**: `UNIQUE(user_id, lower(name))` — prevents duplicate collection names for a single user.
+
+- **`user_book_collection_items` Table**:
+  - `id`: UUID (Primary Key)
+  - `collection_id`: UUID (Foreign Key -> `user_book_collections.id` ON DELETE CASCADE)
+  - `entry_id`: UUID (Foreign Key -> `user_library_entries.id` ON DELETE CASCADE)
+  - `added_at`: TIMESTAMPTZ DEFAULT NOW()
+  - **Constraint**: `UNIQUE(collection_id, entry_id)` — prevents duplicate entry membership within the same collection.
+
+### 2. Operational & Integrity Rules
+- **Non-Destructive Deletion**: Deleting a collection deletes only rows in `user_book_collections` and `user_book_collection_items`. The underlying books and user library entries are preserved intact.
+- **Automatic Membership Cleanup**: Deleting a `user_library_entry` automatically cascades and deletes all associated collection item links in `user_book_collection_items`.
+- **Orthogonal to Reading Status**: Collections do NOT replace or alter `Read`, `Reading`, or `Want to Read` statuses. A book has exactly one reading status and zero or more collection memberships.
+- **Strict Row-Level Security (RLS)**: RLS policies enforce `auth.uid() == user_id` for all CRUD operations on collections and collection items, preventing cross-user reads or mutations.
+
+### 3. Planned UI & User Flows
+- **Navigation & Overview**: `/library/collections` overview screen displaying user collections with book counts.
+- **Collection Detail**: `/library/collections/[id]` dedicated grid view of books within the collection.
+- **Management Controls**: Create Collection, Rename, Delete Collection, and Add/Remove books.
+- **Book Detail Integration**: `<AddToCollectionModal>` drawer on `/library/[id]` allowing fast toggle of collection memberships.
+- **Library Filter Integration**: Collection filter dropdown on `/library` complementing status filters.
+- **Localization**: Full English (`Collections`, `Add to Collection`, `Create Collection`) and Turkish (`Koleksiyonlar`, `Koleksiyona Ekle`, `Koleksiyon Oluştur`) dictionaries.
+
+### 4. Non-Goals & Product Boundaries
+- Collections MUST NOT become social Goodreads shelves, public lists, ratings, reviews, reading goals, or habit progress tracking.
+
+> **Prioritization Note**: Implementation of Personal Book Collections and AI Summaries (Phase 5) requires explicit Product Owner approval before work commences. Neither feature is initiated in this emergency repair.
