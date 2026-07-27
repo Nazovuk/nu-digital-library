@@ -85,8 +85,9 @@ export function AddBookForm({ dict }: AddBookFormProps) {
 
       if (!res.ok) {
         let displayError = dict.addBook.errorMessage;
-        if (res.messageKey && (dict as any).addBook?.[res.messageKey]) {
-          displayError = (dict as any).addBook[res.messageKey];
+        const addBookDict = dict.addBook as Record<string, string>;
+        if (res.messageKey && addBookDict[res.messageKey]) {
+          displayError = addBookDict[res.messageKey];
         } else if (res.messageKey && res.messageKey.includes('.')) {
           displayError = res.messageKey;
         }

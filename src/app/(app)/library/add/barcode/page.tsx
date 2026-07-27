@@ -13,7 +13,6 @@ import {
   AlertCircle,
   Loader2,
   HelpCircle,
-  PenTool,
 } from 'lucide-react';
 import { BrowserMultiFormatReader } from '@zxing/browser';
 import { BarcodeFormat, DecodeHintType } from '@zxing/library';

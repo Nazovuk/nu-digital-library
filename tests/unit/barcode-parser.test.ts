@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { parseDecodedBarcode, extractIsbnFromText, extractAmazonAsin } from '@/lib/services/books/barcode-parser';
+import { parseDecodedBarcode } from '@/lib/services/books/barcode-parser';
 
 describe('Barcode & QR Code Parser Engine', () => {
   it('parses real book ISBN 9798257358173 (Example A)', () => {
