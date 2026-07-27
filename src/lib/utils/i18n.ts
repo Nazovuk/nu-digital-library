@@ -85,6 +85,22 @@ export interface Dictionary {
     noResultsTitle: string;
     noResultsSubtitle: string;
     booksCount: string;
+    selectButton: string;
+    cancelSelectionButton: string;
+    selectAllButton: string;
+    clearSelectionButton: string;
+    selectedCount: string;
+    bulkDeleteButton: string;
+    bulkDeleteConfirmTitle: string;
+    bulkDeleteConfirmMessage: string;
+    bulkDeleteSuccess: string;
+    bulkDeleteError: string;
+    noCoverFoundWarning: string;
+    coverImportFailedTitle: string;
+    coverImportFailedMessage: string;
+    retryCoverButton: string;
+    useScannedCoverButton: string;
+    addWithoutCoverButton: string;
   };
   bookDetail: {
     statusLabel: string;
@@ -322,6 +338,22 @@ export const dictionaries: Record<Locale, Dictionary> = {
       noResultsTitle: 'No books match your search',
       noResultsSubtitle: 'Try adjusting your search or filters.',
       booksCount: 'books',
+      selectButton: 'Select',
+      cancelSelectionButton: 'Cancel',
+      selectAllButton: 'Select All',
+      clearSelectionButton: 'Clear',
+      selectedCount: 'selected',
+      bulkDeleteButton: 'Delete',
+      bulkDeleteConfirmTitle: 'Remove Selected Books?',
+      bulkDeleteConfirmMessage: 'This will remove the selected books from your library. Book details remain in the global catalog.',
+      bulkDeleteSuccess: 'books removed from your library.',
+      bulkDeleteError: 'Failed to remove selected books.',
+      noCoverFoundWarning: 'No provider cover found for this edition.',
+      coverImportFailedTitle: 'Cover Import Failed',
+      coverImportFailedMessage: 'Metadata was retrieved, but downloading the cover image failed.',
+      retryCoverButton: 'Retry Cover Import',
+      useScannedCoverButton: 'Use Scanned Cover',
+      addWithoutCoverButton: 'Add Without Cover',
     },
     bookDetail: {
       statusLabel: 'Reading Status',
@@ -557,6 +589,22 @@ export const dictionaries: Record<Locale, Dictionary> = {
       noResultsTitle: 'Aramanızla eşleşen kitap yok',
       noResultsSubtitle: 'Aramanızı veya filtrelerinizi ayarlamayı deneyin.',
       booksCount: 'kitap',
+      selectButton: 'Seç',
+      cancelSelectionButton: 'İptal',
+      selectAllButton: 'Tümünü Seç',
+      clearSelectionButton: 'Temizle',
+      selectedCount: 'seçildi',
+      bulkDeleteButton: 'Sil',
+      bulkDeleteConfirmTitle: 'Seçilen Kitaplar Kaldırılsın mı?',
+      bulkDeleteConfirmMessage: 'Seçilen kitaplar kişisel kütüphanenizden kaldırılacaktır. Kitap detayları genel katalogda korunur.',
+      bulkDeleteSuccess: 'kitap kütüphanenizden kaldırıldı.',
+      bulkDeleteError: 'Seçilen kitaplar kaldırılamadı.',
+      noCoverFoundWarning: 'Bu baskı için sağlayıcı kapağı bulunamadı.',
+      coverImportFailedTitle: 'Kapak Aktarımı Başarısız',
+      coverImportFailedMessage: 'Kitap bilgileri alındı ancak kapak görseli indirilemedi.',
+      retryCoverButton: 'Kapağı Tekrar Dene',
+      useScannedCoverButton: 'Taranan Kapağı Kullan',
+      addWithoutCoverButton: 'Kapaksız Ekle',
     },
     bookDetail: {
       statusLabel: 'Okuma Durumu',

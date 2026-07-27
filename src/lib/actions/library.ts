@@ -361,6 +361,8 @@ const selectionSchema = z.object({
   selectedIsbn: z.string().nullable().optional(),
   status: z.enum(['read', 'reading', 'want_to_read']).default('want_to_read'),
   userCapturedCoverPath: z.string().nullable().optional(),
+  candidateCoverUrl: z.string().nullable().optional(),
+  forceNoCover: z.boolean().optional(),
   overrideTitle: z.string().nullable().optional(),
   overrideAuthor: z.string().nullable().optional(),
 });
@@ -382,8 +384,17 @@ export async function addIdentifiedBookAction(
     return { success: false, error: 'Invalid book selection parameters' };
   }
 
-  const { provider, providerId, selectedIsbn, status, userCapturedCoverPath, overrideTitle, overrideAuthor } =
-    parsed.data;
+  const {
+    provider,
+    providerId,
+    selectedIsbn,
+    status,
+    userCapturedCoverPath,
+    candidateCoverUrl,
+    forceNoCover,
+    overrideTitle,
+    overrideAuthor,
+  } = parsed.data;
 
   const validProvider = provider;
 
@@ -410,7 +421,7 @@ export async function addIdentifiedBookAction(
     isbn10: null,
     isbn13: selectedIsbn || null,
     description: null,
-    coverUrl: null,
+    coverUrl: candidateCoverUrl || null,
     language: null,
     editionKey: null,
     sourceUrl: null,
@@ -422,18 +433,25 @@ export async function addIdentifiedBookAction(
   let finalStoragePath: string | null = userCapturedCoverPath || null;
   let finalPublicUrl: string | null = null;
 
+  const targetCoverUrl = candidateCoverUrl || finalCandidate.coverUrl;
+
   if (userCapturedCoverPath) {
     const { data: pData } = supabase.storage.from('book-covers').getPublicUrl(userCapturedCoverPath);
     finalPublicUrl = pData.publicUrl;
-  } else if (finalCandidate.coverUrl) {
-    const mirrored = await mirrorProviderCoverToStorage(supabase, user.id, finalCandidate.coverUrl);
+  } else if (targetCoverUrl && !forceNoCover) {
+    const mirrored = await mirrorProviderCoverToStorage(supabase, user.id, targetCoverUrl);
     if (mirrored.success && mirrored.storagePath && mirrored.publicUrl) {
       finalStoragePath = mirrored.storagePath;
       finalPublicUrl = mirrored.publicUrl;
     } else {
       console.warn(
-        `[AddIdentifiedBookAction] Cover mirroring failed for "${finalCandidate.title}" (${finalCandidate.coverUrl}): ${mirrored.failureReason}`
+        `[AddIdentifiedBookAction] Cover mirroring failed for "${finalCandidate.title}" (${targetCoverUrl}): ${mirrored.failureReason}`
       );
+      return {
+        success: false,
+        coverImportFailed: true,
+        error: `Cover import failed: ${mirrored.failureReason}`,
+      };
     }
   }
 
@@ -754,5 +772,51 @@ export async function repairExistingMissingCoversAction(): Promise<{
     scannedCount,
     repairedCount,
     failedCount,
+  };
+}
+
+// ============================================================
+// 10. BULK REMOVE USER LIBRARY ENTRIES SERVER ACTION
+// ============================================================
+const bulkRemoveSchema = z.array(z.string().uuid()).min(1).max(50);
+
+export async function bulkRemoveLibraryEntriesAction(
+  entryIds: string[]
+): Promise<{ success: boolean; removedCount?: number; error?: string }> {
+  const supabase = await createServerClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) {
+    return { success: false, error: 'Authentication required' };
+  }
+
+  const parsed = bulkRemoveSchema.safeParse(entryIds);
+  if (!parsed.success) {
+    return { success: false, error: 'Invalid entry IDs array or maximum batch size exceeded' };
+  }
+
+  const uniqueIds = Array.from(new Set(parsed.data));
+
+  // Perform atomic delete for user's library entries
+  const { data, error } = await supabase
+    .from('user_library_entries')
+    .delete()
+    .in('id', uniqueIds)
+    .eq('user_id', user.id)
+    .select('id');
+
+  if (error) {
+    console.error('[BulkRemoveLibraryEntriesAction] Delete error:', error.message);
+    return { success: false, error: error.message };
+  }
+
+  const removedCount = data ? data.length : 0;
+  revalidatePath('/library');
+
+  return {
+    success: true,
+    removedCount,
   };
 }

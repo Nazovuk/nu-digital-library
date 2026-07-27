@@ -30,13 +30,15 @@ export function BookCandidateConfirmation({
   const [selectedStatus, setSelectedStatus] = useState<BookStatus>('want_to_read');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [coverImportFailed, setCoverImportFailed] = useState(false);
 
   const displayTitle = normalizeBookTitle(candidate.title);
   const displayCover = userCapturedCoverPath ? null : candidate.coverUrl;
 
-  const handleConfirmAdd = async () => {
+  const handleConfirmAdd = async (forceNoCover = false) => {
     setIsSubmitting(true);
     setErrorMsg(null);
+    setCoverImportFailed(false);
 
     try {
       const res = await addIdentifiedBookAction({
@@ -45,11 +47,16 @@ export function BookCandidateConfirmation({
         selectedIsbn: candidate.isbn13 || candidate.isbn10 || null,
         status: selectedStatus,
         userCapturedCoverPath: userCapturedCoverPath || null,
+        candidateCoverUrl: candidate.coverUrl || null,
+        forceNoCover,
         overrideTitle: candidate.title,
         overrideAuthor: candidate.authors[0] || null,
       });
 
       if (!res.success) {
+        if (res.coverImportFailed) {
+          setCoverImportFailed(true);
+        }
         setErrorMsg(res.error || dict.addBook.errorMessage);
         setIsSubmitting(false);
         return;
@@ -82,9 +89,36 @@ export function BookCandidateConfirmation({
       </div>
 
       {errorMsg && (
-        <div className="flex items-center gap-2 p-3 bg-red-500/10 border border-red-500/30 rounded-xl text-xs text-red-400">
-          <AlertCircle className="w-4 h-4 flex-shrink-0" />
-          <span>{errorMsg}</span>
+        <div className="space-y-3 p-4 bg-red-500/10 border border-red-500/30 rounded-xl text-xs text-red-400" data-testid="cover-failure-banner">
+          <div className="flex items-center gap-2 font-semibold text-red-300">
+            <AlertCircle className="w-4 h-4 flex-shrink-0" />
+            <span>{coverImportFailed ? dict.library.coverImportFailedTitle : errorMsg}</span>
+          </div>
+          {coverImportFailed && (
+            <div className="space-y-3">
+              <p className="text-slate-300">{dict.library.coverImportFailedMessage}</p>
+              <div className="flex flex-wrap items-center gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={() => handleConfirmAdd(false)}
+                  disabled={isSubmitting}
+                  className="px-3 py-1.5 bg-amber-500 text-slate-950 font-bold rounded-lg hover:bg-amber-400 transition-colors"
+                  data-testid="retry-cover-button"
+                >
+                  {dict.library.retryCoverButton}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleConfirmAdd(true)}
+                  disabled={isSubmitting}
+                  className="px-3 py-1.5 bg-slate-800 text-slate-200 font-semibold rounded-lg hover:bg-slate-700 transition-colors border border-slate-700"
+                  data-testid="add-without-cover-button"
+                >
+                  {dict.library.addWithoutCoverButton}
+                </button>
+              </div>
+            </div>
+          )}
         </div>
       )}
 
@@ -187,7 +221,7 @@ export function BookCandidateConfirmation({
 
         <button
           type="button"
-          onClick={handleConfirmAdd}
+          onClick={() => handleConfirmAdd()}
           disabled={isSubmitting}
           className="inline-flex items-center justify-center gap-2 px-6 py-2.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-sm rounded-xl transition-all shadow-lg shadow-amber-500/20 disabled:opacity-50"
         >

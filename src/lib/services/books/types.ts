@@ -54,6 +54,8 @@ export type IdentifiedBookSelection = {
   selectedIsbn?: string | null;
   status: 'read' | 'reading' | 'want_to_read';
   userCapturedCoverPath?: string | null;
+  candidateCoverUrl?: string | null;
+  forceNoCover?: boolean;
   overrideTitle?: string | null;
   overrideAuthor?: string | null;
   matchType?: MatchType;
@@ -65,5 +67,6 @@ export type AddIdentifiedBookResult = {
   bookId?: string;
   created?: boolean;
   alreadyInLibrary?: boolean;
+  coverImportFailed?: boolean;
   error?: string;
 };

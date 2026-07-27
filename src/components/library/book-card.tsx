@@ -2,7 +2,7 @@
 
 import * as React from 'react';
 import Link from 'next/link';
-import { BookOpen } from 'lucide-react';
+import { BookOpen, Check } from 'lucide-react';
 import type { Database } from '@/types/database';
 import type { Dictionary } from '@/lib/utils/i18n';
 import { normalizeBookTitle } from '@/lib/utils/title-normalization';
@@ -17,6 +17,9 @@ interface BookCardProps {
   status: BookStatus;
   readAt: string | null;
   dict: Dictionary;
+  isSelectionMode?: boolean;
+  isSelected?: boolean;
+  onToggleSelect?: (entryId: string) => void;
 }
 
 const STATUS_STYLES: Record<BookStatus, string> = {
@@ -40,7 +43,18 @@ function formatReadAt(dateStr: string, isTr: boolean): string {
   });
 }
 
-export function BookCard({ entryId, title, authors, coverUrl, status, readAt, dict }: BookCardProps) {
+export function BookCard({
+  entryId,
+  title,
+  authors,
+  coverUrl,
+  status,
+  readAt,
+  dict,
+  isSelectionMode = false,
+  isSelected = false,
+  onToggleSelect,
+}: BookCardProps) {
   const displayTitle = normalizeBookTitle(title);
   const isTr = dict.library.title === 'Kütüphanem';
 
@@ -50,10 +64,37 @@ export function BookCard({ entryId, title, authors, coverUrl, status, readAt, di
     want_to_read: dict.status.wantToRead,
   }[status];
 
+  const handleClick = (e: React.MouseEvent) => {
+    if (isSelectionMode) {
+      e.preventDefault();
+      e.stopPropagation();
+      onToggleSelect?.(entryId);
+    }
+  };
+
+  const handleKeyDown = (e: React.KeyboardEvent) => {
+    if (isSelectionMode && (e.key === ' ' || e.key === 'Enter')) {
+      e.preventDefault();
+      e.stopPropagation();
+      onToggleSelect?.(entryId);
+    }
+  };
+
   return (
     <Link
       href={`/library/${entryId}`}
-      className="group relative flex flex-col rounded-xl bg-slate-900/60 border border-slate-800/60 overflow-hidden transition-all duration-200 hover:scale-[1.03] hover:shadow-xl hover:shadow-slate-950/50 hover:border-slate-700/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500"
+      onClick={handleClick}
+      onKeyDown={handleKeyDown}
+      tabIndex={0}
+      role={isSelectionMode ? 'checkbox' : undefined}
+      aria-checked={isSelectionMode ? isSelected : undefined}
+      className={`group relative flex flex-col rounded-xl border overflow-hidden transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 ${
+        isSelectionMode
+          ? isSelected
+            ? 'bg-amber-500/10 border-amber-500 ring-2 ring-amber-500 shadow-lg shadow-amber-500/10 scale-[1.01]'
+            : 'bg-slate-900/60 border-slate-800 hover:border-slate-700'
+          : 'bg-slate-900/60 border-slate-800/60 hover:scale-[1.03] hover:shadow-xl hover:shadow-slate-950/50 hover:border-slate-700/60'
+      }`}
       data-testid={`book-card-${entryId}`}
     >
       {/* Cover Image */}
@@ -73,6 +114,23 @@ export function BookCard({ entryId, title, authors, coverUrl, status, readAt, di
             </div>
           </div>
         )}
+
+        {/* Selection Checkbox Badge */}
+        {isSelectionMode && (
+          <div className="absolute top-2 left-2 z-10">
+            <div
+              className={`w-6 h-6 rounded-lg flex items-center justify-center border transition-all shadow-md ${
+                isSelected
+                  ? 'bg-amber-500 border-amber-400 text-slate-950 scale-110'
+                  : 'bg-slate-950/80 border-slate-700 text-transparent hover:border-slate-500'
+              }`}
+              data-testid={`book-card-checkbox-${entryId}`}
+            >
+              <Check className="w-4 h-4 stroke-[3]" />
+            </div>
+          </div>
+        )}
+
         {/* Status Badge */}
         <div className="absolute top-2 right-2">
           <span
