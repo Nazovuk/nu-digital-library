@@ -131,6 +131,83 @@ export interface Dictionary {
     validationTitleRequired: string;
     validationAuthorRequired: string;
   };
+  addHub: {
+    title: string;
+    description: string;
+    scanBarcodeTitle: string;
+    scanBarcodeDesc: string;
+    scanBarcodeBadge: string;
+    scanCoverTitle: string;
+    scanCoverDesc: string;
+    searchTitle: string;
+    searchDesc: string;
+    manualTitle: string;
+    manualDesc: string;
+    manualBadge: string;
+    privacyNotice: string;
+  };
+  barcodeScan: {
+    title: string;
+    instruction: string;
+    startCamera: string;
+    stopCamera: string;
+    permissionDenied: string;
+    permissionInstruction: string;
+    cameraUnavailable: string;
+    flipCamera: string;
+    torch: string;
+    uploadImage: string;
+    manualIsbnInput: string;
+    invalidIsbn: string;
+    scanning: string;
+  };
+  coverScan: {
+    title: string;
+    instruction: string;
+    takePhoto: string;
+    uploadCover: string;
+    analyzing: string;
+    extractingText: string;
+    ocrReviewTitle: string;
+    ocrReviewSubtitle: string;
+    editTitleLabel: string;
+    editAuthorLabel: string;
+    searchCandidatesButton: string;
+    retake: string;
+    noTextFound: string;
+  };
+  search: {
+    title: string;
+    subtitle: string;
+    inputPlaceholder: string;
+    minCharNotice: string;
+    searching: string;
+    noResultsTitle: string;
+    noResultsSubtitle: string;
+    providerDisabled: string;
+    providerError: string;
+    retryButton: string;
+  };
+  duplicateModal: {
+    title: string;
+    message: string;
+    currentStatusLabel: string;
+    viewBookButton: string;
+    closeButton: string;
+  };
+  candidate: {
+    confirmTitle: string;
+    isCorrectEdition: string;
+    selectStatusLabel: string;
+    addButton: string;
+    addingButton: string;
+    confidenceHigh: string;
+    confidenceMedium: string;
+    confidenceLow: string;
+    matchReasonsLabel: string;
+    tryAnotherScan: string;
+    useThisCover: string;
+  };
   status: {
     read: string;
     reading: string;
@@ -278,6 +355,83 @@ export const dictionaries: Record<Locale, Dictionary> = {
       validationTitleRequired: 'Book title is required.',
       validationAuthorRequired: 'Author name is required.',
     },
+    addHub: {
+      title: 'Add a Book',
+      description: 'Scan a barcode or cover to identify your book automatically.',
+      scanBarcodeTitle: 'Scan Barcode',
+      scanBarcodeDesc: 'Point your camera at the ISBN barcode on the back of the book.',
+      scanBarcodeBadge: 'Fastest',
+      scanCoverTitle: 'Scan Book Cover',
+      scanCoverDesc: 'Take a photo of the front cover to identify the book with OCR.',
+      searchTitle: 'Search for a Book',
+      searchDesc: 'Search by title, author, or ISBN in online catalog databases.',
+      manualTitle: 'Enter Manually',
+      manualDesc: 'Type title and author details manually if automatic lookup is unavailable.',
+      manualBadge: 'Fallback',
+      privacyNotice: 'Camera feeds and scans are processed locally in your browser. Images are never shared publicly.',
+    },
+    barcodeScan: {
+      title: 'Scan Barcode',
+      instruction: 'Align the ISBN barcode inside the frame',
+      startCamera: 'Start Camera',
+      stopCamera: 'Stop Camera',
+      permissionDenied: 'Camera Access Denied',
+      permissionInstruction: 'Please allow camera permissions in your browser settings to scan barcodes.',
+      cameraUnavailable: 'No camera device found',
+      flipCamera: 'Switch Camera',
+      torch: 'Toggle Flash',
+      uploadImage: 'Upload Barcode Image',
+      manualIsbnInput: 'Type ISBN Manually',
+      invalidIsbn: 'Invalid ISBN checksum or length',
+      scanning: 'Looking up ISBN...',
+    },
+    coverScan: {
+      title: 'Scan Book Cover',
+      instruction: 'Take a clear photo or upload an image of the front cover',
+      takePhoto: 'Take Photo',
+      uploadCover: 'Upload Cover Image',
+      analyzing: 'Preprocessing image...',
+      extractingText: 'Extracting text with local OCR...',
+      ocrReviewTitle: 'Review Detected Text',
+      ocrReviewSubtitle: 'Verify and edit the extracted title and author before searching.',
+      editTitleLabel: 'Detected Title',
+      editAuthorLabel: 'Detected Author',
+      searchCandidatesButton: 'Find Matching Books',
+      retake: 'Retake Photo',
+      noTextFound: 'No clear text could be detected from the cover image. Please enter the title to search.',
+    },
+    search: {
+      title: 'Search Catalog',
+      subtitle: 'Search online book databases by title, author, or ISBN',
+      inputPlaceholder: 'Enter book title, author, or ISBN...',
+      minCharNotice: 'Type at least 2 characters to search',
+      searching: 'Searching online catalogs...',
+      noResultsTitle: 'No books found',
+      noResultsSubtitle: 'Check your search spelling or try searching by ISBN.',
+      providerDisabled: 'Online provider is currently unavailable',
+      providerError: 'Failed to fetch results from catalog',
+      retryButton: 'Try Again',
+    },
+    duplicateModal: {
+      title: 'Already in your library',
+      message: 'This edition is already on your bookshelf.',
+      currentStatusLabel: 'Current Status',
+      viewBookButton: 'View Book Details',
+      closeButton: 'Close',
+    },
+    candidate: {
+      confirmTitle: 'We found this book',
+      isCorrectEdition: 'Is this the correct edition?',
+      selectStatusLabel: 'Select Reading Status',
+      addButton: 'Add to My Library',
+      addingButton: 'Adding Book...',
+      confidenceHigh: 'High Match',
+      confidenceMedium: 'Medium Match',
+      confidenceLow: 'Low Match',
+      matchReasonsLabel: 'Match Evidence',
+      tryAnotherScan: 'Try Another Scan',
+      useThisCover: 'Use Scanned Cover',
+    },
     status: {
       read: 'Read',
       reading: 'Reading',
@@ -423,9 +577,86 @@ export const dictionaries: Record<Locale, Dictionary> = {
       validationTitleRequired: 'Kitap başlığı zorunludur.',
       validationAuthorRequired: 'Yazar adı zorunludur.',
     },
+    addHub: {
+      title: 'Kitap Ekle',
+      description: 'Kitabınızı otomatik tanımlamak için barkodu veya kapağı tarayın.',
+      scanBarcodeTitle: 'Barkod Tara',
+      scanBarcodeDesc: 'Kameranızı kitabın arkasındaki ISBN barkoduna doğrultun.',
+      scanBarcodeBadge: 'En Hızlı',
+      scanCoverTitle: 'Kitap Kapağı Tara',
+      scanCoverDesc: 'Ön kapağın fotoğrafını çekerek OCR ile kitabı tanımlayın.',
+      searchTitle: 'Kitap Ara',
+      searchDesc: 'Çevrimiçi katalog veritabanlarında başlık, yazar veya ISBN ile arayın.',
+      manualTitle: 'Manuel Girin',
+      manualDesc: 'Otomatik tanımlama yapılamadığında başlık ve yazar bilgilerini elle girin.',
+      manualBadge: 'Yedek',
+      privacyNotice: 'Kamera akışları ve taramalar tarayıcınızda yerel olarak işlenir. Görseller asla kamuya açık paylaşılmaz.',
+    },
+    barcodeScan: {
+      title: 'Barkod Tara',
+      instruction: 'ISBN barkodunu çerçevenin içine hizalayın',
+      startCamera: 'Kamerayı Başlat',
+      stopCamera: 'Kamerayı Durdur',
+      permissionDenied: 'Kamera Erişimi Engellendi',
+      permissionInstruction: 'Barkod taramak için lütfen tarayıcı ayarlarınızdan kamera izni verin.',
+      cameraUnavailable: 'Kamera cihazı bulunamadı',
+      flipCamera: 'Kamerayı Değiştir',
+      torch: 'Flaş',
+      uploadImage: 'Barkod Görseli Yükle',
+      manualIsbnInput: 'ISBN Elle Gir',
+      invalidIsbn: 'Geçersiz ISBN kontrol rakamı veya uzunluğu',
+      scanning: 'ISBN aranıyor...',
+    },
+    coverScan: {
+      title: 'Kitap Kapağı Tara',
+      instruction: 'Ön kapağın net bir fotoğrafını çekin veya bir görsel yükleyin',
+      takePhoto: 'Fotoğraf Çek',
+      uploadCover: 'Kapak Görseli Yükle',
+      analyzing: 'Görsel ön işleniyor...',
+      extractingText: 'Yerel OCR ile metin çıkarılıyor...',
+      ocrReviewTitle: 'Tespit Edilen Metni İnceleyin',
+      ocrReviewSubtitle: 'Aramadan önce tespit edilen başlık ve yazarı doğrulayın ve düzenleyin.',
+      editTitleLabel: 'Tespit Edilen Başlık',
+      editAuthorLabel: 'Tespit Edilen Yazar',
+      searchCandidatesButton: 'Eşleşen Kitapları Bul',
+      retake: 'Yeniden Çek',
+      noTextFound: 'Kapak görselinden net bir metin okunamadı. Lütfen aramak istediğiniz başlığı girin.',
+    },
+    search: {
+      title: 'Katalogda Ara',
+      subtitle: 'Çevrimiçi veritabanlarında başlık, yazar veya ISBN ile arayın',
+      inputPlaceholder: 'Kitap başlığı, yazar veya ISBN girin...',
+      minCharNotice: 'Aramak için en az 2 karakter girin',
+      searching: 'Çevrimiçi kataloglar aranıyor...',
+      noResultsTitle: 'Kitap bulunamadı',
+      noResultsSubtitle: 'Arama yazımını kontrol edin veya ISBN ile aramayı deneyin.',
+      providerDisabled: 'Çevrimiçi veritabanı şu an kullanılamıyor',
+      providerError: 'Katalogdan sonuç alınamadı',
+      retryButton: 'Tekrar Dene',
+    },
+    duplicateModal: {
+      title: 'Zaten kütüphanenizde',
+      message: 'Bu kitap baskısı zaten kitaplığınızda mevcut.',
+      currentStatusLabel: 'Mevcut Durum',
+      viewBookButton: 'Kitap Detaylarını Gör',
+      closeButton: 'Kapat',
+    },
+    candidate: {
+      confirmTitle: 'Bu kitabı bulduk',
+      isCorrectEdition: 'Doğru kitap baskısı bu mu?',
+      selectStatusLabel: 'Okuma Durumunu Seçin',
+      addButton: 'Kütüphaneme Ekle',
+      addingButton: 'Kitap Ekleniyor...',
+      confidenceHigh: 'Yüksek Eşleşme',
+      confidenceMedium: 'Orta Eşleşme',
+      confidenceLow: 'Düşük Eşleşme',
+      matchReasonsLabel: 'Eşleşme Kanıtı',
+      tryAnotherScan: 'Başka Bir Tarama Dene',
+      useThisCover: 'Taranan Kapağı Kullan',
+    },
     status: {
       read: 'Okundu',
-      reading: 'Reading',
+      reading: 'Okunuyor',
       wantToRead: 'Okunacak',
     },
     sort: {

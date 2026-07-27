@@ -1,31 +1,27 @@
-# Current Project Status — NU Digital Library
+# Current Implementation Status — NU Digital Library
 
-## Current Phase: Phase 3 (Completed & Empirically Verified)
-
-### Status Summary
-- **Phase 0 Status**: COMPLETED.
-- **Phase 1 Status**: COMPLETED & VERIFIED.
-- **Phase 1 Security Incident Remediation**: COMPLETED & EMPIRICALLY VERIFIED.
-- **Phase 2 Status**: COMPLETED & EMPIRICALLY VERIFIED.
-- **Phase 2 Hotfix**: COMPLETED & EMPIRICALLY VERIFIED.
-- **Phase 3 Status**: COMPLETED & EMPIRICALLY VERIFIED.
-  - **Database Migration & Security (CLI)**: Remote Supabase database migration (`20260726143000_phase3_manual_book_ingestion.sql`) pushed directly via `supabase db push`.
-  - **Atomic Security Definer RPC**: Direct client `INSERT`/`UPDATE`/`DELETE` revoked on global bibliographic tables (`books`, `authors`, `book_authors`). Authenticated users are granted `EXECUTE` only on `add_manual_book_to_library` RPC.
-  - **Manual Book Ingestion & Cover Upload**: Add Book page (`/library/new`) and form with manual entry, status selection, and secure image upload to `book-covers` Supabase Storage bucket.
-  - **Interactive Bookshelf Grid & Views**: `/library` updated with responsive grid (`BookGrid`), 2:3 aspect ratio cards (`BookCard`), status filter tabs (`StatusFilter`), debounced search (`SearchBar`), and sorting (`SortSelect`).
-  - **Book Detail & Read Date Controls**: `/library/[id]` page and client component (`BookDetailClient`) supporting reading status toggle, editable `read_at` date, and entry removal confirmation.
-  - **Branding Standard Compliance**: Header displays title only (`NU Digital Library`); single subtle footer attribution line (`NU Digital Library · by Nazov Ventures`).
-  - **Comprehensive Verification**: 26 Vitest unit and integration tests passing 100%. 16 Playwright E2E tests passing 100%. Next.js production build succeeded.
+**Last Updated**: 2026-07-27
+**Current Phase**: Phase 4 Complete — Scan, Identify and Automatically Add Books
+**Overall Health**: Healthy & Verified
 
 ---
 
-## Phase 3 Audit & Verification Summary Table
-| Feature / Component | Implementation Details | Validation Result |
-| :--- | :--- | :--- |
-| Security Definer RPC | `add_manual_book_to_library` handles author lookup/insert, book creation, relationship, and user library entry atomically. | Verified via remote schema inspect & integration test suite |
-| Table Permission Revocation | `books`, `authors`, `book_authors` direct client write access revoked for `authenticated` and `anon`. | Verified via integration test suite |
-| Cover Upload & Storage RLS | Storage bucket `book-covers` created with MIME validation, 5MB limit, and owner path RLS. | Verified via server actions & storage policies |
-| Interactive Bookshelf | Responsive grid with status tabs, search, and sorting. | Verified via component tests & Playwright E2E |
-| Book Detail & Read Date | Editable `read_at` date, status toggle, and entry removal modal. | Verified via client component & E2E suite |
-| Branding Compliance | Header title only; subtle footer attribution line. | Unit tests & layout DOM checks passing 100% |
-| Verification Suite | Vitest unit/integration suite & Playwright E2E suite. | 26 Vitest tests passing, 16 Playwright E2E tests passing |
+## Executed Phases Summary
+
+- **Phase 0 — Specifications**: Complete (Product, User Flows, Architecture, Schema, Design System, Security, Roadmap, Decisions).
+- **Phase 1 — Foundation & Cloud Setup**: Complete (Next.js 16, Supabase, Tailwind CSS, Base Schema, Security Incident Remediation).
+- **Phase 2 — Authentication & Minimal Profile**: Complete (Sign Up, Sign In, PKCE/OTP Verification Callback, Profile Settings, Preferred Language, Library Visibility, Single Layout Ownership).
+- **Phase 3 — Core Library Management**: Complete (Bookshelf Grid, Filtering, Sorting, Book Details, Historical Read Date `read_at`, Manual Book Entry via Atomic RPC `add_manual_book_to_library`, Cover Storage Bucket RLS).
+- **Phase 4 — Scan, Identify and Automatically Add Books**: Complete.
+  - **Option Landing Hub (`/library/add`)**: Mobile-first scan-first landing screen featuring 4 visual mode cards (Barcode Scan, Cover Scan, Catalog Search, Manual Fallback).
+  - **Barcode Scanner (`/library/add/barcode`)**: Client-side scanner with `@zxing/browser` (EAN-13 format) + `BarcodeDetector` fast path, camera reticle, camera stop lifecycle, repeated scan suppression, manual ISBN fallback, and barcode image file upload fallback.
+  - **Cover Scan & OCR (`/library/add/cover`)**: Local image preprocessing via canvas (max 1600px, EXIF orientation, contrast/grayscale), browser-side `Tesseract.js` Web Worker OCR (`eng` / `tur`), editable detected title & author review, and catalog candidate search.
+  - **Online Catalog Search (`/library/add/search`)**: Real-time catalog search with Google Books API (optional `GOOGLE_BOOKS_API_KEY`) and Open Library API fallback (`OPEN_LIBRARY_CONTACT_EMAIL` User-Agent header, LRU cache, deduplication, 5s timeout).
+  - **Server-Side Candidate Revalidation & Cover Storage Mirroring**: Server action re-fetches provider candidate, downloads provider cover server-side, validates domain/MIME/size (< 5MB), and mirrors controlled copy to Supabase Storage bucket (`book-covers`).
+  - **Atomic SECURITY DEFINER RPC (`add_identified_book_to_library`)**: Deduplicates global `books` by ISBN-13 or source ID, prevents user shelf duplicates with duplicate dialog context, and manages author junction linking.
+  - **i18n & Test Suite**: 100% English and Turkish translation coverage. Unit tests for ISBN utilities, metadata normalization, OCR line heuristics, rate limiting, and database RLS security.
+
+---
+
+## Next Steps
+- Phase 5 — AI Summaries, Categorization & Recommendations.

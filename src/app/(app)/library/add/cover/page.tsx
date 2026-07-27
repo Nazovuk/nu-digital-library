@@ -1,0 +1,366 @@
+'use client';
+
+import React, { useState, useEffect } from 'react';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import {
+  ArrowLeft,
+  Camera,
+  Upload,
+  Loader2,
+  AlertCircle,
+  Search,
+} from 'lucide-react';
+import { getDictionary, type Locale } from '@/lib/utils/i18n';
+import { createBrowserClient } from '@/lib/supabase/client';
+import { preprocessCoverImage } from '@/lib/services/ocr/image-preprocessing';
+import { recognizeCoverText } from '@/lib/services/ocr/ocr-service';
+import { searchBookCandidatesAction } from '@/lib/actions/library';
+import type { BookCandidate } from '@/lib/services/books/types';
+import { BookCandidateConfirmation } from '@/components/library/book-confirmation';
+import { DuplicateDialog } from '@/components/library/duplicate-dialog';
+
+export default function CoverScanPage() {
+  const router = useRouter();
+  const [locale, setLocale] = useState<Locale>('en');
+  const [, setSelectedImage] = useState<File | null>(null);
+  const [imagePreviewUrl, setImagePreviewUrl] = useState<string | null>(null);
+  const [isProcessing, setIsProcessing] = useState(false);
+  const [processingStatus, setProcessingStatus] = useState<string>('');
+  const [ocrError, setOcrError] = useState<string | null>(null);
+
+  const [detectedTitle, setDetectedTitle] = useState('');
+  const [detectedAuthor, setDetectedAuthor] = useState('');
+  const [isReviewingOcr, setIsReviewingOcr] = useState(false);
+
+  const [isSearching, setIsSearching] = useState(false);
+  const [candidates, setCandidates] = useState<BookCandidate[]>([]);
+  const [selectedCandidate, setSelectedCandidate] = useState<BookCandidate | null>(null);
+
+  const [duplicateInfo, setDuplicateInfo] = useState<{
+    isOpen: boolean;
+    title?: string;
+    author?: string;
+    coverUrl?: string | null;
+    status?: string | null;
+    entryId?: string | null;
+  }>({ isOpen: false });
+
+  const dict = getDictionary(locale);
+
+  useEffect(() => {
+    async function loadLocale() {
+      const supabase = createBrowserClient();
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+      if (user) {
+        const { data: profile } = await supabase
+          .from('profiles')
+          .select('preferred_language')
+          .eq('id', user.id)
+          .single();
+        if (profile?.preferred_language === 'tr' || profile?.preferred_language === 'en') {
+          setLocale(profile.preferred_language);
+        }
+      }
+    }
+    loadLocale();
+  }, []);
+
+  const handleImageSelected = async (file: File) => {
+    setSelectedImage(file);
+    const preview = URL.createObjectURL(file);
+    setImagePreviewUrl(preview);
+    setOcrError(null);
+
+    try {
+      setIsProcessing(true);
+      setProcessingStatus(dict.coverScan.analyzing);
+
+      const preprocessed = await preprocessCoverImage(file, {
+        maxDimension: 1600,
+        enhanceContrast: true,
+      });
+
+      setProcessingStatus(dict.coverScan.extractingText);
+
+      const ocrResult = await recognizeCoverText(preprocessed.blob, locale, (progress) => {
+        setProcessingStatus(`${dict.coverScan.extractingText} (${Math.round(progress * 100)}%)`);
+      });
+
+      setIsProcessing(false);
+
+      setDetectedTitle(ocrResult.suggestedTitle || '');
+      setDetectedAuthor(ocrResult.suggestedAuthor || '');
+      setIsReviewingOcr(true);
+
+      if (!ocrResult.suggestedTitle && ocrResult.lines.length === 0) {
+        setOcrError(dict.coverScan.noTextFound);
+      }
+    } catch (err: unknown) {
+      setIsProcessing(false);
+      const msg = err instanceof Error ? err.message : dict.coverScan.noTextFound;
+      setOcrError(msg);
+    }
+  };
+
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      handleImageSelected(file);
+    }
+  };
+
+  const handleFindCandidates = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!detectedTitle.trim()) return;
+
+    setIsSearching(true);
+    setOcrError(null);
+
+    const searchQuery = `${detectedTitle} ${detectedAuthor}`.trim();
+
+    try {
+      const res = await searchBookCandidatesAction(searchQuery);
+      setIsSearching(false);
+
+      if (!res.success || res.candidates.length === 0) {
+        setOcrError(dict.search.noResultsTitle);
+        return;
+      }
+
+      setCandidates(res.candidates);
+    } catch (err: unknown) {
+      setIsSearching(false);
+      const msg = err instanceof Error ? err.message : dict.search.providerError;
+      setOcrError(msg);
+    }
+  };
+
+  const handleConfirmationSuccess = (res: { entryId: string; alreadyInLibrary: boolean }) => {
+    if (res.alreadyInLibrary && selectedCandidate) {
+      setDuplicateInfo({
+        isOpen: true,
+        title: selectedCandidate.title,
+        author: selectedCandidate.authors[0],
+        coverUrl: selectedCandidate.coverUrl,
+        entryId: res.entryId,
+      });
+    } else {
+      router.push('/library');
+    }
+  };
+
+  const resetAll = () => {
+    if (imagePreviewUrl) {
+      URL.revokeObjectURL(imagePreviewUrl);
+    }
+    setSelectedImage(null);
+    setImagePreviewUrl(null);
+    setIsReviewingOcr(false);
+    setCandidates([]);
+    setSelectedCandidate(null);
+    setOcrError(null);
+  };
+
+  return (
+    <div className="w-full max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6" data-testid="cover-scan-page">
+      {/* Back Link */}
+      <div>
+        <Link
+          href="/library/add"
+          className="inline-flex items-center gap-2 text-sm font-medium text-slate-400 hover:text-white transition-colors"
+        >
+          <ArrowLeft className="h-4 w-4" />
+          <span>{dict.addHub.title}</span>
+        </Link>
+      </div>
+
+      {/* Header */}
+      <div className="space-y-1 border-b border-slate-800/80 pb-4">
+        <h1 className="text-2xl font-bold tracking-tight text-white flex items-center gap-2.5">
+          <Camera className="w-6 h-6 text-amber-500" />
+          <span>{dict.coverScan.title}</span>
+        </h1>
+        <p className="text-xs text-slate-400">{dict.coverScan.instruction}</p>
+      </div>
+
+      {/* Duplicate Dialog */}
+      <DuplicateDialog
+        isOpen={duplicateInfo.isOpen}
+        onClose={() => setDuplicateInfo({ isOpen: false })}
+        dict={dict}
+        bookTitle={duplicateInfo.title}
+        authorName={duplicateInfo.author}
+        coverUrl={duplicateInfo.coverUrl}
+        currentStatus={duplicateInfo.status}
+        entryId={duplicateInfo.entryId}
+      />
+
+      {/* Selected Candidate Confirmation Drawer */}
+      {selectedCandidate ? (
+        <BookCandidateConfirmation
+          candidate={selectedCandidate}
+          dict={dict}
+          onSuccess={handleConfirmationSuccess}
+          onCancel={() => setSelectedCandidate(null)}
+        />
+      ) : (
+        <div className="space-y-6">
+          {/* Image Upload / Capture Section */}
+          {!imagePreviewUrl ? (
+            <div className="border-2 border-dashed border-slate-800 hover:border-amber-500/50 bg-slate-900/40 rounded-2xl p-8 sm:p-12 text-center space-y-6 transition-colors">
+              <div className="w-16 h-16 bg-slate-800 rounded-2xl border border-slate-700 flex items-center justify-center mx-auto text-slate-400">
+                <Camera className="w-8 h-8" />
+              </div>
+              <div className="space-y-1 max-w-sm mx-auto">
+                <h3 className="text-base font-bold text-white">{dict.coverScan.title}</h3>
+                <p className="text-xs text-slate-400">{dict.coverScan.instruction}</p>
+              </div>
+
+              <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
+                <label className="cursor-pointer inline-flex items-center gap-2 px-5 py-2.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs rounded-xl shadow-lg transition-all">
+                  <Upload className="w-4 h-4" />
+                  <span>{dict.coverScan.uploadCover}</span>
+                  <input type="file" accept="image/*" onChange={handleFileChange} className="hidden" />
+                </label>
+              </div>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+              {/* Image Preview */}
+              <div className="space-y-3">
+                <div className="relative aspect-[2/3] bg-slate-950 rounded-xl overflow-hidden border border-slate-800 shadow-xl">
+                  <img src={imagePreviewUrl} alt="Cover preview" className="w-full h-full object-cover" />
+                  {isProcessing && (
+                    <div className="absolute inset-0 bg-slate-950/80 backdrop-blur-sm flex flex-col items-center justify-center p-4 text-center space-y-3">
+                      <Loader2 className="w-8 h-8 text-amber-500 animate-spin" />
+                      <p className="text-xs font-medium text-amber-400">{processingStatus}</p>
+                    </div>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  onClick={resetAll}
+                  disabled={isProcessing}
+                  className="w-full py-2 bg-slate-900 hover:bg-slate-800 text-slate-300 text-xs font-semibold rounded-xl border border-slate-800 transition-colors disabled:opacity-50"
+                >
+                  {dict.coverScan.retake}
+                </button>
+              </div>
+
+              {/* OCR Review & Candidate Search Form */}
+              <div className="md:col-span-2 space-y-6">
+                {isReviewingOcr && (
+                  <form onSubmit={handleFindCandidates} className="bg-slate-900/80 border border-slate-800 rounded-2xl p-6 space-y-4 shadow-xl">
+                    <div>
+                      <h3 className="text-base font-bold text-white">{dict.coverScan.ocrReviewTitle}</h3>
+                      <p className="text-xs text-slate-400">{dict.coverScan.ocrReviewSubtitle}</p>
+                    </div>
+
+                    <div className="space-y-3">
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-300 mb-1">
+                          {dict.coverScan.editTitleLabel}
+                        </label>
+                        <input
+                          type="text"
+                          value={detectedTitle}
+                          onChange={(e) => setDetectedTitle(e.target.value)}
+                          placeholder="e.g. The Great Gatsby"
+                          className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-amber-500"
+                          required
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-300 mb-1">
+                          {dict.coverScan.editAuthorLabel}
+                        </label>
+                        <input
+                          type="text"
+                          value={detectedAuthor}
+                          onChange={(e) => setDetectedAuthor(e.target.value)}
+                          placeholder="e.g. F. Scott Fitzgerald"
+                          className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-amber-500"
+                        />
+                      </div>
+                    </div>
+
+                    <button
+                      type="submit"
+                      disabled={!detectedTitle.trim() || isSearching}
+                      className="w-full py-2.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs rounded-xl shadow-lg transition-all flex items-center justify-center gap-2 disabled:opacity-50"
+                    >
+                      {isSearching ? (
+                        <>
+                          <Loader2 className="w-4 h-4 animate-spin" />
+                          <span>{dict.search.searching}</span>
+                        </>
+                      ) : (
+                        <>
+                          <Search className="w-4 h-4" />
+                          <span>{dict.coverScan.searchCandidatesButton}</span>
+                        </>
+                      )}
+                    </button>
+                  </form>
+                )}
+
+                {ocrError && (
+                  <div className="flex items-center gap-2 p-3 bg-red-500/10 border border-red-500/30 rounded-xl text-xs text-red-400">
+                    <AlertCircle className="w-4 h-4 flex-shrink-0" />
+                    <span>{ocrError}</span>
+                  </div>
+                )}
+
+                {/* Returned Candidates List */}
+                {candidates.length > 0 && (
+                  <div className="space-y-3">
+                    <h4 className="text-xs font-bold uppercase tracking-wider text-slate-400">
+                      Select Matching Edition
+                    </h4>
+                    <div className="space-y-2 max-h-96 overflow-y-auto pr-1">
+                      {candidates.map((candidate, idx) => (
+                        <div
+                          key={idx}
+                          onClick={() => setSelectedCandidate(candidate)}
+                          className="flex items-center gap-4 bg-slate-900 hover:bg-slate-800/80 border border-slate-800 hover:border-amber-500/50 rounded-xl p-3 cursor-pointer transition-all"
+                        >
+                          {candidate.coverUrl ? (
+                            <img
+                              src={candidate.coverUrl}
+                              alt={candidate.title}
+                              className="w-10 h-14 object-cover rounded-md border border-slate-700/50 flex-shrink-0"
+                            />
+                          ) : (
+                            <div className="w-10 h-14 bg-slate-800 rounded-md flex items-center justify-center text-slate-500 text-[10px] flex-shrink-0">
+                              No Cover
+                            </div>
+                          )}
+                          <div className="flex-1 min-w-0">
+                            <h5 className="text-xs font-bold text-white truncate">{candidate.title}</h5>
+                            <p className="text-[11px] text-amber-400 truncate">
+                              {candidate.authors.join(', ') || 'Unknown Author'}
+                            </p>
+                            <p className="text-[10px] text-slate-500 mt-0.5">
+                              {candidate.publicationYear} • {candidate.publisher || 'Unknown Publisher'}
+                            </p>
+                          </div>
+                          <span className="text-xs font-semibold text-amber-400 flex items-center gap-1">
+                            Select →
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}

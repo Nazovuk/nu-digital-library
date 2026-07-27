@@ -93,7 +93,7 @@ export default async function LibraryPage({ searchParams }: PageProps) {
 
         <div className="flex items-center gap-3">
           <Link
-            href="/library/new"
+            href="/library/add"
             className="inline-flex items-center gap-2 px-4 py-2.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold text-sm rounded-xl transition-all duration-150 shadow-md shadow-amber-500/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500"
             data-testid="add-book-button"
           >

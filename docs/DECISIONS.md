@@ -136,3 +136,27 @@
   3. Derive caller identity strictly from `auth.uid()`, rejecting unauthenticated execution.
   4. Perform normalized author lookup/creation, book creation, `book_authors` junction link, and `user_library_entries` creation transactionally.
 - **Consequences**: Bulletproof DB security model where clients cannot contaminate global tables directly.
+
+---
+
+## ADR-017: Barcode Scanner Selection & Lifecycle Management
+- **Status**: Decided & Implemented in Phase 4
+- **Context**: Need a fast, client-side barcode scanning solution for book ISBN barcodes (EAN-13 / ISBN-13) across mobile and desktop browsers without sending video frames to external servers. `html5-qrcode` was rejected due to project maintenance status. `@zxing/library` direct usage was replaced by `@zxing/browser` (^0.1.5) as the primary browser wrapper.
+- **Decision**:
+  1. Use `@zxing/browser` as the primary barcode scanner library, configured specifically for `EAN-13` formats to optimize performance and prevent false detections.
+  2. Utilize browser-native `BarcodeDetector` API when present as an optional fast path, falling back seamlessly to `@zxing/browser`.
+  3. Enforce strict stream cleanup: camera video tracks are stopped immediately upon detection, user cancellation, error, or route unmount.
+- **Consequences**: Zero-server-cost barcode scanning, instant mobile camera release, and clean route unmounting.
+
+---
+
+## ADR-018: Server-Side Candidate Revalidation & Controlled Cover Storage Mirroring
+- **Status**: Decided & Implemented in Phase 4
+- **Context**: Prevent clients from injecting unvalidated metadata or arbitrary external cover URLs into the database, while supporting optional Google Books API access with seamless fallback to Open Library.
+- **Decision**:
+  1. Browser components submit only candidate selection parameters (`provider`, `providerId`, `selectedIsbn`, `status`).
+  2. Server action re-fetches and validates the candidate from external providers (`google-books` or `open-library`) on the server.
+  3. Server downloads provider cover image, validates MIME type and size (< 5MB), and uploads a controlled copy to the `book-covers` Supabase Storage bucket (`{userId}/{uuid}.{ext}`).
+  4. If `GOOGLE_BOOKS_API_KEY` is unconfigured, Google Books is cleanly skipped and Open Library acts as the primary external provider without user-facing errors.
+- **Consequences**: Protection against SSRF and arbitrary database URL injection, verified cover mirroring, and resilient fallback execution.
+

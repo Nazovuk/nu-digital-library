@@ -95,6 +95,8 @@ export type Database = {
       }
       books: {
         Row: {
+          cover_source: string
+          cover_storage_path: string | null
           cover_url: string | null
           created_at: string
           description: string | null
@@ -110,6 +112,8 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          cover_source?: string
+          cover_storage_path?: string | null
           cover_url?: string | null
           created_at?: string
           description?: string | null
@@ -125,6 +129,8 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          cover_source?: string
+          cover_storage_path?: string | null
           cover_url?: string | null
           created_at?: string
           description?: string | null
@@ -224,6 +230,26 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      add_identified_book_to_library: {
+        Args: {
+          p_author_name: string
+          p_cover_source?: string
+          p_cover_storage_path?: string
+          p_cover_url?: string
+          p_description?: string
+          p_external_source_id?: string
+          p_isbn_10?: string
+          p_isbn_13?: string
+          p_language?: string
+          p_metadata_source?: string
+          p_publication_year?: number
+          p_publisher?: string
+          p_read_at?: string
+          p_status?: Database["public"]["Enums"]["book_status"]
+          p_title: string
+        }
+        Returns: Json
+      }
       add_manual_book_to_library: {
         Args: {
           p_author_name: string
