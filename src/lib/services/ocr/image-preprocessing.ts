@@ -105,7 +105,7 @@ export async function preprocessCoverImage(
       );
     };
 
-    img.onerror = (err) => {
+    img.onerror = () => {
       URL.revokeObjectURL(objectUrl);
       reject(new Error('Failed to load image for preprocessing'));
     };

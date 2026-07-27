@@ -1,5 +1,4 @@
 import { createServerClient } from '@/lib/supabase/server';
-import { filterAndRankLibraryEntries } from '@/lib/utils/search-utils';
 import type { Database } from '@/types/database';
 
 type BookStatus = Database['public']['Enums']['book_status'];
@@ -92,10 +91,6 @@ export async function getUserLibraryEntries(
     query = query.eq('status', params.status);
   }
 
-  if (params.search && params.search.trim()) {
-    query = query.ilike('books.title', `%${params.search.trim()}%`);
-  }
-
   switch (params.sort) {
     case 'title':
       query = query.order('title', { referencedTable: 'books', ascending: true });
@@ -143,7 +138,7 @@ export async function getUserLibraryEntries(
     }
   }
 
-  let result: LibraryEntryWithBook[] = rawEntries.map((entry) => ({
+  const result: LibraryEntryWithBook[] = rawEntries.map((entry) => ({
     id: entry.id,
     status: entry.status,
     read_at: entry.read_at,
@@ -152,17 +147,6 @@ export async function getUserLibraryEntries(
     book: entry.book,
     authors: authorMap.get(entry.book.id) || [],
   }));
-
-  if (params.search && params.search.trim()) {
-    const allEntries = await getUserLibraryEntriesUnfiltered(userId, params.status);
-    const searchRes = filterAndRankLibraryEntries(allEntries, params.search.trim(), (e) => ({
-      title: e.book.title,
-      subtitle: e.book.subtitle,
-      authors: e.authors.map((a) => a.name),
-      publisher: e.book.publisher,
-    }));
-    result = searchRes.matches;
-  }
 
   if (params.sort === 'author') {
     result.sort((a, b) => {
@@ -173,79 +157,6 @@ export async function getUserLibraryEntries(
   }
 
   return result;
-}
-
-async function getUserLibraryEntriesUnfiltered(
-  userId: string,
-  status?: BookStatus | null
-): Promise<LibraryEntryWithBook[]> {
-  const supabase = await createServerClient();
-
-  let query = supabase
-    .from('user_library_entries')
-    .select(`
-      id,
-      status,
-      read_at,
-      added_at,
-      updated_at,
-      book:books!inner (
-        id,
-        title,
-        subtitle,
-        description,
-        cover_url,
-        publication_year,
-        language,
-        publisher,
-        primary_isbn
-      )
-    `)
-    .eq('user_id', userId)
-    .order('added_at', { ascending: false });
-
-  if (status) {
-    query = query.eq('status', status);
-  }
-
-  const { data: entries } = await query;
-  if (!entries || entries.length === 0) return [];
-
-  const rawEntries = entries as unknown as RawEntryRow[];
-  const bookIds = rawEntries.map((e) => e.book.id);
-
-  const { data: bookAuthors } = await supabase
-    .from('book_authors')
-    .select(`
-      book_id,
-      author_order,
-      author:authors!inner (
-        id,
-        name
-      )
-    `)
-    .in('book_id', bookIds)
-    .order('author_order', { ascending: true });
-
-  const authorMap = new Map<string, { id: string; name: string }[]>();
-  if (bookAuthors) {
-    const typedBookAuthors = bookAuthors as unknown as BookAuthorJoinRow[];
-    for (const ba of typedBookAuthors) {
-      const existing = authorMap.get(ba.book_id) || [];
-      existing.push({ id: ba.author.id, name: ba.author.name });
-      authorMap.set(ba.book_id, existing);
-    }
-  }
-
-  return rawEntries.map((entry) => ({
-    id: entry.id,
-    status: entry.status,
-    read_at: entry.read_at,
-    added_at: entry.added_at,
-    updated_at: entry.updated_at,
-    book: entry.book,
-    authors: authorMap.get(entry.book.id) || [],
-  }));
 }
 
 export async function getLibraryEntryDetail(

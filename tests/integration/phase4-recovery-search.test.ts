@@ -70,29 +70,71 @@ describe('Phase 4 Recovery, Coverage, Search & To Buy Acceptance Suite', () => {
     expect(normalizeForSearch('SABAHATTİN ALİ')).toBe('sabahattin ali');
   });
 
-  it('verifies unified search and exact author/title matching requirements', () => {
-    const testLibrary = [
+  it('verifies unified search and exact author/title matching with exact LibraryEntryWithBook data shape', () => {
+    const testLibrary: import('@/lib/queries/library').LibraryEntryWithBook[] = [
       {
-        id: '1',
-        book: { title: 'Kürk Mantolu Madonna', subtitle: null, publisher: 'Yapı Kredi Yayınları' },
-        authors: ['Sabahattin Ali'],
+        id: 'entry-1',
+        status: 'read',
+        read_at: '2024-01-01',
+        added_at: '2024-01-01T00:00:00Z',
+        updated_at: '2024-01-01T00:00:00Z',
+        book: {
+          id: 'b-1',
+          title: 'Kürk Mantolu Madonna',
+          subtitle: null,
+          description: null,
+          cover_url: null,
+          publication_year: 1943,
+          language: 'tr',
+          publisher: 'Yapı Kredi Yayınları',
+          primary_isbn: null,
+        },
+        authors: [{ id: 'a-1', name: 'Sabahattin Ali' }],
       },
       {
-        id: '2',
-        book: { title: 'İçimizdeki Şeytan', subtitle: null, publisher: 'Yapı Kredi Yayınları' },
-        authors: ['Sabahattin Ali'],
+        id: 'entry-2',
+        status: 'want_to_read',
+        read_at: null,
+        added_at: '2024-01-02T00:00:00Z',
+        updated_at: '2024-01-02T00:00:00Z',
+        book: {
+          id: 'b-2',
+          title: 'İçimizdeki Şeytan',
+          subtitle: null,
+          description: null,
+          cover_url: null,
+          publication_year: 1940,
+          language: 'tr',
+          publisher: 'Yapı Kredi Yayınları',
+          primary_isbn: null,
+        },
+        authors: [{ id: 'a-1', name: 'Sabahattin Ali' }],
       },
       {
-        id: '3',
-        book: { title: 'Outliers', subtitle: 'The Story of Success', publisher: 'Little, Brown' },
-        authors: ['Malcolm Gladwell'],
+        id: 'entry-3',
+        status: 'to_buy',
+        read_at: null,
+        added_at: '2024-01-03T00:00:00Z',
+        updated_at: '2024-01-03T00:00:00Z',
+        book: {
+          id: 'b-3',
+          title: 'Outliers',
+          subtitle: 'The Story of Success',
+          description: null,
+          cover_url: null,
+          publication_year: 2008,
+          language: 'en',
+          publisher: 'Little, Brown',
+          primary_isbn: '9780316017923',
+        },
+        authors: [{ id: 'a-2', name: 'Malcolm Gladwell' }],
       },
     ];
 
-    const getFields = (e: typeof testLibrary[0]) => ({
+    const getFields = (e: import('@/lib/queries/library').LibraryEntryWithBook) => ({
       title: e.book.title,
       subtitle: e.book.subtitle,
-      authors: e.authors,
+      authors: e.authors.map((a) => a.name),
       publisher: e.book.publisher,
     });
 
@@ -126,7 +168,7 @@ describe('Phase 4 Recovery, Coverage, Search & To Buy Acceptance Suite', () => {
     // 7. Malcolm Gladwell
     const res7 = filterAndRankLibraryEntries(testLibrary, 'Malcolm Gladwell', getFields);
     expect(res7.matches).toHaveLength(1);
-    expect(res7.matches[0].authors[0]).toBe('Malcolm Gladwell');
+    expect(res7.matches[0].authors[0].name).toBe('Malcolm Gladwell');
   });
 
   it('provides fuzzy matching suggestion "Did you mean Sabahattin Ali?" for misspelling "Sebahattin Ali"', () => {
