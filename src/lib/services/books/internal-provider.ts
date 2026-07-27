@@ -49,7 +49,9 @@ export class InternalCatalogProvider implements BookMetadataProvider {
         .eq('book_id', book.id)
         .order('author_order', { ascending: true });
 
-      const authors = (bookAuthors || []).map((ba: any) => ba.author.name).filter(Boolean);
+      const authors = (bookAuthors || [])
+        .map((ba: { author: { name: string } }) => ba.author.name)
+        .filter(Boolean);
 
       return [
         {
@@ -120,7 +122,7 @@ export class InternalCatalogProvider implements BookMetadataProvider {
 
       const authorMap = new Map<string, string[]>();
       if (bookAuthors) {
-        for (const ba of bookAuthors as any[]) {
+        for (const ba of bookAuthors as unknown as Array<{ book_id: string; author: { name: string } }>) {
           const list = authorMap.get(ba.book_id) || [];
           list.push(ba.author.name);
           authorMap.set(ba.book_id, list);

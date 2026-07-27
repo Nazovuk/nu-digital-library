@@ -97,9 +97,9 @@ export class IsbnDbProvider implements BookMetadataProvider {
       const data = await response.json();
       const books = Array.isArray(data.books) ? data.books : [];
 
-      return books.map((book: any) => {
+      return books.map((book: Record<string, unknown>) => {
         const rawAuthors = Array.isArray(book.authors) ? book.authors : typeof book.authors === 'string' ? [book.authors] : [];
-        const authors = rawAuthors.map((a: string) => String(a).trim()).filter(Boolean);
+        const authors = rawAuthors.map((a: unknown) => String(a).trim()).filter(Boolean);
 
         return {
           provider: 'isbndb',
