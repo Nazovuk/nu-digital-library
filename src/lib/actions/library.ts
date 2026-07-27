@@ -21,88 +21,147 @@ const addBookSchema = z.object({
   coverStoragePath: z.string().nullable().optional(),
 });
 
-export type AddBookResult = {
-  success: boolean;
-  entryId?: string;
-  error?: string;
-};
-
-export async function addBookToLibrary(formData: FormData): Promise<AddBookResult> {
-  const supabase = await createServerClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) return { success: false, error: 'Authentication required' };
-
-  let coverUrl: string | null = null;
-  const coverFile = formData.get('cover') as File | null;
-  if (coverFile && coverFile.size > 0) {
-    const allowedTypes = ['image/jpeg', 'image/png', 'image/webp'];
-    if (!allowedTypes.includes(coverFile.type)) {
-      return { success: false, error: 'Cover must be JPEG, PNG, or WebP.' };
+export type ManualBookActionResult =
+  | {
+      ok: true;
+      entryId: string;
+      bookId?: string;
     }
-    if (coverFile.size > 5 * 1024 * 1024) {
-      return { success: false, error: 'Cover must be under 5 MB.' };
-    }
+  | {
+      ok: false;
+      code:
+        | 'VALIDATION_ERROR'
+        | 'DUPLICATE'
+        | 'COVER_UPLOAD_FAILED'
+        | 'DATABASE_ERROR'
+        | 'UNAUTHORIZED'
+        | 'UNKNOWN';
+      messageKey: string;
+      fieldErrors?: Record<string, string>;
+      existingEntryId?: string;
+      referenceId?: string;
+    };
 
-    const ext = coverFile.type === 'image/jpeg' ? 'jpg' : coverFile.type === 'image/png' ? 'png' : 'webp';
-    const safeFilename = `${user.id}/${crypto.randomUUID()}.${ext}`;
+export async function addBookToLibrary(formData: FormData): Promise<ManualBookActionResult> {
+  const referenceId = crypto.randomUUID().slice(0, 8);
 
-    const { error: uploadError } = await supabase.storage
-      .from('book-covers')
-      .upload(safeFilename, coverFile, {
-        contentType: coverFile.type,
-        upsert: false,
-      });
-
-    if (uploadError) {
-      return { success: false, error: 'Cover upload failed. Please try again.' };
+  try {
+    const supabase = await createServerClient();
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) {
+      return { ok: false, code: 'UNAUTHORIZED', messageKey: 'auth.generalAuthError', referenceId };
     }
 
-    coverUrl = safeFilename;
+    let coverUrl: string | null = null;
+    const coverFile = formData.get('cover') as File | null;
+    if (coverFile && coverFile.size > 0) {
+      const allowedTypes = ['image/jpeg', 'image/png', 'image/webp'];
+      if (!allowedTypes.includes(coverFile.type)) {
+        return {
+          ok: false,
+          code: 'VALIDATION_ERROR',
+          messageKey: 'addBook.coverFormatHint',
+          fieldErrors: { cover: 'Cover must be JPEG, PNG, or WebP.' },
+          referenceId,
+        };
+      }
+      if (coverFile.size > 5 * 1024 * 1024) {
+        return {
+          ok: false,
+          code: 'VALIDATION_ERROR',
+          messageKey: 'addBook.coverFormatHint',
+          fieldErrors: { cover: 'Cover size must be under 5 MB.' },
+          referenceId,
+        };
+      }
+
+      const ext = coverFile.type === 'image/jpeg' ? 'jpg' : coverFile.type === 'image/png' ? 'png' : 'webp';
+      const safeFilename = `${user.id}/${crypto.randomUUID()}.${ext}`;
+
+      const { error: uploadError } = await supabase.storage
+        .from('book-covers')
+        .upload(safeFilename, coverFile, {
+          contentType: coverFile.type,
+          upsert: false,
+        });
+
+      if (uploadError) {
+        console.error(`[ManualAdd:${referenceId}] Cover upload error:`, uploadError.message);
+        return { ok: false, code: 'COVER_UPLOAD_FAILED', messageKey: 'addBook.errorMessage', referenceId };
+      }
+
+      coverUrl = safeFilename;
+    }
+
+    const rawPubYear = formData.get('publicationYear');
+    const parsedPubYear = rawPubYear && String(rawPubYear).trim() !== '' ? Number(rawPubYear) : null;
+
+    const parsed = addBookSchema.safeParse({
+      title: formData.get('title'),
+      authorName: formData.get('authorName'),
+      status: formData.get('status') || 'want_to_read',
+      publicationYear: parsedPubYear,
+      coverStoragePath: coverUrl,
+    });
+
+    if (!parsed.success) {
+      if (coverUrl) {
+        await supabase.storage.from('book-covers').remove([coverUrl]);
+      }
+      const issue = parsed.error.issues[0];
+      const field = issue?.path[0] ? String(issue.path[0]) : 'title';
+      return {
+        ok: false,
+        code: 'VALIDATION_ERROR',
+        messageKey: issue?.message || 'addBook.errorMessage',
+        fieldErrors: { [field]: issue?.message || 'Invalid input' },
+        referenceId,
+      };
+    }
+
+    const { title, authorName, status, publicationYear, coverStoragePath } = parsed.data;
+
+    let dbCoverUrl: string | null = null;
+    if (coverStoragePath) {
+      const { data: publicUrlData } = supabase.storage
+        .from('book-covers')
+        .getPublicUrl(coverStoragePath);
+      dbCoverUrl = publicUrlData.publicUrl;
+    }
+
+    const { data: entryId, error: rpcError } = await supabase.rpc('add_manual_book_to_library', {
+      p_title: title,
+      p_author_name: authorName,
+      p_status: status as BookStatus,
+      p_publication_year: publicationYear ? publicationYear : undefined,
+      p_cover_url: dbCoverUrl ?? undefined,
+    });
+
+    if (rpcError) {
+      if (coverUrl) {
+        await supabase.storage.from('book-covers').remove([coverUrl]);
+      }
+      console.error(`[ManualAdd:${referenceId}] RPC Error:`, rpcError.message);
+      return {
+        ok: false,
+        code: 'DATABASE_ERROR',
+        messageKey: 'addBook.errorMessage',
+        referenceId,
+      };
+    }
+
+    revalidatePath('/library');
+    return { ok: true, entryId: entryId as string };
+  } catch (err: unknown) {
+    const errMsg = err instanceof Error ? err.message : String(err);
+    console.error(`[ManualAdd:${referenceId}] Unexpected Exception:`, errMsg);
+    return {
+      ok: false,
+      code: 'UNKNOWN',
+      messageKey: 'addBook.errorMessage',
+      referenceId,
+    };
   }
-
-  const parsed = addBookSchema.safeParse({
-    title: formData.get('title'),
-    authorName: formData.get('authorName'),
-    status: formData.get('status') || 'want_to_read',
-    publicationYear: formData.get('publicationYear') || null,
-    coverStoragePath: coverUrl,
-  });
-
-  if (!parsed.success) {
-    if (coverUrl) {
-      await supabase.storage.from('book-covers').remove([coverUrl]);
-    }
-    const firstError = parsed.error.issues[0]?.message || 'Invalid input';
-    return { success: false, error: firstError };
-  }
-
-  const { title, authorName, status, publicationYear, coverStoragePath } = parsed.data;
-
-  let dbCoverUrl: string | null = null;
-  if (coverStoragePath) {
-    const { data: publicUrlData } = supabase.storage
-      .from('book-covers')
-      .getPublicUrl(coverStoragePath);
-    dbCoverUrl = publicUrlData.publicUrl;
-  }
-
-  const { data: entryId, error: rpcError } = await supabase.rpc('add_manual_book_to_library', {
-    p_title: title,
-    p_author_name: authorName,
-    p_status: status as BookStatus,
-    p_publication_year: publicationYear ? publicationYear : undefined,
-    p_cover_url: dbCoverUrl ?? undefined,
-  });
-
-  if (rpcError) {
-    if (coverUrl) {
-      await supabase.storage.from('book-covers').remove([coverUrl]);
-    }
-    return { success: false, error: rpcError.message || 'Failed to add book.' };
-  }
-
-  revalidatePath('/library');
-  return { success: true, entryId: entryId as string };
 }
 
 // ============================================================

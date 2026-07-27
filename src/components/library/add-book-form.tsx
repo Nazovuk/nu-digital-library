@@ -83,8 +83,17 @@ export function AddBookForm({ dict }: AddBookFormProps) {
 
       const res = await addBookToLibrary(formData);
 
-      if (!res.success) {
-        setError(res.error || dict.addBook.errorMessage);
+      if (!res.ok) {
+        let displayError = dict.addBook.errorMessage;
+        if (res.messageKey && (dict as any).addBook?.[res.messageKey]) {
+          displayError = (dict as any).addBook[res.messageKey];
+        } else if (res.messageKey && res.messageKey.includes('.')) {
+          displayError = res.messageKey;
+        }
+        if (res.referenceId) {
+          displayError += ` (Ref: ${res.referenceId})`;
+        }
+        setError(displayError);
         setLoading(false);
         return;
       }

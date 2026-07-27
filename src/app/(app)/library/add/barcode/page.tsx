@@ -12,12 +12,14 @@ import {
   Search,
   AlertCircle,
   Loader2,
+  HelpCircle,
+  PenTool,
 } from 'lucide-react';
 import { BrowserMultiFormatReader } from '@zxing/browser';
 import { BarcodeFormat, DecodeHintType } from '@zxing/library';
 import { getDictionary, type Locale } from '@/lib/utils/i18n';
 import { createBrowserClient } from '@/lib/supabase/client';
-import { normalizeIsbn } from '@/lib/services/books/isbn';
+import { parseDecodedBarcode, type DecodedBookCode } from '@/lib/services/books/barcode-parser';
 import { lookupIsbnAction } from '@/lib/actions/library';
 import type { BookCandidate } from '@/lib/services/books/types';
 import { BookCandidateConfirmation } from '@/components/library/book-confirmation';
@@ -27,14 +29,18 @@ export default function BarcodeScanPage() {
   const router = useRouter();
   const [locale, setLocale] = useState<Locale>('en');
   const [isCameraActive, setIsCameraActive] = useState(false);
-  const [isScanning, setIsScanning] = useState(false);
+  const [, setIsScanning] = useState(false);
   const [cameraError, setCameraError] = useState<string | null>(null);
   const [isPermissionDenied, setIsPermissionDenied] = useState(false);
   const [manualIsbn, setManualIsbn] = useState('');
+  const [statusNotice, setStatusNotice] = useState<string | null>(null);
   const [isbnError, setIsbnError] = useState<string | null>(null);
   const [isLookingUp, setIsLookingUp] = useState(false);
+  const [scanSeconds, setScanSeconds] = useState(0);
 
   const [activeCandidate, setActiveCandidate] = useState<BookCandidate | null>(null);
+  const [unsupportedCode, setUnsupportedCode] = useState<DecodedBookCode | null>(null);
+
   const [duplicateInfo, setDuplicateInfo] = useState<{
     isOpen: boolean;
     title?: string;
@@ -51,7 +57,6 @@ export default function BarcodeScanPage() {
 
   const dict = getDictionary(locale);
 
-  // Fetch profile locale
   useEffect(() => {
     async function loadLocale() {
       const supabase = createBrowserClient();
@@ -88,12 +93,21 @@ export default function BarcodeScanPage() {
     }
     setIsCameraActive(false);
     setIsScanning(false);
+    setScanSeconds(0);
   };
 
-  // Initialize ZXing reader instance with EAN-13 hints only
   useEffect(() => {
     const hints = new Map();
-    hints.set(DecodeHintType.POSSIBLE_FORMATS, [BarcodeFormat.EAN_13]);
+    hints.set(DecodeHintType.POSSIBLE_FORMATS, [
+      BarcodeFormat.EAN_13,
+      BarcodeFormat.UPC_A,
+      BarcodeFormat.EAN_8,
+      BarcodeFormat.CODE_128,
+      BarcodeFormat.CODE_39,
+      BarcodeFormat.ITF,
+      BarcodeFormat.QR_CODE,
+      BarcodeFormat.DATA_MATRIX,
+    ]);
     readerRef.current = new BrowserMultiFormatReader(hints);
 
     return () => {
@@ -101,100 +115,103 @@ export default function BarcodeScanPage() {
     };
   }, []);
 
-  const handleDetectedIsbn = async (rawCode: string) => {
+  // Timer for alignment guidance hints
+  useEffect(() => {
+    let interval: NodeJS.Timeout;
+    if (isCameraActive) {
+      interval = setInterval(() => {
+        setScanSeconds((sec) => sec + 1);
+      }, 1000);
+    }
+    return () => clearInterval(interval);
+  }, [isCameraActive]);
+
+  const handleDecodedText = async (rawCode: string, format = 'EAN_13') => {
     if (isProcessingRef.current) return;
-    isProcessingRef.current = true;
 
-    stopCameraStream();
+    const parsed = parseDecodedBarcode(rawCode, format);
 
-    const norm = normalizeIsbn(rawCode);
-    if (!norm.isValid || !norm.canonicalIsbn13) {
-      setIsbnError(dict.barcodeScan.invalidIsbn);
-      isProcessingRef.current = false;
+    // Ignore standalone 5-digit EAN-5 price supplement barcodes (e.g. 90000) and continue scanning!
+    if (parsed.kind === 'unknown' && /^\d{5}$/.test(rawCode.trim())) {
+      console.log('[Scanner] Ignored 5-digit price supplement:', rawCode);
       return;
     }
 
-    setIsLookingUp(true);
+    isProcessingRef.current = true;
+    stopCameraStream();
     setIsbnError(null);
+    setStatusNotice(null);
 
-    try {
-      const res = await lookupIsbnAction(norm.canonicalIsbn13);
-      setIsLookingUp(false);
+    if (parsed.kind === 'isbn') {
+      setIsLookingUp(true);
+      try {
+        const res = await lookupIsbnAction(parsed.isbn13);
+        setIsLookingUp(false);
 
-      if (!res.success || res.candidates.length === 0) {
-        setIsbnError(res.error || dict.search.noResultsTitle);
+        if (!res.success || res.candidates.length === 0) {
+          setStatusNotice(`Barcode read (${parsed.isbn13}), but no matching catalog record was found.`);
+          setUnsupportedCode(parsed);
+          isProcessingRef.current = false;
+          return;
+        }
+
+        setActiveCandidate(res.candidates[0]);
+      } catch (err: unknown) {
+        setIsLookingUp(false);
+        const msg = err instanceof Error ? err.message : dict.addBook.errorMessage;
+        setIsbnError(msg);
+      } finally {
         isProcessingRef.current = false;
-        return;
       }
-
-      const topCandidate = res.candidates[0];
-      setActiveCandidate(topCandidate);
-    } catch (err: unknown) {
-      setIsLookingUp(false);
-      const msg = err instanceof Error ? err.message : dict.addBook.errorMessage;
-      setIsbnError(msg);
-    } finally {
-      isProcessingRef.current = false;
+      return;
     }
+
+    if ((parsed.kind === 'amazon_url' || parsed.kind === 'book_url') && parsed.isbn13) {
+      setIsLookingUp(true);
+      try {
+        const res = await lookupIsbnAction(parsed.isbn13);
+        setIsLookingUp(false);
+
+        if (!res.success || res.candidates.length === 0) {
+          setStatusNotice(`Book URL read, but no matching catalog record was found for ISBN ${parsed.isbn13}.`);
+          setUnsupportedCode(parsed);
+          isProcessingRef.current = false;
+          return;
+        }
+
+        setActiveCandidate(res.candidates[0]);
+      } catch (err: unknown) {
+        setIsLookingUp(false);
+        const msg = err instanceof Error ? err.message : dict.addBook.errorMessage;
+        setIsbnError(msg);
+      } finally {
+        isProcessingRef.current = false;
+      }
+      return;
+    }
+
+    // Handle non-ISBN consumer GTIN or Amazon/QR code without ISBN
+    setUnsupportedCode(parsed);
+    isProcessingRef.current = false;
   };
 
   const startCamera = async () => {
     stopCameraStream();
     setCameraError(null);
     setIsPermissionDenied(false);
+    setUnsupportedCode(null);
 
     try {
       setIsCameraActive(true);
       setIsScanning(true);
 
-      // Fast path: Check browser-native BarcodeDetector if available
-      const nav = navigator as unknown as { mediaDevices?: MediaDevices };
-      const win = window as unknown as { BarcodeDetector?: new (opts: { formats: string[] }) => { detect: (src: HTMLVideoElement) => Promise<{ rawValue: string }[]> } & { getSupportedFormats: () => Promise<string[]> } };
-
-      if (win.BarcodeDetector && nav.mediaDevices) {
-        try {
-          const formats = await (win.BarcodeDetector as unknown as { getSupportedFormats: () => Promise<string[]> }).getSupportedFormats();
-          if (formats.includes('ean_13')) {
-            const stream = await nav.mediaDevices.getUserMedia({
-              video: { facingMode: { ideal: 'environment' } },
-            });
-            if (videoRef.current) {
-              videoRef.current.srcObject = stream;
-              await videoRef.current.play();
-
-              const detector = new win.BarcodeDetector({ formats: ['ean_13'] });
-              const detectLoop = async () => {
-                if (!videoRef.current || !isScanning) return;
-                try {
-                  const barcodes = await detector.detect(videoRef.current);
-                  if (barcodes.length > 0) {
-                    handleDetectedIsbn(barcodes[0].rawValue);
-                    return;
-                  }
-                } catch {
-                  // Fallback to ZXing if native fails
-                }
-                if (videoRef.current) {
-                  requestAnimationFrame(detectLoop);
-                }
-              };
-              detectLoop();
-              return;
-            }
-          }
-        } catch {
-          // Native detector fallback to ZXing
-        }
-      }
-
-      // Primary ZXing Scanner fallback
       if (readerRef.current && videoRef.current) {
         const controls = await readerRef.current.decodeFromVideoDevice(
           undefined,
           videoRef.current,
           (result) => {
             if (result) {
-              handleDetectedIsbn(result.getText());
+              handleDecodedText(result.getText(), result.getBarcodeFormat().toString());
             }
           }
         );
@@ -214,7 +231,7 @@ export default function BarcodeScanPage() {
   const handleManualIsbnSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!manualIsbn.trim()) return;
-    handleDetectedIsbn(manualIsbn);
+    handleDecodedText(manualIsbn, 'MANUAL');
   };
 
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -229,7 +246,9 @@ export default function BarcodeScanPage() {
         URL.revokeObjectURL(imageUrl);
         setIsLookingUp(false);
         if (result) {
-          handleDetectedIsbn(result.getText());
+          handleDecodedText(result.getText(), result.getBarcodeFormat().toString());
+        } else {
+          setIsbnError(dict.barcodeScan.invalidIsbn);
         }
       }
     } catch {
@@ -297,10 +316,50 @@ export default function BarcodeScanPage() {
             setIsbnError(null);
           }}
         />
+      ) : unsupportedCode ? (
+        <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-4 shadow-xl text-center">
+          <div className="w-12 h-12 bg-amber-500/10 border border-amber-500/30 rounded-xl text-amber-400 flex items-center justify-center mx-auto">
+            <HelpCircle className="w-6 h-6" />
+          </div>
+          <div>
+            <h3 className="text-base font-bold text-white">
+              {unsupportedCode.kind === 'unsupported_gtin'
+                ? 'Product Barcode Read'
+                : 'Barcode Read Successfully'}
+            </h3>
+            <p className="text-xs text-slate-400 mt-1 max-w-md mx-auto">
+              {statusNotice ||
+                (unsupportedCode.kind === 'unsupported_gtin'
+                  ? `Decoded GTIN ${unsupportedCode.gtin} is a product barcode, not a book ISBN.`
+                  : `Decoded value "${unsupportedCode.rawValue}" is not a recognized book ISBN.`)}
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
+            <button
+              onClick={startCamera}
+              className="px-4 py-2 bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold rounded-xl transition-all shadow-md"
+            >
+              Try Another Scan
+            </button>
+            <Link
+              href="/library/add/search"
+              className="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-white text-xs font-semibold rounded-xl border border-slate-700 transition-colors"
+            >
+              Search Catalog
+            </Link>
+            <Link
+              href="/library/add/manual"
+              className="px-4 py-2 bg-slate-950 hover:bg-slate-800 text-slate-400 hover:text-white text-xs font-medium rounded-xl border border-slate-800 transition-colors"
+            >
+              Manual Entry
+            </Link>
+          </div>
+        </div>
       ) : (
         <div className="space-y-6">
-          {/* Camera Viewport Container */}
-          <div className="relative w-full aspect-[4/3] sm:aspect-[16/9] bg-slate-950 border border-slate-800 rounded-2xl overflow-hidden shadow-2xl flex items-center justify-center">
+          {/* Redesigned Camera Viewport Container with Wide Frame (88–94% Viewport Width) */}
+          <div className="relative w-full aspect-[16/9] sm:aspect-[2/1] bg-slate-950 border border-slate-800 rounded-2xl overflow-hidden shadow-2xl flex items-center justify-center">
             <video
               ref={videoRef}
               className={`w-full h-full object-cover ${isCameraActive ? 'block' : 'hidden'}`}
@@ -308,14 +367,24 @@ export default function BarcodeScanPage() {
               muted
             />
 
-            {/* Target Reticle Overlay */}
+            {/* Wide Target Reticle Overlay (88-94% width, landscape EAN ratio) */}
             {isCameraActive && (
-              <div className="absolute inset-0 flex items-center justify-center p-8 pointer-events-none">
-                <div className="w-64 h-36 border-2 border-amber-400 rounded-xl relative shadow-2xl animate-pulse">
-                  <div className="absolute -top-1 -left-1 w-4 h-4 border-t-2 border-l-2 border-amber-400"></div>
-                  <div className="absolute -top-1 -right-1 w-4 h-4 border-t-2 border-r-2 border-amber-400"></div>
-                  <div className="absolute -bottom-1 -left-1 w-4 h-4 border-b-2 border-l-2 border-amber-400"></div>
-                  <div className="absolute -bottom-1 -right-1 w-4 h-4 border-b-2 border-r-2 border-amber-400"></div>
+              <div className="absolute inset-0 flex flex-col items-center justify-center p-4 pointer-events-none">
+                <div className="w-[90%] h-[60%] sm:h-[70%] border-2 border-amber-400 rounded-2xl relative shadow-2xl animate-pulse">
+                  <div className="absolute -top-1.5 -left-1.5 w-6 h-6 border-t-4 border-l-4 border-amber-400 rounded-tl-md"></div>
+                  <div className="absolute -top-1.5 -right-1.5 w-6 h-6 border-t-4 border-r-4 border-amber-400 rounded-tr-md"></div>
+                  <div className="absolute -bottom-1.5 -left-1.5 w-6 h-6 border-b-4 border-l-4 border-amber-400 rounded-bl-md"></div>
+                  <div className="absolute -bottom-1.5 -right-1.5 w-6 h-6 border-b-4 border-r-4 border-amber-400 rounded-br-md"></div>
+                  <div className="absolute inset-x-4 top-1/2 -translate-y-1/2 h-0.5 bg-amber-400/40"></div>
+                </div>
+
+                {/* Alignment Guidance Toast */}
+                <div className="mt-3 px-3 py-1 bg-slate-950/80 backdrop-blur-md rounded-full border border-slate-800 text-[11px] font-medium text-amber-300">
+                  {scanSeconds > 6
+                    ? 'Tip: Move phone slightly farther away or adjust lighting'
+                    : scanSeconds > 3
+                    ? 'Keep full barcode and white margins inside the frame'
+                    : 'Align barcode inside the wide frame'}
                 </div>
               </div>
             )}
@@ -387,7 +456,7 @@ export default function BarcodeScanPage() {
                   type="text"
                   value={manualIsbn}
                   onChange={(e) => setManualIsbn(e.target.value)}
-                  placeholder="e.g. 9780132350884"
+                  placeholder="e.g. 9798257358173"
                   className="flex-1 bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-amber-500"
                 />
                 <button
