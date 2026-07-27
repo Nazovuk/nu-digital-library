@@ -533,12 +533,12 @@ export const dictionaries: Record<Locale, Dictionary> = {
       filterAll: 'Tüm Kitaplar',
       filterRead: 'Okundu',
       filterReading: 'Okunuyor',
-      filterWantToRead: 'Okunacak',
+      filterWantToRead: 'Okumak İstiyorum',
       addBookButton: 'Kitap Ekle',
       addBookTooltip: 'Kişisel kütüphanenize kitap ekleyin.',
       emptyTitle: 'Dijital kütüphaneniz henüz boş',
       emptySubtitle: 'Kişisel kitaplığınızı oluşturmaya başlamak için ilk kitabınızı ekleyin.',
-      searchPlaceholder: 'Başlığa veya yazara göre ara...',
+      searchPlaceholder: 'Başlık veya yazara göre ara...',
       sortLabel: 'Sıralama',
       noResultsTitle: 'Aramanızla eşleşen kitap yok',
       noResultsSubtitle: 'Aramanızı veya filtrelerinizi ayarlamayı deneyin.',
@@ -675,10 +675,10 @@ export const dictionaries: Record<Locale, Dictionary> = {
     status: {
       read: 'Okundu',
       reading: 'Okunuyor',
-      wantToRead: 'Okunacak',
+      wantToRead: 'Okumak İstiyorum',
     },
     sort: {
-      recentlyAdded: 'Son Eklenen',
+      recentlyAdded: 'Son Eklenenler',
       titleAZ: 'Başlık (A–Z)',
       authorAZ: 'Yazar (A–Z)',
       publicationYear: 'Yayın Yılı',
@@ -691,4 +691,11 @@ export const dictionaries: Record<Locale, Dictionary> = {
 
 export function getDictionary(locale: Locale = DEFAULT_LOCALE): Dictionary {
   return dictionaries[locale] || dictionaries[DEFAULT_LOCALE];
+}
+
+export function formatBookCount(count: number, locale: Locale): string {
+  if (locale === 'tr') {
+    return `${count} kitap`;
+  }
+  return `${count} ${count === 1 ? 'book' : 'books'}`;
 }

@@ -23,6 +23,7 @@ import { lookupIsbnAction } from '@/lib/actions/library';
 import type { BookCandidate } from '@/lib/services/books/types';
 import { BookCandidateConfirmation } from '@/components/library/book-confirmation';
 import { DuplicateDialog } from '@/components/library/duplicate-dialog';
+import { AppPageContainer } from '@/components/layout/app-page-container';
 
 export default function BarcodeScanPage() {
   const router = useRouter();
@@ -58,6 +59,16 @@ export default function BarcodeScanPage() {
 
   useEffect(() => {
     async function loadLocale() {
+      if (typeof document !== 'undefined') {
+        const cookieLocale = document.cookie
+          .split('; ')
+          .find((row) => row.startsWith('NEXT_LOCALE='))
+          ?.split('=')[1] as Locale | undefined;
+        if (cookieLocale === 'tr' || cookieLocale === 'en') {
+          setLocale(cookieLocale);
+          return;
+        }
+      }
       const supabase = createBrowserClient();
       const {
         data: { user },
@@ -271,7 +282,7 @@ export default function BarcodeScanPage() {
   };
 
   return (
-    <div className="w-full max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6" data-testid="barcode-scan-page">
+    <AppPageContainer testId="barcode-scan-page">
       {/* Back Link */}
       <div>
         <Link
@@ -521,6 +532,6 @@ export default function BarcodeScanPage() {
           </div>
         </div>
       )}
-    </div>
+    </AppPageContainer>
   );
 }

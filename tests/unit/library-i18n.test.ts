@@ -15,12 +15,12 @@ describe('Phase 3 i18n Dictionaries', () => {
 
   it('contains all required library, bookDetail, and addBook keys in Turkish', () => {
     const dict = getDictionary('tr');
-    expect(dict.library.searchPlaceholder).toBe('Başlığa veya yazara göre ara...');
+    expect(dict.library.searchPlaceholder).toBe('Başlık veya yazara göre ara...');
     expect(dict.library.sortLabel).toBe('Sıralama');
     expect(dict.bookDetail.statusLabel).toBe('Okuma Durumu');
     expect(dict.addBook.title).toBe('Kitap Ekle');
     expect(dict.status.read).toBe('Okundu');
-    expect(dict.sort.recentlyAdded).toBe('Son Eklenen');
+    expect(dict.sort.recentlyAdded).toBe('Son Eklenenler');
     expect(dict.footer.attribution).toBe('NU Digital Library · by Nazov Ventures');
   });
 

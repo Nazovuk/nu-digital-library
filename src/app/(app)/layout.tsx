@@ -2,7 +2,8 @@ import React from 'react';
 import { createServerClient } from '@/lib/supabase/server';
 import { Header } from '@/components/layout/header';
 import { Footer } from '@/components/layout/footer';
-import { type Locale } from '@/lib/utils/i18n';
+import { getAppLocale } from '@/lib/utils/locale-server';
+import { RouteTransitionReset } from '@/components/layout/route-transition-reset';
 
 export default async function AuthenticatedAppLayout({
   children,
@@ -14,23 +15,13 @@ export default async function AuthenticatedAppLayout({
     data: { user },
   } = await supabase.auth.getUser();
 
-  let userLocale: Locale = 'en';
-  if (user) {
-    const { data: profile } = await supabase
-      .from('profiles')
-      .select('preferred_language')
-      .eq('id', user.id)
-      .single();
-
-    if (profile?.preferred_language === 'tr' || profile?.preferred_language === 'en') {
-      userLocale = profile.preferred_language;
-    }
-  }
+  const userLocale = await getAppLocale();
 
   return (
     <div className="flex min-h-screen flex-col justify-between selection:bg-amber-500/30">
+      <RouteTransitionReset />
       <Header currentLocale={userLocale} userEmail={user?.email} />
-      <main className="flex-1">{children}</main>
+      <main className="flex-1 w-full max-w-full overflow-x-clip">{children}</main>
       <Footer locale={userLocale} />
     </div>
   );

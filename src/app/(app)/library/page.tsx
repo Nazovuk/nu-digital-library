@@ -2,7 +2,8 @@ import React from 'react';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { createServerClient } from '@/lib/supabase/server';
-import { getDictionary, type Locale } from '@/lib/utils/i18n';
+import { getDictionary, formatBookCount } from '@/lib/utils/i18n';
+import { getAppLocale } from '@/lib/utils/locale-server';
 import { Library, Plus } from 'lucide-react';
 import { getUserLibraryEntries, type LibraryQueryParams } from '@/lib/queries/library';
 import { BookGrid } from '@/components/library/book-grid';
@@ -10,6 +11,7 @@ import { StatusFilter } from '@/components/library/status-filter';
 import { SearchBar } from '@/components/library/search-bar';
 import { SortSelect } from '@/components/library/sort-select';
 import { EmptyState } from '@/components/library/empty-state';
+import { AppPageContainer } from '@/components/layout/app-page-container';
 import type { Database } from '@/types/database';
 
 type BookStatus = Database['public']['Enums']['book_status'];
@@ -33,17 +35,7 @@ export default async function LibraryPage({ searchParams }: PageProps) {
     redirect('/sign-in');
   }
 
-  let userLocale: Locale = 'en';
-  const { data: profile } = await supabase
-    .from('profiles')
-    .select('preferred_language')
-    .eq('id', user.id)
-    .single();
-
-  if (profile?.preferred_language === 'tr' || profile?.preferred_language === 'en') {
-    userLocale = profile.preferred_language;
-  }
-
+  const userLocale = await getAppLocale();
   const dict = getDictionary(userLocale);
 
   const currentStatus = (['read', 'reading', 'want_to_read'].includes(params.status || '')
@@ -75,16 +67,16 @@ export default async function LibraryPage({ searchParams }: PageProps) {
   const hasAnyBooks = counts.all > 0;
 
   return (
-    <div className="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6" data-testid="library-page">
+    <AppPageContainer testId="library-page">
       {/* Top Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-slate-800/80 pb-6">
         <div className="space-y-1">
           <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-white flex items-center gap-3">
-            <Library className="w-7 h-7 text-amber-500" />
+            <Library className="w-7 h-7 text-amber-500 flex-shrink-0" />
             <span>{dict.library.title}</span>
             {hasAnyBooks && (
-              <span className="text-xs font-normal text-slate-500 bg-slate-800/60 border border-slate-700/50 rounded-full px-2.5 py-0.5 ml-1">
-                {counts.all} {dict.library.booksCount}
+              <span className="text-xs font-normal text-slate-500 bg-slate-800/60 border border-slate-700/50 rounded-full px-2.5 py-0.5 ml-1 whitespace-nowrap">
+                {formatBookCount(counts.all, userLocale)}
               </span>
             )}
           </h1>
@@ -124,6 +116,6 @@ export default async function LibraryPage({ searchParams }: PageProps) {
       ) : (
         <BookGrid entries={entries} dict={dict} />
       )}
-    </div>
+    </AppPageContainer>
   );
 }

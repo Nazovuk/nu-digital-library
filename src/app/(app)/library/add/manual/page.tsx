@@ -2,9 +2,11 @@ import React from 'react';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { createServerClient } from '@/lib/supabase/server';
-import { getDictionary, type Locale } from '@/lib/utils/i18n';
+import { getDictionary } from '@/lib/utils/i18n';
+import { getAppLocale } from '@/lib/utils/locale-server';
 import { ArrowLeft, PenTool } from 'lucide-react';
 import { AddBookForm } from '@/components/library/add-book-form';
+import { AppPageContainer } from '@/components/layout/app-page-container';
 
 interface PageProps {
   searchParams: Promise<{ isbn?: string }>;
@@ -23,21 +25,11 @@ export default async function ManualAddPage({ searchParams }: PageProps) {
     redirect('/sign-in');
   }
 
-  let userLocale: Locale = 'en';
-  const { data: profile } = await supabase
-    .from('profiles')
-    .select('preferred_language')
-    .eq('id', user.id)
-    .single();
-
-  if (profile?.preferred_language === 'tr' || profile?.preferred_language === 'en') {
-    userLocale = profile.preferred_language;
-  }
-
+  const userLocale = await getAppLocale();
   const dict = getDictionary(userLocale);
 
   return (
-    <div className="w-full max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8" data-testid="manual-add-page">
+    <AppPageContainer testId="manual-add-page">
       {/* Back Link */}
       <div>
         <Link
@@ -62,6 +54,6 @@ export default async function ManualAddPage({ searchParams }: PageProps) {
       <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-6 sm:p-8 backdrop-blur-md shadow-xl">
         <AddBookForm dict={dict} initialIsbn={initialIsbn} />
       </div>
-    </div>
+    </AppPageContainer>
   );
 }

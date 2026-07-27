@@ -171,3 +171,15 @@
   3. When an ISBN scan returns no catalog candidate, preserve the scanned ISBN-13 through all fallback routes (Scan Cover, Add with this ISBN, Search by Title or Author) without requiring re-typing.
   4. When a no-result ISBN is added manually or via OCR assist, store `primary_isbn` in global `books` table with `metadata_source = 'manual'`. Subsequent scans of the exact same ISBN resolve immediately from the local internal database.
 - **Consequences**: Deterministic recovery for regional and self-published editions, accurate local catalog learning, and zero silent edition mismatches.
+
+---
+
+## ADR-020: Authoritative Cookie-Backed i18n Architecture & Standalone PWA Centering
+- **Status**: Decided & Implemented in Phase 4 Final Hotfix
+- **Context**: Real production testing exposed a mixed-language defect where selecting Turkish updated client header state but left server-rendered components in English, as well as PWA layout shifts across iOS standalone viewports.
+- **Decision**:
+  1. Establish `NEXT_LOCALE` cookie (synced to `profiles.preferred_language` on change) as the single authoritative source of truth via `getAppLocale()`, eliminating stale server-rendered subtrees and hydration mismatches.
+  2. Implement `updateLocaleAction(locale)` server action triggering `revalidatePath('/', 'layout')` and `router.refresh()` to update all server and client components simultaneously.
+  3. Enforce `<AppPageContainer>` primitive across all Phase 4 routes with safe-area inset padding (`env(safe-area-inset-left)`, `env(safe-area-inset-right)`, `env(safe-area-inset-bottom)`), `max-width: 7xl`, and `margin-inline: auto`.
+  4. Enforce global responsive clipping (`html, body { width: 100%; max-width: 100%; overflow-x: clip; }`) and `<RouteTransitionReset />` (`window.scrollTo(0, 0)` & `window.scrollX === 0` verification).
+- **Consequences**: Zero mixed-language UI strings, immediate Turkish/English switching, 100% viewport centring on physical standalone iOS/PWA devices, and zero horizontal scroll overflow.

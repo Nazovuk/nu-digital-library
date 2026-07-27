@@ -11,8 +11,9 @@ import type { BookCandidate } from '@/lib/services/books/types';
 import { MatchConfidenceBadge } from '@/components/library/confidence-badge';
 import { BookCandidateConfirmation } from '@/components/library/book-confirmation';
 import { DuplicateDialog } from '@/components/library/duplicate-dialog';
+import { AppPageContainer } from '@/components/layout/app-page-container';
 
-export default function SearchPage() {
+export default function CatalogSearchPage() {
   const router = useRouter();
   const [locale, setLocale] = useState<Locale>('en');
   const [query, setQuery] = useState('');
@@ -34,6 +35,16 @@ export default function SearchPage() {
 
   useEffect(() => {
     async function loadLocale() {
+      if (typeof document !== 'undefined') {
+        const cookieLocale = document.cookie
+          .split('; ')
+          .find((row) => row.startsWith('NEXT_LOCALE='))
+          ?.split('=')[1] as Locale | undefined;
+        if (cookieLocale === 'tr' || cookieLocale === 'en') {
+          setLocale(cookieLocale);
+          return;
+        }
+      }
       const supabase = createBrowserClient();
       const {
         data: { user },
@@ -109,7 +120,7 @@ export default function SearchPage() {
   };
 
   return (
-    <div className="w-full max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6" data-testid="search-page">
+    <AppPageContainer testId="search-page">
       {/* Back Link */}
       <div>
         <Link
@@ -248,6 +259,6 @@ export default function SearchPage() {
           )}
         </div>
       )}
-    </div>
+    </AppPageContainer>
   );
 }

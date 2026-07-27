@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { createBrowserClient } from '@/lib/supabase/client';
 import { getDictionary, type Locale } from '@/lib/utils/i18n';
 import { User, Globe, Lock, Unlock, Upload, Trash2, CheckCircle2, AlertCircle, Loader2 } from 'lucide-react';
+import { AppPageContainer } from '@/components/layout/app-page-container';
 
 export default function ProfilePage() {
   const router = useRouter();
@@ -132,7 +133,13 @@ export default function ProfilePage() {
       if (error) {
         setErrorMsg(error.message || dict.profile.saveError);
       } else {
+        const { updateLocaleAction } = await import('@/lib/actions/locale');
+        await updateLocaleAction(preferredLanguage);
+        if (typeof document !== 'undefined') {
+          document.documentElement.lang = preferredLanguage;
+        }
         setSuccessMsg(dict.profile.saveSuccess);
+        router.refresh();
       }
     } catch {
       setErrorMsg(dict.profile.saveError);
@@ -150,7 +157,7 @@ export default function ProfilePage() {
   }
 
   return (
-    <div className="w-full max-w-3xl mx-auto px-4 sm:px-6 py-8 space-y-8">
+    <AppPageContainer testId="profile-page">
       <div className="space-y-1 border-b border-slate-800/80 pb-6">
         <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-white flex items-center gap-3">
           <User className="w-7 h-7 text-amber-500" />
@@ -336,6 +343,6 @@ export default function ProfilePage() {
           </button>
         </div>
       </form>
-    </div>
+    </AppPageContainer>
   );
 }

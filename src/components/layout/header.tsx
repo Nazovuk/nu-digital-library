@@ -20,12 +20,18 @@ export function Header({ currentLocale = 'en', userEmail = null, onLocaleChange 
   const locale = internalLocale ?? currentLocale;
   const dict = getDictionary(locale);
 
-  const toggleLocale = () => {
+  const toggleLocale = async () => {
     const nextLocale: Locale = locale === 'en' ? 'tr' : 'en';
     setInternalLocale(nextLocale);
+    if (typeof document !== 'undefined') {
+      document.documentElement.lang = nextLocale;
+    }
     if (onLocaleChange) {
       onLocaleChange(nextLocale);
     }
+    const { updateLocaleAction } = await import('@/lib/actions/locale');
+    await updateLocaleAction(nextLocale);
+    router.refresh();
   };
 
   const handleSignOut = async () => {

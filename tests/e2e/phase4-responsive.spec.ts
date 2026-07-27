@@ -2,8 +2,8 @@ import { test, expect } from '@playwright/test';
 
 const viewports = [
   { width: 320, height: 568, name: '320px (iPhone SE 1st gen)' },
-  { width: 360, height: 640, name: '360px (Galaxy S5)' },
-  { width: 375, height: 667, name: '375px (iPhone SE 2nd gen)' },
+  { width: 360, height: 800, name: '360px (Galaxy S5)' },
+  { width: 375, height: 812, name: '375px (iPhone SE 2nd gen)' },
   { width: 390, height: 844, name: '390px (iPhone 12/13/14)' },
   { width: 393, height: 852, name: '393px (iPhone 14 Pro)' },
   { width: 412, height: 915, name: '412px (Pixel 7)' },
@@ -26,15 +26,20 @@ for (const vp of viewports) {
     test.use({ viewport: { width: vp.width, height: vp.height } });
 
     for (const route of routes) {
-      test(`no horizontal overflow on ${route} at ${vp.width}px`, async ({ page }) => {
+      test(`no horizontal overflow & zero scrollX on ${route} at ${vp.width}px`, async ({ page }) => {
         await page.goto(route);
         await page.waitForLoadState('domcontentloaded');
 
-        const hasHorizontalScroll = await page.evaluate(() => {
-          return document.documentElement.scrollWidth > window.innerWidth + 1; // 1px threshold tolerance for subpixel rendering
+        const metrics = await page.evaluate(() => {
+          return {
+            scrollWidth: document.documentElement.scrollWidth,
+            innerWidth: window.innerWidth,
+            scrollX: window.scrollX,
+          };
         });
 
-        expect(hasHorizontalScroll).toBe(false);
+        expect(metrics.scrollWidth).toBeLessThanOrEqual(metrics.innerWidth + 1);
+        expect(metrics.scrollX).toBe(0);
       });
     }
   });
