@@ -5,6 +5,7 @@
 import { lookupByIsbnGoogleBooks, searchGoogleBooks } from './google-books';
 import { lookupByIsbnOpenLibrary, searchOpenLibrary } from './open-library';
 import { rankAndDeduplicateCandidates } from './normalization';
+import { downloadCoverImageSafely } from './ssrf-guard';
 import type { BookCandidate } from './types';
 import type { SupabaseClient } from '@supabase/supabase-js';
 
@@ -36,7 +37,8 @@ export async function searchBookCandidates(query: string): Promise<BookCandidate
 
 /**
  * Server-side cover image downloader & storage uploader.
- * Validates domain, protocol, MIME type (image/jpeg, image/png, image/webp), and max size (5MB).
+ * Uses SSRF guard: validates domain allowlist, blocks loopback/private IPs, intercepts redirects,
+ * bounds stream size to 5MB, and validates magic bytes.
  * Uploads to Supabase Storage bucket 'book-covers' with safe path: {userId}/{uuid}.{ext}
  */
 export async function mirrorProviderCoverToStorage(
@@ -47,47 +49,18 @@ export async function mirrorProviderCoverToStorage(
   if (!externalCoverUrl) return null;
 
   try {
-    const parsedUrl = new URL(externalCoverUrl);
-    if (parsedUrl.protocol !== 'https:' && parsedUrl.protocol !== 'http:') {
-      console.warn('[CoverMirror] Invalid image URL protocol:', parsedUrl.protocol);
+    const downloaded = await downloadCoverImageSafely(externalCoverUrl);
+    if (!downloaded) {
+      console.warn('[CoverMirror] Image download rejected by SSRF guard or failed magic byte check');
       return null;
     }
 
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 8000);
-
-    const response = await fetch(externalCoverUrl, {
-      signal: controller.signal,
-      headers: {
-        Accept: 'image/jpeg,image/png,image/webp,*/*',
-      },
-    });
-    clearTimeout(timeoutId);
-
-    if (!response.ok) {
-      console.warn('[CoverMirror] Image download failed HTTP status:', response.status);
-      return null;
-    }
-
-    const contentType = response.headers.get('content-type') || 'image/jpeg';
-    const allowedMimeTypes = ['image/jpeg', 'image/png', 'image/webp'];
-    const safeType = allowedMimeTypes.find((t) => contentType.toLowerCase().includes(t)) || 'image/jpeg';
-
-    const arrayBuffer = await response.arrayBuffer();
-    const buffer = Buffer.from(arrayBuffer);
-
-    if (buffer.byteLength > 5 * 1024 * 1024) {
-      console.warn('[CoverMirror] Image exceeds 5MB size limit:', buffer.byteLength);
-      return null;
-    }
-
-    const ext = safeType === 'image/jpeg' ? 'jpg' : safeType === 'image/png' ? 'png' : 'webp';
-    const storagePath = `${userId}/${crypto.randomUUID()}.${ext}`;
+    const storagePath = `${userId}/${crypto.randomUUID()}.${downloaded.ext}`;
 
     const { error: uploadError } = await supabase.storage
       .from('book-covers')
-      .upload(storagePath, buffer, {
-        contentType: safeType,
+      .upload(storagePath, downloaded.buffer, {
+        contentType: downloaded.mimeType,
         upsert: false,
       });
 
