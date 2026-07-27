@@ -1,5 +1,8 @@
 /**
  * Bibliographic Metadata Normalization & Confidence Ranking — NU Digital Library
+ * Strictly separates exact_isbn, exact_provider_edition, probable_edition, and work_level matches.
+ * Enforces field population rules: work-level matches suggest title, author, and description only,
+ * and cannot silently substitute edition-specific fields (ISBN, publisher, language, year, cover).
  */
 
 import { normalizeIsbn } from './isbn';
@@ -48,7 +51,7 @@ export function sanitizeDescription(text?: string | null): string | null {
 }
 
 /**
- * Normalizes a Google Books volume item into a BookCandidate
+ * Normalizes a Google Books volume item into a BookCandidate with strict match classification
  */
 export function normalizeGoogleBook(item: Record<string, unknown>, searchIsbn?: string): BookCandidate | null {
   if (!item || typeof item !== 'object') return null;
@@ -104,6 +107,9 @@ export function normalizeGoogleBook(item: Record<string, unknown>, searchIsbn?: 
     if (yearMatch) publicationYear = parseInt(yearMatch[1], 10);
   }
 
+  const publisher = typeof volumeInfo.publisher === 'string' ? volumeInfo.publisher.trim() : null;
+  const language = typeof volumeInfo.language === 'string' ? volumeInfo.language.toLowerCase() : null;
+
   const matchReasons: string[] = ['Source: Google Books API'];
   let confidence: BookCandidateConfidence = 'medium';
   let matchType: MatchType = 'probable_edition';
@@ -116,15 +122,41 @@ export function normalizeGoogleBook(item: Record<string, unknown>, searchIsbn?: 
     ) {
       confidence = 'high';
       matchType = 'exact_isbn';
-      matchReasons.push('Exact ISBN-13 match');
+      matchReasons.push('Exact ISBN match');
     } else {
+      confidence = 'low';
       matchType = 'work_level';
-      matchReasons.push('Work-level title/author match (ISBN differs)');
+      matchReasons.push('Work-level title/author match (edition/ISBN differs)');
     }
-  } else if (title && authors.length > 0 && coverUrl) {
+  } else if (title && authors.length > 0 && coverUrl && (isbn13 || isbn10)) {
     confidence = 'high';
     matchType = 'exact_provider_edition';
-    matchReasons.push('Complete metadata & cover image');
+    matchReasons.push('Complete edition metadata & cover image');
+  }
+
+  // Enforcement: Work-level matches suggest title, author, description only.
+  // Must NOT silently substitute edition-specific fields (ISBN, publisher, language, year, cover).
+  if (matchType === 'work_level') {
+    return {
+      provider: 'google_books',
+      providerId: String(item.id || crypto.randomUUID()),
+      title,
+      subtitle: typeof volumeInfo.subtitle === 'string' ? volumeInfo.subtitle.trim() : null,
+      authors: authors.length > 0 ? authors : ['Unknown Author'],
+      publisher: null,
+      publicationYear: null,
+      publishedDate: null,
+      isbn10: null,
+      isbn13: searchIsbn ? (normalizeIsbn(searchIsbn).canonicalIsbn13 || null) : null,
+      description: sanitizeDescription(volumeInfo.description as string | undefined),
+      coverUrl: null, // Work-level match MUST NOT populate another edition's cover
+      language: null,
+      editionKey: null,
+      sourceUrl: typeof volumeInfo.infoLink === 'string' ? volumeInfo.infoLink : null,
+      confidence: 'low',
+      matchType: 'work_level',
+      matchReasons,
+    };
   }
 
   return {
@@ -132,15 +164,15 @@ export function normalizeGoogleBook(item: Record<string, unknown>, searchIsbn?: 
     providerId: String(item.id || crypto.randomUUID()),
     title,
     subtitle: typeof volumeInfo.subtitle === 'string' ? volumeInfo.subtitle.trim() : null,
-    authors,
-    publisher: typeof volumeInfo.publisher === 'string' ? volumeInfo.publisher.trim() : null,
+    authors: authors.length > 0 ? authors : ['Unknown Author'],
+    publisher,
     publicationYear,
     publishedDate,
     isbn10,
     isbn13,
     description: sanitizeDescription(volumeInfo.description as string | undefined),
     coverUrl,
-    language: typeof volumeInfo.language === 'string' ? volumeInfo.language.toLowerCase() : null,
+    language,
     editionKey: null,
     sourceUrl: typeof volumeInfo.infoLink === 'string' ? volumeInfo.infoLink : null,
     confidence,
@@ -150,7 +182,7 @@ export function normalizeGoogleBook(item: Record<string, unknown>, searchIsbn?: 
 }
 
 /**
- * Normalizes an Open Library doc into a BookCandidate
+ * Normalizes an Open Library doc into a BookCandidate with strict match classification
  */
 export function normalizeOpenLibraryBook(doc: Record<string, unknown>, searchIsbn?: string): BookCandidate | null {
   if (!doc || typeof doc !== 'object' || !doc.title) return null;
@@ -202,19 +234,45 @@ export function normalizeOpenLibraryBook(doc: Record<string, unknown>, searchIsb
       matchType = 'exact_isbn';
       matchReasons.push('Exact ISBN match in Open Library');
     } else {
+      confidence = 'low';
       matchType = 'work_level';
-      matchReasons.push('Work-level title/author match (ISBN differs)');
+      matchReasons.push('Work-level title/author match (edition/ISBN differs)');
     }
   }
 
   const workKey = typeof doc.key === 'string' ? doc.key.replace(/^\/works\//, '') : crypto.randomUUID();
+
+  // Enforcement: Work-level matches suggest title, author, description only.
+  // Must NOT silently substitute edition-specific fields (ISBN, publisher, language, year, cover).
+  if (matchType === 'work_level') {
+    return {
+      provider: 'open_library',
+      providerId: workKey,
+      title,
+      subtitle: null,
+      authors: authors.length > 0 ? authors : ['Unknown Author'],
+      publisher: null,
+      publicationYear: null,
+      publishedDate: null,
+      isbn10: null,
+      isbn13: searchIsbn ? (normalizeIsbn(searchIsbn).canonicalIsbn13 || null) : null,
+      description: null,
+      coverUrl: null, // Work-level match MUST NOT populate another edition's cover
+      language: null,
+      editionKey: null,
+      sourceUrl: typeof doc.key === 'string' ? `https://openlibrary.org${doc.key}` : null,
+      confidence: 'low',
+      matchType: 'work_level',
+      matchReasons,
+    };
+  }
 
   return {
     provider: 'open_library',
     providerId: workKey,
     title,
     subtitle: null,
-    authors,
+    authors: authors.length > 0 ? authors : ['Unknown Author'],
     publisher,
     publicationYear,
     publishedDate: publicationYear ? String(publicationYear) : null,
@@ -234,7 +292,7 @@ export function normalizeOpenLibraryBook(doc: Record<string, unknown>, searchIsb
 /**
  * Deduplicates and ranks candidates by matchType priority:
  * 1. exact_isbn
- * 2. exact_provider_edition
+        * 2. exact_provider_edition
  * 3. probable_edition
  * 4. work_level
  * 5. manual

@@ -69,3 +69,30 @@ export function normalizeBookTitle(title: string | null | undefined, locale: str
 
   return `${prefix}${upperFirstAlpha}${rest}`;
 }
+
+/**
+ * Normalizes strings for case-insensitive, Turkish-diacritic tolerant search matching.
+ * Preserves original display strings while ensuring queries like "icimizdeki seytan"
+ * match "İçimizdeki Şeytan".
+ */
+export function normalizeForSearch(text: string | null | undefined): string {
+  if (!text) return '';
+  return text
+    .toLowerCase()
+    .replace(/ı/g, 'i')
+    .replace(/ğ/g, 'g')
+    .replace(/ü/g, 'u')
+    .replace(/ş/g, 's')
+    .replace(/ö/g, 'o')
+    .replace(/ç/g, 'c')
+    .replace(/İ/g, 'i')
+    .replace(/Ğ/g, 'g')
+    .replace(/Ü/g, 'u')
+    .replace(/Ş/g, 's')
+    .replace(/Ö/g, 'o')
+    .replace(/Ç/g, 'c')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}

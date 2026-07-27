@@ -1,7 +1,8 @@
 'use client';
 
 import React, { useState } from 'react';
-import { BookPlus, Loader2, Check, AlertCircle } from 'lucide-react';
+import Link from 'next/link';
+import { BookPlus, Loader2, Check, AlertCircle, Upload } from 'lucide-react';
 import type { Dictionary } from '@/lib/utils/i18n';
 import type { BookCandidate } from '@/lib/services/books/types';
 import type { Database } from '@/types/database';
@@ -122,6 +123,17 @@ export function BookCandidateConfirmation({
         </div>
       )}
 
+      {/* No Provider Cover Notice */}
+      {!displayCover && !coverImportFailed && (
+        <div className="p-3.5 bg-amber-500/10 border border-amber-500/30 rounded-xl text-xs text-amber-300 flex items-start gap-2.5" data-testid="no-provider-cover-warning">
+          <AlertCircle className="w-4 h-4 text-amber-400 flex-shrink-0 mt-0.5" />
+          <div className="space-y-1">
+            <p className="font-semibold">Provider has no cover image for this edition.</p>
+            <p className="text-slate-300 font-normal">You can upload/scan a cover image or proceed to add without a cover.</p>
+          </div>
+        </div>
+      )}
+
       {/* Book Candidate Card */}
       <div className="flex flex-col sm:flex-row items-center sm:items-start gap-6 bg-slate-950/60 border border-slate-800/80 rounded-xl p-4 sm:p-6">
         {displayCover ? (
@@ -207,7 +219,7 @@ export function BookCandidateConfirmation({
       </div>
 
       {/* Actions */}
-      <div className="flex items-center justify-end gap-3 pt-2">
+      <div className="flex flex-wrap items-center justify-end gap-3 pt-2">
         {onCancel && (
           <button
             type="button"
@@ -219,11 +231,27 @@ export function BookCandidateConfirmation({
           </button>
         )}
 
+        {!displayCover && (
+          <Link
+            href="/library/add/cover"
+            className="inline-flex items-center gap-1.5 px-4 py-2.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs rounded-xl transition-all shadow-md"
+            data-testid="scan-upload-cover-primary-button"
+          >
+            <Upload className="w-3.5 h-3.5" />
+            <span>Upload / Scan Cover</span>
+          </Link>
+        )}
+
         <button
           type="button"
-          onClick={() => handleConfirmAdd()}
+          onClick={() => handleConfirmAdd(!displayCover)}
           disabled={isSubmitting}
-          className="inline-flex items-center justify-center gap-2 px-6 py-2.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-sm rounded-xl transition-all shadow-lg shadow-amber-500/20 disabled:opacity-50"
+          className={`inline-flex items-center justify-center gap-2 px-6 py-2.5 text-xs font-bold rounded-xl transition-all disabled:opacity-50 ${
+            displayCover
+              ? 'bg-amber-500 hover:bg-amber-400 text-slate-950 shadow-lg shadow-amber-500/20'
+              : 'bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700'
+          }`}
+          data-testid="add-book-confirm-submit-button"
         >
           {isSubmitting ? (
             <>
@@ -233,7 +261,7 @@ export function BookCandidateConfirmation({
           ) : (
             <>
               <BookPlus className="w-4 h-4" />
-              <span>{dict.candidate.addButton}</span>
+              <span>{displayCover ? dict.candidate.addButton : dict.library.addWithoutCoverButton}</span>
             </>
           )}
         </button>

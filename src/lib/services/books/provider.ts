@@ -1,6 +1,7 @@
 /**
  * Provider Orchestration & Server Cover Mirroring Service — NU Digital Library
  * Modular provider architecture: Internal Catalog -> Google Books -> Open Library -> Optional ISBNdb
+ * Implements automatic 2nd-stage search fallback when exact ISBN lookup returns no candidates.
  */
 
 import { InternalCatalogProvider } from './internal-provider';
@@ -17,23 +18,64 @@ const isbndbProvider = new IsbnDbProvider();
 
 /**
  * Searches candidates by exact ISBN across internal catalog and configured external providers.
+ * If exact ISBN lookup yields no records, automatically performs a 2nd-stage title/author/work search.
  */
-export async function lookupBookByIsbn(isbn: string): Promise<BookCandidate[]> {
+export async function lookupBookByIsbn(
+  isbn: string,
+  fallbackQuery?: { title?: string; author?: string; publisher?: string; year?: number }
+): Promise<BookCandidate[]> {
   // 1. First check local internal catalog
   const internalResults = await internalProvider.lookupByIsbn(isbn);
   if (internalResults.length > 0) {
     return internalResults;
   }
 
-  // 2. Query external providers concurrently
+  // 2. Query external providers concurrently by exact ISBN
   const [googleResults, openLibraryResults, isbndbResults] = await Promise.all([
     lookupByIsbnGoogleBooks(isbn),
     lookupByIsbnOpenLibrary(isbn),
     isbndbProvider.lookupByIsbn(isbn),
   ]);
 
-  const combined = [...googleResults, ...openLibraryResults, ...isbndbResults];
-  return rankAndDeduplicateCandidates(combined);
+  const exactIsbnResults = [...googleResults, ...openLibraryResults, ...isbndbResults];
+  const rankedExact = rankAndDeduplicateCandidates(exactIsbnResults);
+
+  if (rankedExact.length > 0) {
+    return rankedExact;
+  }
+
+  // 3. 2nd-Stage Search Fallback: If exact ISBN returned no record across all providers,
+  // attempt search using available evidence (fallbackQuery title/author or ISBN query)
+  const searchQuery = fallbackQuery?.title
+    ? `${fallbackQuery.title} ${fallbackQuery.author || ''}`.trim()
+    : isbn;
+
+  if (searchQuery) {
+    console.log(`[ProviderOrchestrator] 2nd-stage search fallback initiated for: "${searchQuery}" (ISBN: ${isbn})`);
+
+    const [googleFallback, openLibraryFallback, isbndbFallback] = await Promise.all([
+      searchGoogleBooks(searchQuery),
+      searchOpenLibrary(searchQuery),
+      isbndbProvider.searchByTitleAuthor({ title: searchQuery, author: fallbackQuery?.author }),
+    ]);
+
+    const combinedFallback = [...googleFallback, ...openLibraryFallback, ...isbndbFallback];
+
+    // Ensure candidates preserve the target ISBN reference
+    const processedFallback = combinedFallback.map((candidate) => {
+      if (candidate.matchType === 'work_level') {
+        return {
+          ...candidate,
+          isbn13: candidate.isbn13 || isbn,
+        };
+      }
+      return candidate;
+    });
+
+    return rankAndDeduplicateCandidates(processedFallback);
+  }
+
+  return [];
 }
 
 /**

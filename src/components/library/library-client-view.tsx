@@ -49,6 +49,14 @@ export function LibraryClientView({
   const router = useRouter();
   const [entries, setEntries] = useState<LibraryEntryWithBook[]>(initialEntries);
   const [counts, setCounts] = useState(initialCounts);
+  const [prevInitialEntries, setPrevInitialEntries] = useState(initialEntries);
+
+  if (prevInitialEntries !== initialEntries) {
+    setPrevInitialEntries(initialEntries);
+    setEntries(initialEntries);
+    setCounts(initialCounts);
+  }
+
   const [isSelectionMode, setIsSelectionMode] = useState(false);
   const [selectedEntryIds, setSelectedEntryIds] = useState<string[]>([]);
   const [isConfirmingDelete, setIsConfirmingDelete] = useState(false);

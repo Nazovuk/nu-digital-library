@@ -489,7 +489,9 @@ export async function addIdentifiedBookAction(
     p_author_name: finalCandidate.authors[0] || overrideAuthor || 'Unknown Author',
     p_cover_url: finalPublicUrl ?? undefined,
     p_cover_storage_path: finalStoragePath ?? undefined,
-    p_cover_source: finalStoragePath ? (userCapturedCoverPath ? 'manual_upload' : 'provider_mirror') : 'none',
+    p_cover_source: finalStoragePath
+      ? (userCapturedCoverPath ? 'user_uploaded_cover' : 'provider_cover')
+      : (forceNoCover ? 'explicit_no_cover' : 'none'),
     p_description: finalCandidate.description ?? undefined,
     p_external_source_id: finalCandidate.providerId,
     p_isbn_10: finalCandidate.isbn10 ?? undefined,

@@ -1,6 +1,6 @@
 /**
  * Google Books API Provider Adapter — NU Digital Library
- * Server-only adapter using optional GOOGLE_BOOKS_API_KEY
+ * Server-only adapter using optional GOOGLE_BOOKS_API_KEY with rate-limited keyless fallback support.
  */
 
 import { normalizeGoogleBook } from './normalization';
@@ -18,7 +18,11 @@ async function fetchGoogleBooks(url: string): Promise<Record<string, unknown> | 
     clearTimeout(timeoutId);
 
     if (!res.ok) {
-      console.warn(`[GoogleBooks] API request returned status ${res.status}`);
+      if (res.status === 429) {
+        console.warn('[GoogleBooks] HTTP 429 Rate Limit Exceeded / Key Required for production quota.');
+      } else {
+        console.warn(`[GoogleBooks] API request returned status ${res.status}`);
+      }
       return null;
     }
     return (await res.json()) as Record<string, unknown>;
@@ -40,12 +44,14 @@ async function fetchGoogleBooks(url: string): Promise<Record<string, unknown> | 
  */
 export async function lookupByIsbnGoogleBooks(isbn: string): Promise<BookCandidate[]> {
   const apiKey = process.env.GOOGLE_BOOKS_API_KEY;
-  if (!apiKey) {
-    console.warn('[GoogleBooks] GOOGLE_BOOKS_API_KEY is not configured. Skipping Google Books provider.');
-    return [];
+  let url = `https://www.googleapis.com/books/v1/volumes?q=isbn:${encodeURIComponent(isbn)}`;
+
+  if (apiKey) {
+    url += `&key=${apiKey}`;
+  } else {
+    console.warn('[GoogleBooks] GOOGLE_BOOKS_API_KEY is not configured. Attempting keyless fallback request.');
   }
 
-  const url = `https://www.googleapis.com/books/v1/volumes?q=isbn:${encodeURIComponent(isbn)}&key=${apiKey}`;
   const data = await fetchGoogleBooks(url);
 
   if (!data || !Array.isArray(data.items) || data.items.length === 0) {
@@ -67,17 +73,17 @@ export async function lookupByIsbnGoogleBooks(isbn: string): Promise<BookCandida
  * General Title / Author search via Google Books API
  */
 export async function searchGoogleBooks(query: string): Promise<BookCandidate[]> {
-  const apiKey = process.env.GOOGLE_BOOKS_API_KEY;
-  if (!apiKey) {
-    console.warn('[GoogleBooks] GOOGLE_BOOKS_API_KEY is not configured. Skipping Google Books provider.');
-    return [];
-  }
-
   if (!query || query.trim().length < 2) return [];
 
-  const url = `https://www.googleapis.com/books/v1/volumes?q=${encodeURIComponent(
-    query.trim()
-  )}&maxResults=20&key=${apiKey}`;
+  const apiKey = process.env.GOOGLE_BOOKS_API_KEY;
+  let url = `https://www.googleapis.com/books/v1/volumes?q=${encodeURIComponent(query.trim())}&maxResults=20`;
+
+  if (apiKey) {
+    url += `&key=${apiKey}`;
+  } else {
+    console.warn('[GoogleBooks] GOOGLE_BOOKS_API_KEY is not configured. Attempting keyless fallback request.');
+  }
+
   const data = await fetchGoogleBooks(url);
 
   if (!data || !Array.isArray(data.items) || data.items.length === 0) {
