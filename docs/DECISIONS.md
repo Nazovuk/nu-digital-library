@@ -174,12 +174,14 @@
 
 ---
 
-## ADR-020: Authoritative Cookie-Backed i18n Architecture & Standalone PWA Centering
-- **Status**: Decided & Implemented in Phase 4 Final Hotfix
-- **Context**: Real production testing exposed a mixed-language defect where selecting Turkish updated client header state but left server-rendered components in English, as well as PWA layout shifts across iOS standalone viewports.
+## ADR-021: Free-First & Bring Your Own Provider (BYOP) AI Architecture
+- **Status**: Decided & Implemented in Phase 4 Extension
+- **Context**: Product rule mandates that NU Digital Library must not require the Product Owner to fund per-user AI usage, while giving users full control to connect their own OpenAI, Gemini, Anthropic, or custom OpenAI-compatible API keys.
 - **Decision**:
-  1. Establish `NEXT_LOCALE` cookie (synced to `profiles.preferred_language` on change) as the single authoritative source of truth via `getAppLocale()`, eliminating stale server-rendered subtrees and hydration mismatches.
-  2. Implement `updateLocaleAction(locale)` server action triggering `revalidatePath('/', 'layout')` and `router.refresh()` to update all server and client components simultaneously.
-  3. Enforce `<AppPageContainer>` primitive across all Phase 4 routes with safe-area inset padding (`env(safe-area-inset-left)`, `env(safe-area-inset-right)`, `env(safe-area-inset-bottom)`), `max-width: 7xl`, and `margin-inline: auto`.
-  4. Enforce global responsive clipping (`html, body { width: 100%; max-width: 100%; overflow-x: clip; }`) and `<RouteTransitionReset />` (`window.scrollTo(0, 0)` & `window.scrollX === 0` verification).
-- **Consequences**: Zero mixed-language UI strings, immediate Turkish/English switching, 100% viewport centring on physical standalone iOS/PWA devices, and zero horizontal scroll overflow.
+  1. *Key Isolation*: Dedicated 32-byte `PROVIDER_ENCRYPTION_KEY` and `PROVIDER_ENCRYPTION_KEY_VERSION` secrets using AES-256-GCM. Fails closed if missing or malformed (no Supabase service role fallback).
+  2. *Strict Credential Boundary*: Ciphertext, IV, and auth tags are NEVER returned to browser components. Server actions return masked metadata (`sk-...4a19`) only.
+  3. *Hardened SSRF Guard*: HTTPS default enforcement, private IP range blocking (`10.x`, `172.16-31.x`, `192.168.x`, `127.x`, `169.254.x`), loopback rejection, and DNS pre-resolution for custom endpoints.
+  4. *Staged Bookshelf Scan*: "Quick Scan" operates 100% free with Web Standard APIs & client Canvas 2D. "Enhanced Scan" executes connected AI on unresolved spines only with user consent.
+  5. *Edition Safety*: Connected AI suggestions carry `connected_ai_suggestion` provenance and match type `probable_edition`. Hallucinated ISBNs or publisher overrides are discarded unless corroborated by OCR text or provider catalogs.
+- **Consequences**: Zero cloud API key funding requirement for the Product Owner, robust credential security, SSRF protection, and high-precision spine metadata recovery.
+
