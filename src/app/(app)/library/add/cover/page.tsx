@@ -1,8 +1,8 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, Suspense } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import {
   ArrowLeft,
   Camera,
@@ -21,8 +21,11 @@ import { BookCandidateConfirmation } from '@/components/library/book-confirmatio
 import { DuplicateDialog } from '@/components/library/duplicate-dialog';
 import { AppPageContainer } from '@/components/layout/app-page-container';
 
-export default function CoverScanPage() {
+function CoverScanForm() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const preservedIsbn = searchParams.get('isbn') || null;
+
   const [locale, setLocale] = useState<Locale>('en');
   const [, setSelectedImage] = useState<File | null>(null);
   const [imagePreviewUrl, setImagePreviewUrl] = useState<string | null>(null);
@@ -141,12 +144,25 @@ export default function CoverScanPage() {
         return;
       }
 
-      setCandidates(res.candidates);
+      // Attach preserved ISBN if missing from work-level candidates
+      const enrichedCandidates: BookCandidate[] = res.candidates.map((c) => ({
+        ...c,
+        isbn13: c.isbn13 || preservedIsbn || null,
+      }));
+
+      setCandidates(enrichedCandidates);
     } catch (err: unknown) {
       setIsSearching(false);
       const msg = err instanceof Error ? err.message : dict.search.providerError;
       setOcrError(msg);
     }
+  };
+
+  const handleCandidateSelect = (cand: BookCandidate) => {
+    setSelectedCandidate({
+      ...cand,
+      isbn13: cand.isbn13 || preservedIsbn || null,
+    });
   };
 
   const handleConfirmationSuccess = (res: { entryId: string; alreadyInLibrary: boolean }) => {
@@ -176,27 +192,7 @@ export default function CoverScanPage() {
   };
 
   return (
-    <AppPageContainer testId="cover-scan-page">
-      {/* Back Link */}
-      <div>
-        <Link
-          href="/library/add"
-          className="inline-flex items-center gap-2 text-sm font-medium text-slate-400 hover:text-white transition-colors"
-        >
-          <ArrowLeft className="h-4 w-4" />
-          <span>{dict.addHub.title}</span>
-        </Link>
-      </div>
-
-      {/* Header */}
-      <div className="space-y-1 border-b border-slate-800/80 pb-4">
-        <h1 className="text-2xl font-bold tracking-tight text-white flex items-center gap-2.5">
-          <Camera className="w-6 h-6 text-amber-500" />
-          <span>{dict.coverScan.title}</span>
-        </h1>
-        <p className="text-xs text-slate-400">{dict.coverScan.instruction}</p>
-      </div>
-
+    <div className="space-y-6">
       {/* Duplicate Dialog */}
       <DuplicateDialog
         isOpen={duplicateInfo.isOpen}
@@ -208,6 +204,13 @@ export default function CoverScanPage() {
         currentStatus={duplicateInfo.status}
         entryId={duplicateInfo.entryId}
       />
+
+      {/* Preserved ISBN Banner */}
+      {preservedIsbn && (
+        <div className="inline-flex items-center gap-2 px-3 py-1.5 bg-amber-500/10 border border-amber-500/30 rounded-xl text-xs font-semibold text-amber-300">
+          <span>Scanned ISBN Preserved: {preservedIsbn}</span>
+        </div>
+      )}
 
       {/* Selected Candidate Confirmation Drawer */}
       {selectedCandidate ? (
@@ -336,7 +339,7 @@ export default function CoverScanPage() {
                       {candidates.map((candidate, idx) => (
                         <div
                           key={idx}
-                          onClick={() => setSelectedCandidate(candidate)}
+                          onClick={() => handleCandidateSelect(candidate)}
                           className="flex items-center gap-4 bg-slate-900 hover:bg-slate-800/80 border border-slate-800 hover:border-amber-500/50 rounded-xl p-3 cursor-pointer transition-all"
                         >
                           {candidate.coverUrl ? (
@@ -372,6 +375,38 @@ export default function CoverScanPage() {
           )}
         </div>
       )}
+    </div>
+  );
+}
+
+export default function CoverScanPage() {
+  const dict = getDictionary('en');
+
+  return (
+    <AppPageContainer testId="cover-scan-page">
+      {/* Back Link */}
+      <div>
+        <Link
+          href="/library/add"
+          className="inline-flex items-center gap-2 text-sm font-medium text-slate-400 hover:text-white transition-colors"
+        >
+          <ArrowLeft className="h-4 w-4" />
+          <span>{dict.addHub.title}</span>
+        </Link>
+      </div>
+
+      {/* Header */}
+      <div className="space-y-1 border-b border-slate-800/80 pb-4">
+        <h1 className="text-2xl font-bold tracking-tight text-white flex items-center gap-2.5">
+          <Camera className="w-6 h-6 text-amber-500" />
+          <span>{dict.coverScan.title}</span>
+        </h1>
+        <p className="text-xs text-slate-400">{dict.coverScan.instruction}</p>
+      </div>
+
+      <Suspense fallback={<div className="animate-pulse h-48 bg-slate-800/40 rounded-xl" />}>
+        <CoverScanForm />
+      </Suspense>
     </AppPageContainer>
   );
 }

@@ -13,6 +13,9 @@ import {
   AlertCircle,
   Loader2,
   HelpCircle,
+  Zap,
+  ZapOff,
+  ZoomIn,
 } from 'lucide-react';
 import { BrowserMultiFormatReader } from '@zxing/browser';
 import { BarcodeFormat, DecodeHintType } from '@zxing/library';
@@ -24,6 +27,14 @@ import type { BookCandidate } from '@/lib/services/books/types';
 import { BookCandidateConfirmation } from '@/components/library/book-confirmation';
 import { DuplicateDialog } from '@/components/library/duplicate-dialog';
 import { AppPageContainer } from '@/components/layout/app-page-container';
+
+export interface DiagnosticTiming {
+  cameraStartRequestedAt: number;
+  permissionCompletedAt: number;
+  videoMetadataReadyAt: number;
+  firstDecodeAttemptAt: number;
+  successfulDecodeAt: number;
+}
 
 export default function BarcodeScanPage() {
   const router = useRouter();
@@ -38,6 +49,12 @@ export default function BarcodeScanPage() {
   const [isLookingUp, setIsLookingUp] = useState(false);
   const [scanSeconds, setScanSeconds] = useState(0);
 
+  // Camera Hardware Capabilities
+  const [hasTorch, setHasTorch] = useState(false);
+  const [isTorchOn, setIsTorchOn] = useState(false);
+  const [zoomCaps, setZoomCaps] = useState<{ min: number; max: number; step: number } | null>(null);
+  const [currentZoom, setCurrentZoom] = useState(1);
+
   const [activeCandidate, setActiveCandidate] = useState<BookCandidate | null>(null);
   const [unsupportedCode, setUnsupportedCode] = useState<DecodedBookCode | null>(null);
 
@@ -51,9 +68,11 @@ export default function BarcodeScanPage() {
   }>({ isOpen: false });
 
   const videoRef = useRef<HTMLVideoElement | null>(null);
+  const streamRef = useRef<MediaStream | null>(null);
   const controlsRef = useRef<{ stop: () => void } | null>(null);
   const readerRef = useRef<BrowserMultiFormatReader | null>(null);
   const isProcessingRef = useRef(false);
+  const nativeAnimFrameRef = useRef<number | null>(null);
 
   const dict = getDictionary(locale);
 
@@ -88,6 +107,10 @@ export default function BarcodeScanPage() {
   }, []);
 
   const stopCameraStream = () => {
+    if (nativeAnimFrameRef.current !== null) {
+      cancelAnimationFrame(nativeAnimFrameRef.current);
+      nativeAnimFrameRef.current = null;
+    }
     if (controlsRef.current) {
       try {
         controlsRef.current.stop();
@@ -96,13 +119,16 @@ export default function BarcodeScanPage() {
       }
       controlsRef.current = null;
     }
+    if (streamRef.current) {
+      streamRef.current.getTracks().forEach((track) => track.stop());
+      streamRef.current = null;
+    }
     if (videoRef.current && videoRef.current.srcObject) {
-      const stream = videoRef.current.srcObject as MediaStream;
-      stream.getTracks().forEach((track) => track.stop());
       videoRef.current.srcObject = null;
     }
     setIsCameraActive(false);
     setIsScanning(false);
+    setIsTorchOn(false);
     setScanSeconds(0);
   };
 
@@ -136,7 +162,11 @@ export default function BarcodeScanPage() {
     return () => clearInterval(interval);
   }, [isCameraActive]);
 
-  const handleDecodedText = async (rawCode: string, format = 'EAN_13') => {
+  const handleDecodedText = async (
+    rawCode: string,
+    format = 'EAN_13',
+    timing?: DiagnosticTiming
+  ) => {
     if (isProcessingRef.current) return;
 
     const parsed = parseDecodedBarcode(rawCode, format);
@@ -151,6 +181,16 @@ export default function BarcodeScanPage() {
     stopCameraStream();
     setIsbnError(null);
     setStatusNotice(null);
+
+    if (timing) {
+      const totalDuration = timing.successfulDecodeAt - timing.cameraStartRequestedAt;
+      const decodeDuration = timing.successfulDecodeAt - timing.firstDecodeAttemptAt;
+      console.log(
+        `[ScannerDiagnostics] Total scan duration: ${totalDuration}ms (Camera start -> metadata: ${
+          timing.videoMetadataReadyAt - timing.cameraStartRequestedAt
+        }ms, Decode duration: ${decodeDuration}ms)`
+      );
+    }
 
     if (parsed.kind === 'isbn') {
       setIsLookingUp(true);
@@ -210,18 +250,121 @@ export default function BarcodeScanPage() {
     setCameraError(null);
     setIsPermissionDenied(false);
     setUnsupportedCode(null);
+    setScanSeconds(0);
+    isProcessingRef.current = false;
+
+    const cameraStartRequestedAt = Date.now();
 
     try {
       setIsCameraActive(true);
       setIsScanning(true);
 
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: {
+          facingMode: { ideal: 'environment' },
+          width: { ideal: 1280, max: 1920 },
+          height: { ideal: 720, max: 1080 },
+          frameRate: { ideal: 30, max: 60 },
+        },
+        audio: false,
+      });
+
+      streamRef.current = stream;
+      const permissionCompletedAt = Date.now();
+
+      if (videoRef.current) {
+        videoRef.current.srcObject = stream;
+        await videoRef.current.play().catch(() => {});
+      }
+
+      const videoMetadataReadyAt = Date.now();
+
+      // Inspect Track Capabilities for Torch and Zoom
+      const track = stream.getVideoTracks()[0];
+      if (track && 'getCapabilities' in track) {
+        const caps = track.getCapabilities() as Record<string, unknown>;
+        setHasTorch(Boolean(caps.torch));
+        if (caps.zoom && typeof caps.zoom === 'object') {
+          const z = caps.zoom as { min?: number; max?: number; step?: number };
+          setZoomCaps({ min: z.min || 1, max: z.max || 5, step: z.step || 0.1 });
+        }
+
+        const advanced: Record<string, unknown>[] = [];
+        if (Array.isArray(caps.focusMode) && caps.focusMode.includes('continuous')) {
+          advanced.push({ focusMode: 'continuous' });
+        }
+        if (Array.isArray(caps.exposureMode) && caps.exposureMode.includes('continuous')) {
+          advanced.push({ exposureMode: 'continuous' });
+        }
+        if (advanced.length > 0) {
+          try {
+            await track.applyConstraints({ advanced } as MediaTrackConstraints);
+          } catch {
+            // Safe catch
+          }
+        }
+      }
+
+      const firstDecodeAttemptAt = Date.now();
+
+      // 1. Fast-Path Engine: Web Native BarcodeDetector API (if available)
+      const isNativeSupported = typeof window !== 'undefined' && 'BarcodeDetector' in window;
+      if (isNativeSupported && videoRef.current) {
+        try {
+          const NativeDetector = (window as unknown as { BarcodeDetector: new (opts: { formats: string[] }) => { detect: (target: HTMLVideoElement) => Promise<Array<{ rawValue: string; format: string }>> } }).BarcodeDetector;
+          const nativeDetector = new NativeDetector({
+            formats: ['ean_13', 'upc_a', 'ean_8', 'code_128', 'code_39', 'itf', 'qr_code'],
+          });
+
+          const scanNativeFrame = async () => {
+            if (!isProcessingRef.current && videoRef.current && videoRef.current.readyState >= 2) {
+              try {
+                const barcodes = await nativeDetector.detect(videoRef.current);
+                if (barcodes && barcodes.length > 0 && !isProcessingRef.current) {
+                  const b = barcodes[0];
+                  console.log(
+                    `[ScannerTiming] Native BarcodeDetector success in ${Date.now() - cameraStartRequestedAt}ms (${b.format}: ${b.rawValue})`
+                  );
+                  handleDecodedText(b.rawValue, b.format, {
+                    cameraStartRequestedAt,
+                    permissionCompletedAt,
+                    videoMetadataReadyAt,
+                    firstDecodeAttemptAt,
+                    successfulDecodeAt: Date.now(),
+                  });
+                  return;
+                }
+              } catch {
+                // Ignore single-frame detection errors
+              }
+            }
+            if (!isProcessingRef.current) {
+              nativeAnimFrameRef.current = requestAnimationFrame(scanNativeFrame);
+            }
+          };
+          nativeAnimFrameRef.current = requestAnimationFrame(scanNativeFrame);
+        } catch (nativeErr) {
+          console.warn('[Scanner] Native BarcodeDetector init failed, using ZXing fallback:', nativeErr);
+        }
+      }
+
+      // 2. Reliable Fallback / Parallel Engine: ZXing MultiFormatReader
       if (readerRef.current && videoRef.current) {
         const controls = await readerRef.current.decodeFromVideoDevice(
           undefined,
           videoRef.current,
           (result) => {
-            if (result) {
-              handleDecodedText(result.getText(), result.getBarcodeFormat().toString());
+            if (result && !isProcessingRef.current) {
+              console.log(
+                `[ScannerTiming] ZXing reader success in ${Date.now() - cameraStartRequestedAt}ms (${result.getBarcodeFormat()}: ${result.getText()})`
+              );
+              handleDecodedText(result.getText(), result.getBarcodeFormat().toString(), {
+                cameraStartRequestedAt,
+                permissionCompletedAt,
+                videoMetadataReadyAt,
+                firstDecodeAttemptAt,
+                successfulDecodeAt: Date.now(),
+              });
             }
           }
         );
@@ -234,6 +377,34 @@ export default function BarcodeScanPage() {
         setIsPermissionDenied(true);
       } else {
         setCameraError(dict.barcodeScan.cameraUnavailable);
+      }
+    }
+  };
+
+  const toggleTorch = async () => {
+    if (!streamRef.current) return;
+    const track = streamRef.current.getVideoTracks()[0];
+    if (track && 'applyConstraints' in track) {
+      const nextState = !isTorchOn;
+      try {
+        await track.applyConstraints({ advanced: [{ torch: nextState }] } as unknown as MediaTrackConstraints);
+        setIsTorchOn(nextState);
+      } catch {
+        // Torch toggle failed
+      }
+    }
+  };
+
+  const handleZoomChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const val = parseFloat(e.target.value);
+    setCurrentZoom(val);
+    if (!streamRef.current) return;
+    const track = streamRef.current.getVideoTracks()[0];
+    if (track && 'applyConstraints' in track) {
+      try {
+        await track.applyConstraints({ advanced: [{ zoom: val }] } as unknown as MediaTrackConstraints);
+      } catch {
+        // Zoom change failed
       }
     }
   };
@@ -280,6 +451,15 @@ export default function BarcodeScanPage() {
       router.push('/library');
     }
   };
+
+  const guidanceMessage =
+    scanSeconds > 6
+      ? dict.barcodeScan.guidanceLighting
+      : scanSeconds > 4
+      ? dict.barcodeScan.guidanceDistance
+      : scanSeconds > 2
+      ? dict.barcodeScan.guidanceHold
+      : dict.barcodeScan.guidanceAlign;
 
   return (
     <AppPageContainer testId="barcode-scan-page">
@@ -409,7 +589,7 @@ export default function BarcodeScanPage() {
         </div>
       ) : (
         <div className="space-y-6">
-          {/* Redesigned Camera Viewport Container with Wide Frame (88–94% Viewport Width) */}
+          {/* Camera Viewport Container with Wide Reticle Frame (90% Viewport Width) */}
           <div className="relative w-full aspect-[16/9] sm:aspect-[2/1] bg-slate-950 border border-slate-800 rounded-2xl overflow-hidden shadow-2xl flex items-center justify-center">
             <video
               ref={videoRef}
@@ -418,7 +598,7 @@ export default function BarcodeScanPage() {
               muted
             />
 
-            {/* Wide Target Reticle Overlay (88-94% width, landscape EAN ratio) */}
+            {/* Wide Target Reticle Overlay (90% width, landscape EAN ratio) */}
             {isCameraActive && (
               <div className="absolute inset-0 flex flex-col items-center justify-center p-4 pointer-events-none">
                 <div className="w-[90%] h-[60%] sm:h-[70%] border-2 border-amber-400 rounded-2xl relative shadow-2xl animate-pulse">
@@ -429,13 +609,9 @@ export default function BarcodeScanPage() {
                   <div className="absolute inset-x-4 top-1/2 -translate-y-1/2 h-0.5 bg-amber-400/40"></div>
                 </div>
 
-                {/* Alignment Guidance Toast */}
-                <div className="mt-3 px-3 py-1 bg-slate-950/80 backdrop-blur-md rounded-full border border-slate-800 text-[11px] font-medium text-amber-300">
-                  {scanSeconds > 6
-                    ? 'Tip: Move phone slightly farther away or adjust lighting'
-                    : scanSeconds > 3
-                    ? 'Keep full barcode and white margins inside the frame'
-                    : 'Align barcode inside the wide frame'}
+                {/* Adaptive Alignment Guidance Toast */}
+                <div className="mt-3 px-3 py-1 bg-slate-950/85 backdrop-blur-md rounded-full border border-slate-800 text-[11px] font-medium text-amber-300 transition-all">
+                  {guidanceMessage}
                 </div>
               </div>
             )}
@@ -469,12 +645,44 @@ export default function BarcodeScanPage() {
               </div>
             )}
 
-            {/* Active Controls Bar */}
+            {/* Active Controls Overlay Bar (Torch & Zoom) */}
             {isCameraActive && (
-              <div className="absolute bottom-4 left-0 right-0 flex items-center justify-center gap-3">
+              <div className="absolute bottom-4 left-0 right-0 flex items-center justify-center gap-3 px-4 pointer-events-auto">
+                {hasTorch && (
+                  <button
+                    type="button"
+                    onClick={toggleTorch}
+                    className={`px-3 py-1.5 rounded-xl border text-xs font-semibold backdrop-blur-md transition-all flex items-center gap-1.5 ${
+                      isTorchOn
+                        ? 'bg-amber-500 text-slate-950 border-amber-400 shadow-lg'
+                        : 'bg-slate-900/90 text-white border-slate-700/80 hover:bg-slate-800'
+                    }`}
+                  >
+                    {isTorchOn ? <Zap className="w-4 h-4 text-slate-950 fill-current" /> : <ZapOff className="w-4 h-4 text-slate-400" />}
+                    <span>{dict.barcodeScan.torch}</span>
+                  </button>
+                )}
+
+                {zoomCaps && (
+                  <div className="flex items-center gap-2 bg-slate-900/90 border border-slate-700/80 rounded-xl px-3 py-1.5 backdrop-blur-md">
+                    <ZoomIn className="w-3.5 h-3.5 text-slate-400" />
+                    <input
+                      type="range"
+                      min={zoomCaps.min}
+                      max={zoomCaps.max}
+                      step={zoomCaps.step}
+                      value={currentZoom}
+                      onChange={handleZoomChange}
+                      className="w-20 accent-amber-500 h-1 bg-slate-700 rounded-lg cursor-pointer"
+                    />
+                    <span className="text-[10px] font-mono text-slate-300">{currentZoom.toFixed(1)}x</span>
+                  </div>
+                )}
+
                 <button
+                  type="button"
                   onClick={stopCameraStream}
-                  className="px-4 py-2 bg-slate-900/90 hover:bg-slate-800 text-white text-xs font-semibold rounded-xl border border-slate-700/80 backdrop-blur-md transition-colors"
+                  className="px-4 py-1.5 bg-slate-900/90 hover:bg-slate-800 text-white text-xs font-semibold rounded-xl border border-slate-700/80 backdrop-blur-md transition-colors"
                 >
                   {dict.barcodeScan.stopCamera}
                 </button>

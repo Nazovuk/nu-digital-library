@@ -194,6 +194,10 @@ export interface Dictionary {
     btnAddWithIsbn: string;
     btnSearchTitle: string;
     btnTryAnother: string;
+    guidanceAlign: string;
+    guidanceHold: string;
+    guidanceDistance: string;
+    guidanceLighting: string;
   };
   coverScan: {
     title: string;
@@ -453,6 +457,10 @@ export const dictionaries: Record<Locale, Dictionary> = {
       btnAddWithIsbn: 'Add with this ISBN',
       btnSearchTitle: 'Search by Title or Author',
       btnTryAnother: 'Try Another Scan',
+      guidanceAlign: 'Align barcode inside the wide frame',
+      guidanceHold: 'Hold steady',
+      guidanceDistance: 'Move phone slightly farther away and include white margins',
+      guidanceLighting: 'Reduce glare or adjust lighting',
     },
     coverScan: {
       title: 'Scan Book Cover',
@@ -710,6 +718,10 @@ export const dictionaries: Record<Locale, Dictionary> = {
       btnAddWithIsbn: 'Bu ISBN ile Ekle',
       btnSearchTitle: 'Başlıkla veya Yazarla Ara',
       btnTryAnother: 'Başka Bir Barkod Tara',
+      guidanceAlign: 'Barkodu geniş çerçevenin içine hizalayın',
+      guidanceHold: 'Kamerayı sabit tutun',
+      guidanceDistance: 'Telefonu biraz uzaklaştırın ve beyaz kenarları dahil edin',
+      guidanceLighting: 'Yansımayı azaltın veya ışığı ayarlayın',
     },
     coverScan: {
       title: 'Kitap Kapağı Tara',
