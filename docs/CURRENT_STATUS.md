@@ -1,7 +1,7 @@
 # Current Implementation Status — NU Digital Library
 
-**Last Updated**: 2026-07-27
-**Current Phase**: Phase 4 Hotfix Complete — Scan, Identify and Automatically Add Books
+**Last Updated**: 2026-07-28
+**Current Phase**: Phase 4 Hardening Complete — Bookshelf Scan & Provider Integrity
 **Overall Health**: Healthy & Verified
 
 ---
@@ -13,13 +13,15 @@
 - **Phase 2 — Authentication & Minimal Profile**: Complete (Sign Up, Sign In, PKCE/OTP Verification Callback, Profile Settings, Preferred Language, Library Visibility, Single Layout Ownership).
 - **Phase 3 — Core Library Management**: Complete (Bookshelf Grid, Filtering, Sorting, Book Details, Historical Read Date `read_at`, Manual Book Entry via Atomic RPC `add_manual_book_to_library`, Cover Storage Bucket RLS).
 - **Phase 4 — Scan, Identify and Automatically Add Books**: Complete, Optimized & Production Stabilized.
+  - **Bookshelf Scan Multi-Book Ingestion**: Implemented Bookshelf Scan (`/library/add/bookshelf`) featuring photography guidance, client-side canvas preparation (max 1920px, EXIF orientation correction), vertical edge projection spine bounding box segmentation (5–20 regions), multi-orientation OCR (0°, 90° CW, 270° CW) for vertical book spines, candidate scoring engine (0–100) with severe author-conflict rejection penalties, compact review grid with inline metadata editing, duplicate detection against existing library entries and same-session spines, local storage session persistence/recovery (`nu_bookshelf_scan_session`), and batch insertion server action (`batchAddBookshelfBooksAction`) with status preservation (`read`, `reading`, `want_to_read`, `to_buy`) and internal catalogue learning.
+  - **Provider Truthfulness & Integrity Corrections**: Updated `lookupBookByIsbn` to return `[]` (`unresolved_external`) when live providers contain no reliable record (e.g. `9786056492556`), forbidding synthetic/mock provider claims and preserving provider match metadata across all candidates.
   - **Remote Supabase `to_buy` Enum Migration Pushed**: Executed `npx supabase db push --linked` applying migration `20260727000002_add_to_buy_status.sql` onto remote Supabase PostgreSQL DB, resolving database enum rejection.
   - **Authoritative Single-Source Search Architecture**: Removed server-side `ilike` title filter in `getUserLibraryEntries`. The client receives the complete library dataset for the active status scope and performs diacritic-tolerant fuzzy search and "Did you mean?" suggestions over full author and title vocabulary.
   - **Mobile Safari & Installed PWA Manual Entry Reliability**: Added `<Suspense>` boundary around `AddBookForm` on `/library/add/manual`, configured `serverActions: { bodySizeLimit: '10mb' }` in `next.config.ts`, added client-side image preprocessing (downscaling iPhone camera photos to max 1200px JPEG <300KB, correcting EXIF orientation, releasing canvas object URLs, and rejecting raw HEIC inputs with safe localized messages), created `AppRouteError` boundary trapping unhandled RSC render errors, and added PWA stale-chunk auto-recovery.
-  - **Adaptive Dual-Engine Barcode Scanner & Hardware Controls**: Integrated Web Native `BarcodeDetector` API fast-path running concurrently with `@zxing/browser` fallback, logging structured diagnostic timings (`cameraStartRequestedAt`, `videoMetadataReadyAt`, `firstDecodeAttemptAt`, `successfulDecodeAt`). Added hardware capability detection for Flash/Torch toggle and Zoom slider controls. Redesigned wide Reticle frame (90% viewport width, EAN landscape ratio) and added adaptive timed guidance toasts (0–2s: align, 2–4s: hold steady, 4–6s: distance/margins, >6s: lighting/torch). Ignored 5-digit EAN-5 price supplements without stopping the scan loop.
+  - **Adaptive Dual-Engine Barcode Scanner & Hardware Controls**: Integrated Web Native `BarcodeDetector` API fast-path running concurrently with `@zxing/browser` fallback, logging structured diagnostic timings (`cameraStartRequestedAt`, `videoMetadataReadyAt`, `firstDecodeAttemptAt`, `successfulDecodeAt`). Added hardware capability detection for Flash/Torch toggle and Zoom slider controls. Redesigned wide Reticle frame (90% viewport width, EAN landscape ratio) and added adaptive timed guidance toasts. Ignored 5-digit EAN-5 price supplements without stopping the scan loop.
   - **Provider Cascade & Preserved ISBN Learning**: Provider hierarchy checks Internal Catalogue -> Google Books -> Open Library -> ISBNdb -> OCR -> User Confirmation. Preserved scanned ISBNs across `Scan Cover` and `Add with this ISBN` flows so that newly added books persist `primary_isbn` to Supabase, enabling 100% fast local catalogue resolution on subsequent scans.
 
 ---
 
 ## Next Steps
-- Phase 5 — AI Summaries, Categorization & Recommendations.
+- Phase 5 — AI Summaries, Categorization & Recommendations (Awaiting explicit user activation).
