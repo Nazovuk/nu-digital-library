@@ -1,0 +1,104 @@
+/**
+ * Provider System Types & Capability Descriptors — NU Digital Library
+ * Capability-based provider architecture supporting Free Baseline & BYOP modes.
+ */
+
+export type ProviderCapability =
+  | 'vision.bookshelf'
+  | 'vision.cover'
+  | 'vision.page'
+  | 'ocr.image'
+  | 'ocr.page'
+  | 'metadata.isbn'
+  | 'metadata.title_author'
+  | 'metadata.cover'
+  | 'text.summary'
+  | 'translation.text'
+  | 'embeddings.matching'
+  | 'chat.general'
+  | 'reasoning.general';
+
+/** Capabilities that are actively implemented and tested in NU Digital Library */
+export const ACTIVE_CAPABILITIES: ProviderCapability[] = [
+  'vision.bookshelf',
+  'ocr.image',
+  'metadata.isbn',
+  'metadata.title_author',
+];
+
+export type ProviderId =
+  | 'internal_catalog'
+  | 'open_library'
+  | 'browser_barcode'
+  | 'zxing'
+  | 'canvas_ocr'
+  | 'google_books'
+  | 'openai'
+  | 'gemini'
+  | 'anthropic'
+  | 'custom_openai';
+
+export type ProviderPreset = 'ollama' | 'lm_studio' | 'local_ai' | 'vllm';
+
+export type ProviderCategory = 'free_builtin' | 'user_connected';
+
+export interface ModelCapabilityDescriptor {
+  modelId: string;
+  name: string;
+  supportsVision: boolean;
+  supportsJsonSchema: boolean;
+  supportsStreaming: boolean;
+  maxImageCount: number;
+  maxImageResolution: number;
+  maxEstimatedTokens: number;
+}
+
+export interface ProviderDescriptor {
+  id: ProviderId;
+  name: string;
+  description: string;
+  category: ProviderCategory;
+  requiresCredential: boolean;
+  acceptsImages: boolean;
+  billingType: 'free_local' | 'free_api' | 'user_billed';
+  defaultModel: string;
+  availableModels: ModelCapabilityDescriptor[];
+  docsUrl: string;
+  pricingNotes: string;
+  capabilities: ProviderCapability[];
+}
+
+export interface VisionSpineEvidence {
+  spineId: string;
+  proposedTitle: string;
+  proposedAuthor: string;
+  proposedPublisher?: string | null;
+  proposedSeries?: string | null;
+  proposedVolume?: string | null;
+  proposedLanguage?: string | null;
+  visibleIsbn?: string | null;
+  visibleText?: string | null;
+  overallConfidence: number; // 0-100
+  fieldConfidence?: Record<string, number>; // e.g. { title: 90, author: 85 }
+  uncertainFields?: string[];
+  editionConfidence?: number;
+}
+
+export interface VisionBookshelfResult {
+  success: boolean;
+  spines: VisionSpineEvidence[];
+  modelUsed: string;
+  latencyMs: number;
+  tokensUsed?: number;
+  error?: string;
+}
+
+export interface ProviderAdapter {
+  descriptor: ProviderDescriptor;
+  healthCheck(apiKey?: string, endpointUrl?: string, modelId?: string): Promise<{ ok: boolean; message: string }>;
+  analyzeBookshelfVision?(
+    imageBlob: Blob | ArrayBuffer,
+    apiKey: string,
+    options?: { endpointUrl?: string; modelId?: string; unresolvedSpines?: Array<{ id: string; ocrTitle?: string; ocrAuthor?: string }> }
+  ): Promise<VisionBookshelfResult>;
+}

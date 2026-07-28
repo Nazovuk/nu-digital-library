@@ -248,6 +248,8 @@ export interface Dictionary {
     btnDeselectAll: string;
     btnBatchAdd: string;
     btnBatchStatus: string;
+    btnEnhanceWithAi: string;
+    enhancingWithAi: string;
     btnAdjustSpine: string;
     btnSplitSpine: string;
     btnMergeSpine: string;
@@ -256,6 +258,28 @@ export interface Dictionary {
     batchAddSuccess: string;
     batchAddPartial: string;
     noSpinesDetected: string;
+  };
+  providersSettings: {
+    title: string;
+    subtitle: string;
+    freeGroupTitle: string;
+    connectedGroupTitle: string;
+    subscriptionNoticeTitle: string;
+    subscriptionNoticeBody: string;
+    connectButton: string;
+    disconnectButton: string;
+    testConnectionButton: string;
+    connectedBadge: string;
+    untestedBadge: string;
+    statusEnabled: string;
+    statusFree: string;
+    scanPreferencesTitle: string;
+    modeQuick: string;
+    modeEnhanced: string;
+    askBeforeSendLabel: string;
+    unresolvedOnlyLabel: string;
+    maxRequestsLabel: string;
+    savePreferencesButton: string;
   };
   search: {
     title: string;
@@ -554,6 +578,8 @@ export const dictionaries: Record<Locale, Dictionary> = {
       btnDeselectAll: 'Deselect All',
       btnBatchAdd: 'Add Selected Books',
       btnBatchStatus: 'Set Reading Status',
+      btnEnhanceWithAi: 'Analyse Unresolved Spines with Connected AI',
+      enhancingWithAi: 'Analyzing with AI...',
       btnAdjustSpine: 'Adjust Spine',
       btnSplitSpine: 'Split Region',
       btnMergeSpine: 'Merge Region',
@@ -562,6 +588,28 @@ export const dictionaries: Record<Locale, Dictionary> = {
       batchAddSuccess: 'books added to your library!',
       batchAddPartial: 'books added, duplicates skipped.',
       noSpinesDetected: 'No book spines were detected. Try another photograph.',
+    },
+    providersSettings: {
+      title: 'AI & Data Providers',
+      subtitle: 'Manage built-in free providers and connect your own AI subscriptions.',
+      freeGroupTitle: 'Free & Built-In Providers',
+      connectedGroupTitle: 'Connect Your Own AI Provider (BYOP)',
+      subscriptionNoticeTitle: 'API Key & Billing Notice',
+      subscriptionNoticeBody: 'Consumer chat subscriptions (ChatGPT Plus, Claude Pro, Gemini Advanced) do not automatically include developer API access. A separate API key and billing account are required. Local endpoints (Ollama) require a user-managed server or tunnel.',
+      connectButton: 'Save Credentials',
+      disconnectButton: 'Disconnect Provider',
+      testConnectionButton: 'Test Connection',
+      connectedBadge: 'Connected & Active',
+      untestedBadge: 'Not Configured',
+      statusEnabled: '100% Free Baseline',
+      statusFree: 'Built-In',
+      scanPreferencesTitle: 'Bookshelf Scan Routing & Consent',
+      modeQuick: 'Quick Scan (Free processing only)',
+      modeEnhanced: 'Enhanced Scan (Use connected AI when helpful)',
+      askBeforeSendLabel: 'Ask before sending each shelf photograph to external AI',
+      unresolvedOnlyLabel: 'Send only unresolved / low-confidence spines to AI',
+      maxRequestsLabel: 'Maximum AI requests per Bookshelf Scan',
+      savePreferencesButton: 'Save Preferences',
     },
     search: {
       title: 'Search Catalog',
@@ -858,6 +906,8 @@ export const dictionaries: Record<Locale, Dictionary> = {
       btnDeselectAll: 'Seçimi Temizle',
       btnBatchAdd: 'Seçili Kitapları Ekle',
       btnBatchStatus: 'Okuma Durumunu Ayarla',
+      btnEnhanceWithAi: 'Tanımlanamayan Kitapları Bağlı Yapay Zekayla Çöz',
+      enhancingWithAi: 'Yapay zekayla analiz ediliyor...',
       btnAdjustSpine: 'Kitap Sırtını Düzenle',
       btnSplitSpine: 'Bölgeyi Böl',
       btnMergeSpine: 'Bölgeyi Birleştir',
@@ -866,6 +916,28 @@ export const dictionaries: Record<Locale, Dictionary> = {
       batchAddSuccess: 'kitap kütüphanenize eklendi!',
       batchAddPartial: 'kitap eklendi, mükerrer kitaplar atlandı.',
       noSpinesDetected: 'Fotoğrafta kitap sırtı tespit edilemedi. Başka bir fotoğraf deneyin.',
+    },
+    providersSettings: {
+      title: 'Yapay Zeka ve Veri Sağlayıcıları',
+      subtitle: 'Yerleşik ücretsiz sağlayıcıları yönetin ve kendi yapay zeka aboneliğinizi bağlayın.',
+      freeGroupTitle: 'Ücretsiz & Yerleşik Sağlayıcılar',
+      connectedGroupTitle: 'Kendi Yapay Zeka Sağlayıcını Bağla (BYOP)',
+      subscriptionNoticeTitle: 'API Anahtarı ve Faturalandırma Uyarısı',
+      subscriptionNoticeBody: 'Tüketici sohbet abonelikleri (ChatGPT Plus, Claude Pro, Gemini Advanced) otomatik olarak API erişimi içermez. Ayrı bir API anahtarı ve faturalandırma hesabı gereklidir. Yerel modeller (Ollama) kullanıcı tarafından yönetilen bir sunucu gerektirir.',
+      connectButton: 'Kimlik Bilgilerini Kaydet',
+      disconnectButton: 'Sağlayıcı Bağlantısını Kes',
+      testConnectionButton: 'Bağlantıyı Test Et',
+      connectedBadge: 'Bağlı & Aktif',
+      untestedBadge: 'Yapılandırılmadı',
+      statusEnabled: '%100 Ücretsiz Başlangıç',
+      statusFree: 'Yerleşik',
+      scanPreferencesTitle: 'Kitaplık Taraması Yönlendirme ve Rıza',
+      modeQuick: 'Hızlı Tarama (Yalnızca ücretsiz yerel işlem)',
+      modeEnhanced: 'Gelişmiş Tarama (Faydalı olduğunda bağlı AI kullan)',
+      askBeforeSendLabel: 'Fotoğrafı harici AI sağlayıcısına göndermeden önce sor',
+      unresolvedOnlyLabel: 'Sadece çözülemeyen / düşük güvenilirlikteki kitapları AIye gönder',
+      maxRequestsLabel: 'Kitaplık taraması başına maksimum AI isteği',
+      savePreferencesButton: 'Tercihleri Kaydet',
     },
     search: {
       title: 'Katalogda Ara',

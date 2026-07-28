@@ -1,0 +1,190 @@
+import type {
+  ProviderAdapter,
+  ProviderCapability,
+  ProviderDescriptor,
+  ProviderId,
+} from './types';
+import { OPENAI_DESCRIPTOR, OpenAIAdapter } from './adapters/openai';
+import { GEMINI_DESCRIPTOR, GeminiAdapter } from './adapters/gemini';
+import { ANTHROPIC_DESCRIPTOR, AnthropicAdapter } from './adapters/anthropic';
+import { CUSTOM_OPENAI_DESCRIPTOR, CustomOpenAIAdapter } from './adapters/custom-openai';
+
+/** Free Baseline Built-In Provider Descriptors */
+export const FREE_BUILTIN_PROVIDERS: ProviderDescriptor[] = [
+  {
+    id: 'internal_catalog',
+    name: 'Internal Catalogue',
+    description: 'Local database catalog learned from previously confirmed books',
+    category: 'free_builtin',
+    requiresCredential: false,
+    acceptsImages: false,
+    billingType: 'free_local',
+    defaultModel: 'internal-v1',
+    availableModels: [
+      {
+        modelId: 'internal-v1',
+        name: 'Internal Exact Search',
+        supportsVision: false,
+        supportsJsonSchema: false,
+        supportsStreaming: false,
+        maxImageCount: 0,
+        maxImageResolution: 0,
+        maxEstimatedTokens: 0,
+      },
+    ],
+    docsUrl: '',
+    pricingNotes: '100% Free & Built-In. Privacy-friendly local database.',
+    capabilities: ['metadata.isbn', 'metadata.title_author'],
+  },
+  {
+    id: 'open_library',
+    name: 'Open Library',
+    description: 'Open-access public catalog operated by Internet Archive',
+    category: 'free_builtin',
+    requiresCredential: false,
+    acceptsImages: false,
+    billingType: 'free_api',
+    defaultModel: 'openlibrary-v1',
+    availableModels: [
+      {
+        modelId: 'openlibrary-v1',
+        name: 'Open Library REST API',
+        supportsVision: false,
+        supportsJsonSchema: false,
+        supportsStreaming: false,
+        maxImageCount: 0,
+        maxImageResolution: 0,
+        maxEstimatedTokens: 0,
+      },
+    ],
+    docsUrl: 'https://openlibrary.org/developers/api',
+    pricingNotes: '100% Free public API.',
+    capabilities: ['metadata.isbn', 'metadata.title_author'],
+  },
+  {
+    id: 'browser_barcode',
+    name: 'Browser Barcode Detector',
+    description: 'Hardware-accelerated native barcode detector (Android / Chrome / Safari)',
+    category: 'free_builtin',
+    requiresCredential: false,
+    acceptsImages: true,
+    billingType: 'free_local',
+    defaultModel: 'native-v1',
+    availableModels: [
+      {
+        modelId: 'native-v1',
+        name: 'Web Native BarcodeDetector API',
+        supportsVision: true,
+        supportsJsonSchema: false,
+        supportsStreaming: false,
+        maxImageCount: 1,
+        maxImageResolution: 4096,
+        maxEstimatedTokens: 0,
+      },
+    ],
+    docsUrl: 'https://developer.mozilla.org/en-US/docs/Web/API/BarcodeDetector',
+    pricingNotes: '100% Free & Local device execution.',
+    capabilities: ['ocr.image'],
+  },
+  {
+    id: 'zxing',
+    name: 'ZXing Barcode Decoder',
+    description: 'Open-source 1D/2D barcode decoder fallback engine',
+    category: 'free_builtin',
+    requiresCredential: false,
+    acceptsImages: true,
+    billingType: 'free_local',
+    defaultModel: 'zxing-v0.2',
+    availableModels: [
+      {
+        modelId: 'zxing-v0.2',
+        name: '@zxing/browser v0.2.1',
+        supportsVision: true,
+        supportsJsonSchema: false,
+        supportsStreaming: false,
+        maxImageCount: 1,
+        maxImageResolution: 4096,
+        maxEstimatedTokens: 0,
+      },
+    ],
+    docsUrl: 'https://github.com/zxing-js/library',
+    pricingNotes: '100% Free & Open Source (Apache 2.0).',
+    capabilities: ['ocr.image'],
+  },
+  {
+    id: 'canvas_ocr',
+    name: 'Canvas Spine Line OCR',
+    description: 'Lightweight multi-orientation canvas OCR engine for vertical book spines',
+    category: 'free_builtin',
+    requiresCredential: false,
+    acceptsImages: true,
+    billingType: 'free_local',
+    defaultModel: 'canvas-ocr-v1',
+    availableModels: [
+      {
+        modelId: 'canvas-ocr-v1',
+        name: 'Multi-Orientation Canvas Line Detector (0°, 90°, 270°)',
+        supportsVision: true,
+        supportsJsonSchema: false,
+        supportsStreaming: false,
+        maxImageCount: 20,
+        maxImageResolution: 2048,
+        maxEstimatedTokens: 0,
+      },
+    ],
+    docsUrl: '',
+    pricingNotes: '100% Free & Local in-browser processing.',
+    capabilities: ['ocr.image', 'vision.bookshelf'],
+  },
+];
+
+const ADAPTER_MAP: Map<ProviderId, ProviderAdapter> = new Map([
+  ['openai', new OpenAIAdapter()],
+  ['gemini', new GeminiAdapter()],
+  ['anthropic', new AnthropicAdapter()],
+  ['custom_openai', new CustomOpenAIAdapter()],
+]);
+
+export function getAllProviderDescriptors(): ProviderDescriptor[] {
+  return [
+    ...FREE_BUILTIN_PROVIDERS,
+    OPENAI_DESCRIPTOR,
+    GEMINI_DESCRIPTOR,
+    ANTHROPIC_DESCRIPTOR,
+    CUSTOM_OPENAI_DESCRIPTOR,
+  ];
+}
+
+export function getProviderDescriptor(providerId: ProviderId): ProviderDescriptor | undefined {
+  return getAllProviderDescriptors().find((p) => p.id === providerId);
+}
+
+export function getProviderAdapter(providerId: ProviderId): ProviderAdapter | undefined {
+  return ADAPTER_MAP.get(providerId);
+}
+
+export function getProvidersForCapability(capability: ProviderCapability): ProviderDescriptor[] {
+  return getAllProviderDescriptors().filter((p) => p.capabilities.includes(capability));
+}
+
+/**
+ * Checks if a specific modelId belongs to a provider and supports the requested capability at runtime.
+ */
+export function isModelAvailableForCapability(
+  providerId: ProviderId,
+  modelId: string,
+  capability: ProviderCapability
+): boolean {
+  const descriptor = getProviderDescriptor(providerId);
+  if (!descriptor) return false;
+  if (!descriptor.capabilities.includes(capability)) return false;
+
+  const modelDesc = descriptor.availableModels.find((m) => m.modelId === modelId);
+  if (!modelDesc) return true; // If user specified custom model, allow fallback validation
+
+  if (capability.startsWith('vision.') && !modelDesc.supportsVision) {
+    return false;
+  }
+
+  return true;
+}

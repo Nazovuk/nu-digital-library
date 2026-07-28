@@ -26,7 +26,7 @@ import { prepareShelfImage, detectSpineBoundingBoxes, cropSpineRegion } from '@/
 import { recognizeSpineText } from '@/lib/services/bookshelf/spine-ocr';
 import { checkSpineDuplicates } from '@/lib/services/bookshelf/candidate-matching';
 import { saveBookshelfSession, loadBookshelfSession, clearBookshelfSession } from '@/lib/services/bookshelf/session-store';
-import { batchAddBookshelfBooksAction, findSpineCandidatesAction } from '@/lib/actions/bookshelf';
+import { batchAddBookshelfBooksAction, findSpineCandidatesAction, enhanceUnresolvedSpinesAction } from '@/lib/actions/bookshelf';
 import type {
   BookshelfScanSession,
   DetectedSpine,
@@ -351,6 +351,48 @@ export default function BookshelfScanPage() {
     setEditingSpineId(newSpineId);
   };
 
+  const handleEnhanceWithAi = async () => {
+    if (!session) return;
+    const unresolved = session.spines.filter((s) => s.reviewStatus === 'unresolved' || s.reviewStatus === 'needs_review');
+    if (unresolved.length === 0) return;
+
+    setProcessingProgressText(dict.bookshelfScan.enhancingWithAi || 'Analyzing with AI...');
+    setIsProcessing(true);
+
+    const payload = unresolved.map((u) => ({ id: u.id, ocrTitle: u.detectedTitle, ocrAuthor: u.detectedAuthor }));
+    const sampleCrop = unresolved[0]?.croppedSpineDataUrl || '';
+
+    const res = await enhanceUnresolvedSpinesAction(payload, sampleCrop);
+    setIsProcessing(false);
+
+    if (res.success && res.enhancedSpines.length > 0) {
+      const updatedSpines = session.spines.map((spine) => {
+        const enh = res.enhancedSpines.find((e) => e.spineId === spine.id);
+        if (enh && enh.candidates.length > 0) {
+          return {
+            ...spine,
+            detectedTitle: enh.proposedTitle || spine.detectedTitle,
+            detectedAuthor: enh.proposedAuthor || spine.detectedAuthor,
+            candidates: enh.candidates,
+            selectedCandidate: enh.candidates[0],
+            reviewStatus: 'ready_to_add' as const,
+            provenance: enh.provenance,
+            isSelectedForBatch: true,
+          };
+        }
+        return spine;
+      });
+
+      setSession({
+        ...session,
+        spines: updatedSpines,
+        unresolvedCount: updatedSpines.filter((s) => s.reviewStatus === 'unresolved').length,
+      });
+    } else if (res.error) {
+      alert(res.error);
+    }
+  };
+
   const handleExecuteBatchAdd = async () => {
     if (!session) return;
     const selectedSpines = session.spines.filter((s) => s.isSelectedForBatch);
@@ -568,10 +610,17 @@ export default function BookshelfScanPage() {
                 </button>
                 <button
                   onClick={handleAddManualSpine}
-                  className="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-xs font-medium text-amber-400 rounded-xl border border-slate-700 transition-colors flex items-center gap-1"
+                  className="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-xs font-medium text-slate-300 rounded-xl border border-slate-700 transition-colors flex items-center gap-1 cursor-pointer"
                 >
-                  <Plus className="w-3.5 h-3.5" />
+                  <Plus className="w-3.5 h-3.5 text-amber-400" />
                   <span>{dict.bookshelfScan.btnAddManualSpine}</span>
+                </button>
+                <button
+                  onClick={handleEnhanceWithAi}
+                  className="px-3 py-1.5 bg-amber-500/10 hover:bg-amber-500/20 text-xs font-medium text-amber-400 rounded-xl border border-amber-500/30 transition-colors flex items-center gap-1 cursor-pointer"
+                >
+                  <Sparkles className="w-3.5 h-3.5" />
+                  <span>{dict.bookshelfScan.btnEnhanceWithAi}</span>
                 </button>
               </div>
             </div>

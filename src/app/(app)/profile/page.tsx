@@ -342,6 +342,26 @@ export default function ProfilePage() {
             )}
           </button>
         </div>
+
+        {/* AI & Data Providers Settings Entrypoint */}
+        <div className="pt-4 border-t border-slate-800/60 mt-6">
+          <a
+            href="/profile/providers"
+            className="flex items-center justify-between p-4 rounded-xl bg-slate-900/60 border border-slate-800 hover:border-slate-700 text-slate-200 hover:text-white transition-all group"
+          >
+            <div>
+              <h3 className="font-semibold text-sm text-slate-200 group-hover:text-amber-400 transition-colors">
+                AI & Data Providers
+              </h3>
+              <p className="text-xs text-slate-400 mt-0.5">
+                Manage built-in free providers and connect optional AI API subscriptions (BYOP).
+              </p>
+            </div>
+            <span className="text-xs font-semibold text-amber-400 bg-amber-500/10 px-3 py-1.5 rounded-lg border border-amber-500/20">
+              Configure →
+            </span>
+          </a>
+        </div>
       </form>
     </AppPageContainer>
   );

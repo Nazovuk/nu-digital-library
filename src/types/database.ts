@@ -225,6 +225,159 @@ export type Database = {
           },
         ]
       }
+      user_provider_credentials: {
+        Row: {
+          id: string
+          user_id: string
+          provider_id: string
+          encrypted_key: string
+          iv: string
+          auth_tag: string
+          key_version: string
+          masked_key: string
+          endpoint_url: string | null
+          preferred_model: string | null
+          enabled_capabilities: string[]
+          is_active: boolean
+          last_used_at: string | null
+          last_health_status: string | null
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          user_id: string
+          provider_id: string
+          encrypted_key: string
+          iv: string
+          auth_tag: string
+          key_version?: string
+          masked_key: string
+          endpoint_url?: string | null
+          preferred_model?: string | null
+          enabled_capabilities?: string[]
+          is_active?: boolean
+          last_used_at?: string | null
+          last_health_status?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          user_id?: string
+          provider_id?: string
+          encrypted_key?: string
+          iv?: string
+          auth_tag?: string
+          key_version?: string
+          masked_key?: string
+          endpoint_url?: string | null
+          preferred_model?: string | null
+          enabled_capabilities?: string[]
+          is_active?: boolean
+          last_used_at?: string | null
+          last_health_status?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      user_scan_preferences: {
+        Row: {
+          user_id: string
+          preferred_provider_id: string | null
+          preferred_model: string | null
+          fallback_model: string | null
+          scan_mode: 'quick' | 'enhanced'
+          max_ai_requests_per_scan: number
+          ask_before_send: boolean
+          unresolved_only: boolean
+          consent_given_at: string | null
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          user_id: string
+          preferred_provider_id?: string | null
+          preferred_model?: string | null
+          fallback_model?: string | null
+          scan_mode?: 'quick' | 'enhanced'
+          max_ai_requests_per_scan?: number
+          ask_before_send?: boolean
+          unresolved_only?: boolean
+          consent_given_at?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          user_id?: string
+          preferred_provider_id?: string | null
+          preferred_model?: string | null
+          fallback_model?: string | null
+          scan_mode?: 'quick' | 'enhanced'
+          max_ai_requests_per_scan?: number
+          ask_before_send?: boolean
+          unresolved_only?: boolean
+          consent_given_at?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      user_provider_usage_logs: {
+        Row: {
+          id: string
+          user_id: string
+          provider_id: string
+          model: string
+          capability: string
+          request_count: number
+          latency_ms: number
+          success: boolean
+          error_category: string | null
+          image_count: number
+          tokens_used: number | null
+          suggestions_count: number | null
+          accepted_count: number | null
+          rejected_count: number | null
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          user_id: string
+          provider_id: string
+          model: string
+          capability: string
+          request_count?: number
+          latency_ms: number
+          success: boolean
+          error_category?: string | null
+          image_count?: number
+          tokens_used?: number | null
+          suggestions_count?: number | null
+          accepted_count?: number | null
+          rejected_count?: number | null
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          user_id?: string
+          provider_id?: string
+          model?: string
+          capability?: string
+          request_count?: number
+          latency_ms?: number
+          success?: boolean
+          error_category?: string | null
+          image_count?: number
+          tokens_used?: number | null
+          suggestions_count?: number | null
+          accepted_count?: number | null
+          rejected_count?: number | null
+          created_at?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
