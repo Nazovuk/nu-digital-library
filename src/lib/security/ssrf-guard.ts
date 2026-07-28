@@ -43,6 +43,12 @@ export function isPrivateIPv6(ip: string): boolean {
   if (normalized.startsWith('fe8') || normalized.startsWith('fe9') || normalized.startsWith('fea') || normalized.startsWith('feb')) return true;
   if (normalized.startsWith('fc') || normalized.startsWith('fd')) return true;
   if (normalized.startsWith('ff')) return true;
+
+  // IPv4-mapped IPv6 addresses (e.g., ::ffff:127.0.0.1)
+  if (normalized.startsWith('::ffff:')) {
+    const ipv4Part = normalized.substring(7);
+    if (isPrivateIPv4(ipv4Part)) return true;
+  }
   return false;
 }
 
@@ -131,4 +137,61 @@ export async function validateEndpointUrl(urlStr: string): Promise<SSRFValidatio
     const msg = err instanceof Error ? err.message : String(err);
     return { allowed: false, reason: `DNS lookup failed for ${hostname}: ${msg}` };
   }
+}
+
+/**
+ * Safely fetches a URL with SSRF protection, redirect revalidation, 10s timeout, and 5MB size limit.
+ */
+export async function safeFetchWithSsrfGuard(
+  initialUrl: string,
+  options: RequestInit = {},
+  maxRedirects = 3,
+  maxSizeBytes = 5 * 1024 * 1024
+): Promise<Response> {
+  let currentUrl = initialUrl;
+  let redirects = 0;
+
+  while (redirects <= maxRedirects) {
+    const validation = await validateEndpointUrl(currentUrl);
+    if (!validation.allowed) {
+      throw new Error(`SSRF blocked request to ${currentUrl}: ${validation.reason}`);
+    }
+
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 10000);
+
+    try {
+      const response = await fetch(currentUrl, {
+        ...options,
+        redirect: 'manual',
+        signal: controller.signal,
+      });
+
+      clearTimeout(timeoutId);
+
+      // Handle redirects manually to re-validate each target URL against SSRF
+      if (response.status >= 300 && response.status < 400) {
+        const location = response.headers.get('location');
+        if (!location) {
+          throw new Error('Redirect response missing Location header');
+        }
+        currentUrl = new URL(location, currentUrl).toString();
+        redirects++;
+        continue;
+      }
+
+      // Enforce max size limit via Content-Length header check
+      const contentLength = response.headers.get('content-length');
+      if (contentLength && parseInt(contentLength, 10) > maxSizeBytes) {
+        throw new Error(`Response size exceeds limit of ${maxSizeBytes} bytes`);
+      }
+
+      return response;
+    } catch (err: unknown) {
+      clearTimeout(timeoutId);
+      throw err;
+    }
+  }
+
+  throw new Error(`Exceeded maximum redirect limit of ${maxRedirects}`);
 }

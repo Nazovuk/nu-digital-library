@@ -88,7 +88,7 @@ export function decryptProviderSecret(
   encryptedHex: string,
   ivHex: string,
   tagHex: string,
-  keyVersion?: string
+  _keyVersion?: string
 ): string {
   const { keyBuffer } = getProviderEncryptionConfig();
 

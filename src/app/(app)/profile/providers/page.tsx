@@ -22,9 +22,7 @@ import type { ProviderId } from '@/lib/providers/types';
 import {
   Cpu,
   ShieldCheck,
-  Zap,
   Key,
-  Globe,
   CheckCircle2,
   AlertCircle,
   Loader2,

@@ -150,7 +150,7 @@ export class CustomOpenAIAdapter implements ProviderAdapter {
 
       const parsed = JSON.parse(cleanJson);
       const spines = Array.isArray(parsed.spines)
-        ? parsed.spines.map((s: any) => ({
+        ? parsed.spines.map((s: Record<string, unknown>) => ({
             spineId: String(s.spineId || 'spine-1'),
             proposedTitle: String(s.proposedTitle || ''),
             proposedAuthor: String(s.proposedAuthor || ''),

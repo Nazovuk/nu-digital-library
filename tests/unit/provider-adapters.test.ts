@@ -6,11 +6,9 @@
 import { describe, it, expect } from 'vitest';
 import {
   getAllProviderDescriptors,
-  getProviderDescriptor,
   getProviderAdapter,
   getProvidersForCapability,
   isModelAvailableForCapability,
-  FREE_BUILTIN_PROVIDERS,
 } from '@/lib/providers/registry';
 
 describe('Provider Registry & Adapter Architecture', () => {

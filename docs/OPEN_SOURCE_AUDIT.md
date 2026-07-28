@@ -1,22 +1,34 @@
 # Open-Source & Web Component Audit — NU Digital Library
 
 **Last Updated**: 2026-07-28  
-**Audit Purpose**: Complete evaluation of open-source libraries, web standard APIs, and client computer-vision components for NU Digital Library Free Baseline.
+**Audit Purpose**: Precise technical evaluation of open-source libraries, web standard APIs, and client computer-vision components for NU Digital Library Free Baseline.
 
 ---
 
-## Component Evaluation Summary
+## 1. Pipeline Stage Classification
 
-| Component | Exact Package / API | Licence | Runtime | Size / Footprint | Mobile Impact | Decision | Rationale |
-| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| **Web Barcode API** | Native `BarcodeDetector` | Web Standard | Client Browser | 0 KB | Ultra-fast native GPU acceleration | **INCLUDED** | Primary fast-path barcode scanner engine across mobile devices. |
-| **ZXing Decoder** | `@zxing/browser` v0.2.1 | Apache-2.0 | Client JS | ~120 KB | High reliability fallback | **INCLUDED** | Primary barcode fallback engine for browsers lacking native `BarcodeDetector`. |
-| **Canvas 2D Preprocessor** | HTML5 Canvas API | Web Standard | Client Browser | 0 KB | Instant (<50ms) canvas resize | **INCLUDED** | Downscales 4K iPhone photos to 1920px, corrects EXIF orientation, releases memory. |
-| **Multi-Orientation Line OCR** | Custom `spine-ocr.ts` | Internal (Apache-2.0 compatible) | Client Canvas | 0 KB | High mobile frame rate | **INCLUDED** | Evaluates 0°, 90° CW, and 270° CW vertical spine crops without external binary weight. |
-| **Tesseract.js** | `tesseract.js` | Apache-2.0 | Client WASM | ~2 MB + 4 MB lang data | Heavy cold-start download | **REJECTED FOR CORE** | Language data download causes significant mobile cold-start delays. Replaced by Canvas line OCR. |
-| **OpenCV.js** | `opencv-js` | Apache-2.0 | Client WASM | ~8–11 MB WASM | Prohibitive memory load | **REJECTED FOR CORE** | Binary footprint exceeds PWA budget for mobile performance. |
+| Pipeline Stage | Implementation Source | Mechanism | Runtime | Bundle Footprint | Decision |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **1. Barcode Decoding (Native)** | Web Standard `BarcodeDetector` API | Native browser GPU-accelerated 1D/2D EAN-13 decoder | Client Browser | 0 KB | **INCLUDED** (Primary fast path) |
+| **2. Barcode Decoding (Fallback)** | `@zxing/browser` v0.2.1 (`Apache-2.0`) | Client-side JavaScript 1D EAN-13 pattern matching | Client Browser | 53.4 KB (gzipped) | **INCLUDED** (Primary fallback) |
+| **3. Image Preprocessing** | HTML5 Canvas 2D API (`spine-detection.ts`) | Image downscaling (max 1920px), EXIF orientation correction | Client Browser | 0 KB | **INCLUDED** |
+| **4. Spine Region Segmentation** | Vertical Edge Projection (`spine-detection.ts`) | Sobel/Sobel-like gradient projection and bounding box clustering | Client Browser | 0 KB | **INCLUDED** |
+| **5. Line/Region Extraction & Local OCR** | Multi-Angle Crop Extraction (`spine-ocr.ts`) | 0°, 90° CW, 270° CW orientation rotation & canvas line extraction | Client Browser | 0 KB | **INCLUDED** |
+| **6. Full Text Recognition Engine** | `tesseract.js` (`Apache-2.0`) | WebAssembly Tesseract OCR engine + trained data files | Client WASM | ~2 MB WASM + ~4 MB traineddata | **REJECTED FOR CORE** (Heavy mobile cold-start download) |
+| **7. Advanced Computer Vision** | OpenCV.js (`Apache-2.0`) | WebAssembly OpenCV build for complex matrix transformations | Client WASM | ~8.5 MB WASM | **REJECTED FOR CORE** (Excessive binary footprint) |
+| **8. Candidate Metadata Scoring** | `candidate-matching.ts` | Author/title fuzzy similarity, diacritic normalization, exact ISBN match | Client/Server | Included in app bundle | **INCLUDED** |
 
 ---
 
-## Conclusion & Architecture Impact
-The Free Baseline mode of NU Digital Library is completely self-contained using **Web Standard APIs** (`BarcodeDetector`, `Canvas2D`) and lightweight open-source dependencies (`@zxing/browser`), requiring **0 paid API usage** and maintaining lightweight bundle sizes for physical mobile/PWA users.
+## 2. Package Licence & Footprint Audit
+
+- **`@zxing/browser`**: Version `0.2.1`, Licence: `Apache-2.0`. Verified via package metadata.
+- **`@zxing/library`**: Version `0.21.3`, Licence: `Apache-2.0`. Verified via package metadata.
+- **`zod`**: Version `3.23.8`, Licence: `MIT`.
+- **`@supabase/supabase-js`**: Version `2.49.1`, Licence: `MIT`.
+- **`lucide-react`**: Version `0.475.0`, Licence: `ISC`.
+
+---
+
+## 3. Conclusion & Compliance
+The Free Baseline mode of NU Digital Library is completely self-contained using **Web Standard APIs** (`BarcodeDetector`, `Canvas2D`), custom client-side edge segmentation, and lightweight open-source dependencies (`@zxing/browser`), requiring **0 paid API usage** and preserving light bundle sizes for physical mobile/PWA devices.

@@ -10,8 +10,13 @@ if (typeof window === 'undefined' && !globalThis.WebSocket) {
 }
 
 export async function createClient() {
-  const cookieStore = await cookies();
   const env = getPublicEnv();
+  let cookieStore: any = null;
+  try {
+    cookieStore = await cookies();
+  } catch {
+    // Unit test context or non-RSC server context
+  }
 
   return supabaseCreateServerClient<Database>(
     env.NEXT_PUBLIC_SUPABASE_URL,
@@ -19,9 +24,10 @@ export async function createClient() {
     {
       cookies: {
         getAll() {
-          return cookieStore.getAll();
+          return cookieStore ? cookieStore.getAll() : [];
         },
         setAll(cookiesToSet) {
+          if (!cookieStore) return;
           try {
             cookiesToSet.forEach(({ name, value, options }) =>
               cookieStore.set(name, value, options)

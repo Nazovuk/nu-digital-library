@@ -11,13 +11,10 @@ import {
   Loader2,
   CheckCircle2,
   AlertCircle,
-  HelpCircle,
   Edit3,
   Trash2,
   Plus,
-  RotateCw,
   Info,
-  Layers,
   Sparkles,
 } from 'lucide-react';
 import { getDictionary, type Locale } from '@/lib/utils/i18n';
@@ -82,12 +79,15 @@ export default function BookshelfScanPage() {
           .eq('user_id', user.id);
 
         if (entries) {
-          const formatted = entries.map((e: any) => ({
-            id: e.id,
-            title: e.book.title,
-            authors: [],
-            isbn: e.book.primary_isbn || null,
-          }));
+          const formatted = entries.map((e: Record<string, unknown>) => {
+            const b = e.book as Record<string, string> | undefined;
+            return {
+              id: String(e.id),
+              title: b?.title || '',
+              authors: [],
+              isbn: b?.primary_isbn || null,
+            };
+          });
           setUserLibraryEntries(formatted);
         }
       }

@@ -65,3 +65,9 @@ CREATE TRIGGER set_user_provider_credentials_timestamp
   BEFORE UPDATE ON public.user_provider_credentials
   FOR EACH ROW
   EXECUTE FUNCTION update_user_provider_credentials_timestamp();
+
+-- Column-level permission restrictions
+REVOKE SELECT ON public.user_provider_credentials FROM authenticated, anon;
+GRANT SELECT (id, user_id, provider_id, key_version, masked_key, endpoint_url, preferred_model, enabled_capabilities, is_active, last_used_at, last_health_status, created_at, updated_at) ON public.user_provider_credentials TO authenticated;
+GRANT INSERT, UPDATE, DELETE ON public.user_provider_credentials TO authenticated;
+GRANT ALL ON public.user_provider_credentials TO service_role;

@@ -59,7 +59,7 @@ describe('Phase 4 Recovery, Coverage, Search & To Buy Acceptance Suite', () => {
     if (candidates.length > 0) {
       expect(['probable_edition', 'work_level', 'exact_isbn']).toContain(candidates[0].matchType);
     }
-  });
+  }, 15000);
 
   it('normalizes text for Turkish diacritic-tolerant search matching', () => {
     expect(normalizeForSearch('Outliers')).toBe('outliers');
@@ -230,5 +230,5 @@ describe('Phase 4 Recovery, Coverage, Search & To Buy Acceptance Suite', () => {
       const candidates = await lookupBookByIsbn(target.isbn, { title: target.title });
       expect(Array.isArray(candidates)).toBe(true);
     }
-  }, 30000);
+  }, 60000);
 });

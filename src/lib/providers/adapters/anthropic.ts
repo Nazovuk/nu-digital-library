@@ -39,7 +39,7 @@ export const ANTHROPIC_DESCRIPTOR: ProviderDescriptor = {
 export class AnthropicAdapter implements ProviderAdapter {
   descriptor = ANTHROPIC_DESCRIPTOR;
 
-  async healthCheck(apiKey?: string, _endpointUrl?: string, _modelId?: string): Promise<{ ok: boolean; message: string }> {
+  async healthCheck(apiKey?: string): Promise<{ ok: boolean; message: string }> {
     if (!apiKey || apiKey.trim() === '') {
       return { ok: false, message: 'Anthropic API key is required.' };
     }
@@ -111,7 +111,7 @@ export class AnthropicAdapter implements ProviderAdapter {
 
       const parsed = JSON.parse(cleanJson);
       const spines = Array.isArray(parsed.spines)
-        ? parsed.spines.map((s: any) => ({
+        ? parsed.spines.map((s: Record<string, unknown>) => ({
             spineId: String(s.spineId || 'spine-1'),
             proposedTitle: String(s.proposedTitle || ''),
             proposedAuthor: String(s.proposedAuthor || ''),

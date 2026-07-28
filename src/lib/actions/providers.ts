@@ -8,7 +8,7 @@
 
 import { revalidatePath } from 'next/cache';
 import { createServerClient } from '@/lib/supabase/server';
-import { encryptProviderSecret, decryptProviderSecret, maskApiKey } from '@/lib/security/encryption';
+import { encryptProviderSecret, maskApiKey } from '@/lib/security/encryption';
 import { getProviderAdapter, getProviderDescriptor } from '@/lib/providers/registry';
 import type { ProviderId } from '@/lib/providers/types';
 import { z } from 'zod';
@@ -64,18 +64,18 @@ export async function getConnectedProvidersMetadataAction(): Promise<MaskedProvi
 
   if (error || !data) return [];
 
-  return data.map((row: any) => ({
-    id: row.id,
+  return data.map((row: Record<string, unknown>) => ({
+    id: String(row.id),
     providerId: row.provider_id as ProviderId,
-    maskedKey: row.masked_key,
-    endpointUrl: row.endpoint_url,
-    preferredModel: row.preferred_model,
-    enabledCapabilities: row.enabled_capabilities || [],
-    isActive: row.is_active,
-    lastUsedAt: row.last_used_at,
-    lastHealthStatus: row.last_health_status,
-    createdAt: row.created_at,
-    updatedAt: row.updated_at,
+    maskedKey: String(row.masked_key),
+    endpointUrl: (row.endpoint_url as string) || null,
+    preferredModel: (row.preferred_model as string) || null,
+    enabledCapabilities: (row.enabled_capabilities as string[]) || [],
+    isActive: Boolean(row.is_active),
+    lastUsedAt: (row.last_used_at as string) || null,
+    lastHealthStatus: (row.last_health_status as string) || null,
+    createdAt: String(row.created_at),
+    updatedAt: String(row.updated_at),
   }));
 }
 
