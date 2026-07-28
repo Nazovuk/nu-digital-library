@@ -5,8 +5,8 @@
  */
 
 import { describe, it, expect } from 'vitest';
-import { parseDecodedBarcode, extractIsbnFromText } from '@/lib/services/books/barcode-parser';
-import { auditProviderConfiguration, lookupBookByIsbn } from '@/lib/services/books/provider';
+import { parseDecodedBarcode } from '@/lib/services/books/barcode-parser';
+import { auditProviderConfiguration } from '@/lib/services/books/provider';
 import { rankAndDeduplicateCandidates, normalizeTurkishText } from '@/lib/services/books/normalization';
 import type { BookCandidate } from '@/lib/services/books/types';
 
@@ -54,21 +54,41 @@ describe('Barcode Scanner & Provider Coverage Suite', () => {
         provider: 'open_library',
         providerId: 'ol1',
         title: 'Sample Work',
+        subtitle: null,
         authors: ['Author A'],
-        matchType: 'work_level',
-        confidence: 'low',
+        description: null,
+        publicationYear: 2020,
+        publishedDate: '2020',
+        publisher: 'Sample Publisher',
+        language: 'en',
+        isbn10: null,
         isbn13: '9781234567890',
         coverUrl: null,
+        editionKey: null,
+        sourceUrl: null,
+        confidence: 'low',
+        matchType: 'work_level',
+        matchReasons: ['Work match'],
       },
       {
         provider: 'google_books',
         providerId: 'gb1',
         title: 'Sample Work',
+        subtitle: null,
         authors: ['Author A'],
-        matchType: 'exact_isbn',
-        confidence: 'high',
+        description: null,
+        publicationYear: 2020,
+        publishedDate: '2020',
+        publisher: 'Sample Publisher',
+        language: 'en',
+        isbn10: null,
         isbn13: '9781234567890',
         coverUrl: 'https://books.google.com/cover.jpg',
+        editionKey: null,
+        sourceUrl: null,
+        confidence: 'high',
+        matchType: 'exact_isbn',
+        matchReasons: ['Exact ISBN match'],
       },
     ];
 
