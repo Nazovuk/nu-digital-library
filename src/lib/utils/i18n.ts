@@ -167,6 +167,9 @@ export interface Dictionary {
     scanBarcodeBadge: string;
     scanCoverTitle: string;
     scanCoverDesc: string;
+    scanBookshelfTitle: string;
+    scanBookshelfDesc: string;
+    scanBookshelfBadge: string;
     searchTitle: string;
     searchDesc: string;
     manualTitle: string;
@@ -213,6 +216,46 @@ export interface Dictionary {
     searchCandidatesButton: string;
     retake: string;
     noTextFound: string;
+  };
+  bookshelfScan: {
+    title: string;
+    instruction: string;
+    guidanceTitle: string;
+    guidanceRow: string;
+    guidanceParallel: string;
+    guidanceHeight: string;
+    guidanceLighting: string;
+    guidanceDistance: string;
+    btnStartScan: string;
+    btnUploadGallery: string;
+    btnRetake: string;
+    stagePreparing: string;
+    stageDetecting: string;
+    stageReading: string;
+    stageMatching: string;
+    stageReady: string;
+    unfinishedSessionNotice: string;
+    btnContinueSession: string;
+    btnDiscardSession: string;
+    reviewTitle: string;
+    reviewSubtitle: string;
+    statusReadyToAdd: string;
+    statusNeedsReview: string;
+    statusAlreadyInLibrary: string;
+    statusMultipleMatches: string;
+    statusUnresolved: string;
+    btnSelectAll: string;
+    btnDeselectAll: string;
+    btnBatchAdd: string;
+    btnBatchStatus: string;
+    btnAdjustSpine: string;
+    btnSplitSpine: string;
+    btnMergeSpine: string;
+    btnDeleteSpine: string;
+    btnAddManualSpine: string;
+    batchAddSuccess: string;
+    batchAddPartial: string;
+    noSpinesDetected: string;
   };
   search: {
     title: string;
@@ -430,6 +473,9 @@ export const dictionaries: Record<Locale, Dictionary> = {
       scanBarcodeBadge: 'Fastest',
       scanCoverTitle: 'Scan Book Cover',
       scanCoverDesc: 'Take a photo of the front cover to identify the book with OCR.',
+      scanBookshelfTitle: 'Scan Bookshelf',
+      scanBookshelfDesc: 'Photograph a shelf row of books to identify and add multiple books in one batch.',
+      scanBookshelfBadge: 'Batch Add',
       searchTitle: 'Search for a Book',
       searchDesc: 'Search by title, author, or ISBN in online catalog databases.',
       manualTitle: 'Enter Manually',
@@ -476,6 +522,46 @@ export const dictionaries: Record<Locale, Dictionary> = {
       searchCandidatesButton: 'Find Matching Books',
       retake: 'Retake Photo',
       noTextFound: 'No clear text could be detected from the cover image. Please enter the title to search.',
+    },
+    bookshelfScan: {
+      title: 'Scan Bookshelf',
+      instruction: 'Photograph a shelf row to identify multiple books at once.',
+      guidanceTitle: 'Photography Guidance',
+      guidanceRow: 'Photograph one shelf row at a time',
+      guidanceParallel: 'Keep phone parallel to the books',
+      guidanceHeight: 'Include full height of book spines',
+      guidanceLighting: 'Avoid glare and heavy shadows',
+      guidanceDistance: 'Move close enough for titles to be readable',
+      btnStartScan: 'Start Bookshelf Scan',
+      btnUploadGallery: 'Upload Shelf Photo',
+      btnRetake: 'Retake Photo',
+      stagePreparing: 'Preparing image...',
+      stageDetecting: 'Detecting book spines...',
+      stageReading: 'Reading spine text...',
+      stageMatching: 'Finding book matches...',
+      stageReady: 'Ready for Review',
+      unfinishedSessionNotice: 'You have an unfinished bookshelf scan.',
+      btnContinueSession: 'Continue Scan',
+      btnDiscardSession: 'Discard',
+      reviewTitle: 'Review Bookshelf Candidates',
+      reviewSubtitle: 'Review detected spines and select books to add in batch.',
+      statusReadyToAdd: 'Ready to Add',
+      statusNeedsReview: 'Needs Review',
+      statusAlreadyInLibrary: 'Already in Library',
+      statusMultipleMatches: 'Multiple Matches',
+      statusUnresolved: 'Unresolved',
+      btnSelectAll: 'Select High Confidence',
+      btnDeselectAll: 'Deselect All',
+      btnBatchAdd: 'Add Selected Books',
+      btnBatchStatus: 'Set Reading Status',
+      btnAdjustSpine: 'Adjust Spine',
+      btnSplitSpine: 'Split Region',
+      btnMergeSpine: 'Merge Region',
+      btnDeleteSpine: 'Remove Region',
+      btnAddManualSpine: 'Add Undetected Book',
+      batchAddSuccess: 'books added to your library!',
+      batchAddPartial: 'books added, duplicates skipped.',
+      noSpinesDetected: 'No book spines were detected. Try another photograph.',
     },
     search: {
       title: 'Search Catalog',
@@ -691,6 +777,9 @@ export const dictionaries: Record<Locale, Dictionary> = {
       scanBarcodeBadge: 'En Hızlı',
       scanCoverTitle: 'Kitap Kapağı Tara',
       scanCoverDesc: 'Ön kapağın fotoğrafını çekerek OCR ile kitabı tanımlayın.',
+      scanBookshelfTitle: 'Kitaplık Rafı Tara',
+      scanBookshelfDesc: 'Bir raf dolusu kitabın fotoğrafını çekerek birden fazla kitabı tek seferde tanımlayın ve ekleyin.',
+      scanBookshelfBadge: 'Toplu Ekle',
       searchTitle: 'Kitap Ara',
       searchDesc: 'Çevrimiçi katalog veritabanlarında başlık, yazar veya ISBN ile arayın.',
       manualTitle: 'Manuel Girin',
@@ -737,6 +826,46 @@ export const dictionaries: Record<Locale, Dictionary> = {
       searchCandidatesButton: 'Eşleşen Kitapları Bul',
       retake: 'Yeniden Çek',
       noTextFound: 'Kapak görselinden net bir metin okunamadı. Lütfen aramak istediğiniz başlığı girin.',
+    },
+    bookshelfScan: {
+      title: 'Kitaplık Rafı Tara',
+      instruction: 'Birden fazla kitabı tek seferde tanımlamak için bir kitaplık sırasının fotoğrafını çekin.',
+      guidanceTitle: 'Fotoğraf Çekim Rehberi',
+      guidanceRow: 'Her seferinde tek bir kitap raf sırasının fotoğrafını çekin',
+      guidanceParallel: 'Telefonu kitaplara paralel tutun',
+      guidanceHeight: 'Kitap sırtlarının tam yüksekliğini kareye dahil edin',
+      guidanceLighting: 'Parlama ve ağır gölgelerden kaçının',
+      guidanceDistance: 'Başlıklar okunabilecek kadar yakınlaşın',
+      btnStartScan: 'Kitaplık Taramasını Başlat',
+      btnUploadGallery: 'Raf Fotoğrafı Yükle',
+      btnRetake: 'Yeniden Çek',
+      stagePreparing: 'Görsel hazırlanıyor...',
+      stageDetecting: 'Kitap sırtları tespit ediliyor...',
+      stageReading: 'Sırt metinleri okunuyor...',
+      stageMatching: 'Katalog eşleşmeleri bulunuyor...',
+      stageReady: 'İncelemeye Hazır',
+      unfinishedSessionNotice: 'Tamamlanmamış bir kitaplık taramanız var.',
+      btnContinueSession: 'Taramaya Devam Et',
+      btnDiscardSession: 'Vazgeç',
+      reviewTitle: 'Tespit Edilen Kitapları İnceleyin',
+      reviewSubtitle: 'Tespit edilen kitap sırtlarını inceleyin ve toplu eklenecek kitapları seçin.',
+      statusReadyToAdd: 'Eklemeye Hazır',
+      statusNeedsReview: 'İnceleme Gerekli',
+      statusAlreadyInLibrary: 'Zaten Kütüphanede',
+      statusMultipleMatches: 'Birden Fazla Eşleşme',
+      statusUnresolved: 'Tanımlanamadı',
+      btnSelectAll: 'Yüksek Güvenilirlikleri Seç',
+      btnDeselectAll: 'Seçimi Temizle',
+      btnBatchAdd: 'Seçili Kitapları Ekle',
+      btnBatchStatus: 'Okuma Durumunu Ayarla',
+      btnAdjustSpine: 'Kitap Sırtını Düzenle',
+      btnSplitSpine: 'Bölgeyi Böl',
+      btnMergeSpine: 'Bölgeyi Birleştir',
+      btnDeleteSpine: 'Bölgeyi Kaldır',
+      btnAddManualSpine: 'Eksik Kitap Ekle',
+      batchAddSuccess: 'kitap kütüphanenize eklendi!',
+      batchAddPartial: 'kitap eklendi, mükerrer kitaplar atlandı.',
+      noSpinesDetected: 'Fotoğrafta kitap sırtı tespit edilemedi. Başka bir fotoğraf deneyin.',
     },
     search: {
       title: 'Katalogda Ara',

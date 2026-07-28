@@ -1,0 +1,121 @@
+/**
+ * Bookshelf Candidate Scoring & Duplicate Detection — NU Digital Library
+ * Enforces match scoring (0–100), author conflict penalties, and duplicate detection
+ * across existing user library entries and same-session spines.
+ */
+
+import { normalizeTurkishText } from '../books/normalization';
+import type { BookCandidate } from '../books/types';
+import type { BookshelfCandidate } from './types';
+
+/**
+ * Calculates a match score (0–100) comparing OCR extracted title/author against a BookCandidate.
+ * Rejects candidates if author conflicts.
+ */
+export function scoreCandidate(
+  detectedTitle: string,
+  detectedAuthor: string,
+  candidate: BookCandidate
+): number {
+  if (!detectedTitle.trim()) return 0;
+
+  const normDetTitle = normalizeTurkishText(detectedTitle);
+  const normCandTitle = normalizeTurkishText(candidate.title);
+
+  const normDetAuthor = normalizeTurkishText(detectedAuthor);
+  const normCandAuthor = candidate.authors.map(normalizeTurkishText).join(' ');
+
+  let titleScore = 0;
+  if (normCandTitle === normDetTitle) {
+    titleScore = 60;
+  } else if (normCandTitle.includes(normDetTitle) || normDetTitle.includes(normCandTitle)) {
+    titleScore = 45;
+  } else {
+    // Check word overlap
+    const detWords = normDetTitle.split(/\s+/).filter((w) => w.length > 2);
+    const candWords = normCandTitle.split(/\s+/).filter((w) => w.length > 2);
+    const matches = detWords.filter((w) => candWords.includes(w));
+    if (detWords.length > 0) {
+      titleScore = Math.round((matches.length / detWords.length) * 40);
+    }
+  }
+
+  let authorScore = 0;
+  if (normDetAuthor) {
+    if (normCandAuthor.includes(normDetAuthor) || normDetAuthor.includes(normCandAuthor)) {
+      authorScore = 30;
+    } else {
+      const detAuthWords = normDetAuthor.split(/\s+/).filter((w) => w.length > 2);
+      const candAuthWords = normCandAuthor.split(/\s+/).filter((w) => w.length > 2);
+      const authMatches = detAuthWords.filter((w) => candAuthWords.includes(w));
+      if (authMatches.length > 0) {
+        authorScore = 20;
+      } else {
+        // Author conflict! Penalize score severely.
+        titleScore = Math.max(0, titleScore - 35);
+      }
+    }
+  }
+
+  // Bonus for exact_isbn or exact_internal match types
+  let bonus = 0;
+  if (candidate.matchType === 'exact_isbn') bonus += 10;
+  if (candidate.provider === 'internal_catalog') bonus += 15;
+
+  return Math.min(100, Math.max(0, titleScore + authorScore + bonus));
+}
+
+/**
+ * Checks for duplicates against user's existing library entries and same-session spines.
+ */
+export function checkSpineDuplicates(
+  spineTitle: string,
+  spineAuthor: string,
+  spineIsbn: string | null | undefined,
+  existingUserLibrary: { title: string; authors: string[]; isbn: string | null; id: string }[],
+  sessionOtherSpines: { id: string; title: string; author: string; isbn: string | null }[]
+): { isDuplicate: boolean; warning: string | null; existingEntryId: string | null } {
+  const normTitle = normalizeTurkishText(spineTitle);
+  const normAuthor = normalizeTurkishText(spineAuthor);
+
+  // 1. Check against user's existing library
+  for (const entry of existingUserLibrary) {
+    if (spineIsbn && entry.isbn && spineIsbn === entry.isbn) {
+      return {
+        isDuplicate: true,
+        warning: `Already in your library (Matching ISBN ${spineIsbn})`,
+        existingEntryId: entry.id,
+      };
+    }
+    const entryTitle = normalizeTurkishText(entry.title);
+    const entryAuth = entry.authors.map(normalizeTurkishText).join(' ');
+    if (entryTitle === normTitle && (normAuthor === '' || entryAuth.includes(normAuthor))) {
+      return {
+        isDuplicate: true,
+        warning: `Already in your library ("${entry.title}")`,
+        existingEntryId: entry.id,
+      };
+    }
+  }
+
+  // 2. Check against same-session other spines
+  for (const other of sessionOtherSpines) {
+    if (spineIsbn && other.isbn && spineIsbn === other.isbn) {
+      return {
+        isDuplicate: true,
+        warning: `Duplicate in this scan session (Same ISBN ${spineIsbn})`,
+        existingEntryId: null,
+      };
+    }
+    const otherTitle = normalizeTurkishText(other.title);
+    if (otherTitle.length > 3 && otherTitle === normTitle) {
+      return {
+        isDuplicate: true,
+        warning: `Duplicate in this scan session ("${other.title}")`,
+        existingEntryId: null,
+      };
+    }
+  }
+
+  return { isDuplicate: false, warning: null, existingEntryId: null };
+}

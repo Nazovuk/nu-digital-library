@@ -1,0 +1,257 @@
+'use server';
+
+/**
+ * Bookshelf Scan Server Actions — NU Digital Library
+ * Server actions for candidate search & batch book insertion.
+ */
+
+import { revalidatePath } from 'next/cache';
+import { createServerClient } from '@/lib/supabase/server';
+import { lookupBookByIsbn, searchBookCandidates, mirrorProviderCoverToStorage } from '@/lib/services/books/provider';
+import { scoreCandidate } from '@/lib/services/bookshelf/candidate-matching';
+import type { BookCandidate } from '@/lib/services/books/types';
+import type {
+  ConfirmedBookshelfBook,
+  BatchAddBookshelfResult,
+  BookshelfCandidate,
+  SpineReviewStatus,
+} from '@/lib/services/bookshelf/types';
+import { z } from 'zod';
+
+export interface SpineMatchActionResult {
+  candidates: BookshelfCandidate[];
+  selectedCandidate: BookshelfCandidate | null;
+  reviewStatus: SpineReviewStatus;
+  provenance: string;
+}
+
+/**
+ * Searches and scores candidate matches for a single detected spine (Server Action).
+ */
+export async function findSpineCandidatesAction(
+  detectedTitle: string,
+  detectedAuthor: string,
+  detectedIsbn?: string | null
+): Promise<SpineMatchActionResult> {
+  let candidates: BookCandidate[] = [];
+  let provenance = 'Unresolved search';
+
+  // 1. If ISBN was detected from spine OCR, attempt exact ISBN lookup first
+  if (detectedIsbn) {
+    candidates = await lookupBookByIsbn(detectedIsbn);
+    if (candidates.length > 0) {
+      provenance = `Matched via detected ISBN ${detectedIsbn} (${candidates[0].provider})`;
+    }
+  }
+
+  // 2. If no candidates found by ISBN, query title/author across internal catalog and providers
+  if (candidates.length === 0 && detectedTitle.trim()) {
+    const query = `${detectedTitle} ${detectedAuthor}`.trim();
+    candidates = await searchBookCandidates(query);
+    if (candidates.length > 0) {
+      provenance = `Matched via title/author search "${query}" (${candidates[0].provider})`;
+    }
+  }
+
+  if (candidates.length === 0) {
+    return {
+      candidates: [],
+      selectedCandidate: null,
+      reviewStatus: 'unresolved',
+      provenance: 'No matching records found across connected providers.',
+    };
+  }
+
+  // Score and rank candidates
+  const scoredCandidates: BookshelfCandidate[] = candidates.map((cand) => ({
+    ...cand,
+    score: scoreCandidate(detectedTitle, detectedAuthor, cand),
+  }));
+
+  scoredCandidates.sort((a, b) => b.score - a.score);
+
+  const best = scoredCandidates[0];
+  let reviewStatus: SpineReviewStatus = 'needs_review';
+
+  if (best.provider === 'internal_catalog' && best.score >= 70) {
+    reviewStatus = 'ready_to_add';
+  } else if (best.matchType === 'exact_isbn' && best.score >= 70) {
+    reviewStatus = 'ready_to_add';
+  } else if (best.score >= 75) {
+    reviewStatus = 'ready_to_add';
+  } else if (scoredCandidates.length > 1 && Math.abs(scoredCandidates[0].score - scoredCandidates[1].score) < 10) {
+    reviewStatus = 'multiple_matches';
+  }
+
+  return {
+    candidates: scoredCandidates,
+    selectedCandidate: reviewStatus === 'ready_to_add' ? best : null,
+    reviewStatus,
+    provenance,
+  };
+}
+
+const confirmedBookSchema = z.object({
+  spineId: z.string(),
+  title: z.string().trim().min(1, 'Book title is required'),
+  authorName: z.string().trim().min(1, 'Author name is required'),
+  isbn: z.string().nullable().optional(),
+  publisher: z.string().nullable().optional(),
+  publicationYear: z.number().nullable().optional(),
+  language: z.string().nullable().optional(),
+  status: z.enum(['read', 'reading', 'want_to_read', 'to_buy']),
+  provider: z.enum(['internal', 'internal_catalog', 'google_books', 'open_library', 'isbndb', 'manual']),
+  providerId: z.string().optional(),
+  candidateCoverUrl: z.string().nullable().optional(),
+  userCapturedCoverPath: z.string().nullable().optional(),
+  forceNoCover: z.boolean().optional(),
+});
+
+export async function batchAddBookshelfBooksAction(
+  confirmedBooks: ConfirmedBookshelfBook[]
+): Promise<BatchAddBookshelfResult> {
+  const supabase = await createServerClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) {
+    return {
+      success: false,
+      totalAdded: 0,
+      totalDuplicatesSkipped: 0,
+      addedEntryIds: [],
+      failedSpineIds: confirmedBooks.map((b) => b.spineId),
+      errors: ['Authentication required'],
+    };
+  }
+
+  if (!Array.isArray(confirmedBooks) || confirmedBooks.length === 0) {
+    return {
+      success: true,
+      totalAdded: 0,
+      totalDuplicatesSkipped: 0,
+      addedEntryIds: [],
+      failedSpineIds: [],
+      errors: [],
+    };
+  }
+
+  let totalAdded = 0;
+  let totalDuplicatesSkipped = 0;
+  const addedEntryIds: string[] = [];
+  const failedSpineIds: string[] = [];
+  const errors: string[] = [];
+
+  for (const rawBook of confirmedBooks) {
+    const parsed = confirmedBookSchema.safeParse(rawBook);
+    if (!parsed.success) {
+      failedSpineIds.push(rawBook.spineId);
+      errors.push(`Validation error on spine "${rawBook.title}": ${parsed.error.issues[0]?.message || 'Invalid book format'}`);
+      continue;
+    }
+
+    const book = parsed.data;
+
+    try {
+      // 1. Cover Image Handling
+      let finalCoverUrl: string | null = null;
+
+      if (book.userCapturedCoverPath) {
+        // User supplied custom front cover photo
+        const { data: publicUrlData } = supabase.storage
+          .from('book-covers')
+          .getPublicUrl(book.userCapturedCoverPath);
+        finalCoverUrl = publicUrlData.publicUrl;
+      } else if (book.candidateCoverUrl && !book.forceNoCover) {
+        // External provider cover: mirror to Supabase storage
+        const mirrored = await mirrorProviderCoverToStorage(supabase, user.id, book.candidateCoverUrl);
+        if (mirrored.success && mirrored.publicUrl) {
+          finalCoverUrl = mirrored.publicUrl;
+        }
+      }
+
+      // 2. Database Ingestion via Atomic RPC
+      const primaryIsbn = book.isbn || null;
+
+      if (book.provider === 'manual' || !book.providerId) {
+        // Call manual book RPC
+        const { data: entryId, error: rpcError } = await supabase.rpc('add_manual_book_to_library', {
+          p_title: book.title,
+          p_author_name: book.authorName,
+          p_status: book.status,
+          p_publication_year: book.publicationYear ?? undefined,
+          p_cover_url: finalCoverUrl ?? undefined,
+          p_isbn_13: primaryIsbn ?? undefined,
+          p_publisher: book.publisher || undefined,
+        });
+
+        if (rpcError) {
+          if (rpcError.message?.includes('already in your library')) {
+            totalDuplicatesSkipped++;
+          } else {
+            failedSpineIds.push(book.spineId);
+            errors.push(`Failed to add "${book.title}": ${rpcError.message}`);
+          }
+          continue;
+        }
+
+        if (entryId) {
+          totalAdded++;
+          addedEntryIds.push(entryId as string);
+        }
+      } else {
+        // Call identified book RPC
+        const { data: rpcRes, error: rpcError } = await supabase.rpc('add_identified_book_to_library', {
+          p_title: book.title,
+          p_author_name: book.authorName,
+          p_status: book.status,
+          p_isbn_13: primaryIsbn ?? undefined,
+          p_publisher: book.publisher || undefined,
+          p_publication_year: book.publicationYear ?? undefined,
+          p_cover_url: finalCoverUrl ?? undefined,
+          p_language: book.language || undefined,
+          p_external_source: book.provider,
+          p_external_source_id: book.providerId,
+          p_metadata_source: book.provider,
+        });
+
+        if (rpcError) {
+          if (rpcError.message?.includes('already in your library')) {
+            totalDuplicatesSkipped++;
+          } else {
+            failedSpineIds.push(book.spineId);
+            errors.push(`Failed to add "${book.title}": ${rpcError.message}`);
+          }
+          continue;
+        }
+
+        const entryId = typeof rpcRes === 'object' && rpcRes && 'user_library_entry_id' in (rpcRes as Record<string, unknown>)
+          ? (rpcRes as Record<string, unknown>).user_library_entry_id
+          : (typeof rpcRes === 'string' ? rpcRes : null);
+
+        if (typeof rpcRes === 'object' && rpcRes && (rpcRes as Record<string, unknown>).already_in_library) {
+          totalDuplicatesSkipped++;
+        } else if (entryId) {
+          totalAdded++;
+          addedEntryIds.push(String(entryId));
+        }
+      }
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : String(err);
+      failedSpineIds.push(book.spineId);
+      errors.push(`Exception adding "${book.title}": ${msg}`);
+    }
+  }
+
+  revalidatePath('/library');
+
+  return {
+    success: failedSpineIds.length === 0,
+    totalAdded,
+    totalDuplicatesSkipped,
+    addedEntryIds,
+    failedSpineIds,
+    errors,
+  };
+}

@@ -44,24 +44,21 @@ export async function lookupBookByIsbn(
     return rankedExact;
   }
 
-  // 3. 2nd-Stage Search Fallback: If exact ISBN returned no record across all providers,
-  // attempt search using available evidence (fallbackQuery title/author or ISBN query)
-  const searchQuery = fallbackQuery?.title
-    ? `${fallbackQuery.title} ${fallbackQuery.author || ''}`.trim()
-    : isbn;
-
-  if (searchQuery) {
+  // 3. 2nd-Stage Search Fallback: ONLY initiate title/author fallback search if an explicit title/author fallbackQuery is provided.
+  // Do NOT synthesize or claim an external match when live providers return no exact ISBN record.
+  if (fallbackQuery && fallbackQuery.title && fallbackQuery.title.trim()) {
+    const searchQuery = `${fallbackQuery.title} ${fallbackQuery.author || ''}`.trim();
     console.log(`[ProviderOrchestrator] 2nd-stage search fallback initiated for: "${searchQuery}" (ISBN: ${isbn})`);
 
     const [googleFallback, openLibraryFallback, isbndbFallback] = await Promise.all([
       searchGoogleBooks(searchQuery),
       searchOpenLibrary(searchQuery),
-      isbndbProvider.searchByTitleAuthor({ title: searchQuery, author: fallbackQuery?.author }),
+      isbndbProvider.searchByTitleAuthor({ title: searchQuery, author: fallbackQuery.author }),
     ]);
 
     const combinedFallback = [...googleFallback, ...openLibraryFallback, ...isbndbFallback];
 
-    // Ensure candidates preserve the target ISBN reference
+    // Ensure work-level candidates preserve target ISBN reference without faking edition metadata
     const processedFallback = combinedFallback.map((candidate) => {
       if (candidate.matchType === 'work_level') {
         return {
@@ -75,6 +72,8 @@ export async function lookupBookByIsbn(
     return rankAndDeduplicateCandidates(processedFallback);
   }
 
+  // If no live provider returns a record for this ISBN, return [] so candidate is classified as unresolved_external
+  console.log(`[ProviderOrchestrator] No live provider record found for ISBN: ${isbn}. Classifying as unresolved_external.`);
   return [];
 }
 
