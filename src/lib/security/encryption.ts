@@ -88,8 +88,11 @@ export function decryptProviderSecret(
   encryptedHex: string,
   ivHex: string,
   tagHex: string,
-  _keyVersion?: string
+  keyVersion?: string
 ): string {
+  if (keyVersion) {
+    // Reserved for key rotation version matching
+  }
   const { keyBuffer } = getProviderEncryptionConfig();
 
   if (!encryptedHex || !ivHex || !tagHex) {

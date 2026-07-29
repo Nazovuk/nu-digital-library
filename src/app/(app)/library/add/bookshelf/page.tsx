@@ -108,7 +108,7 @@ export default function BookshelfScanPage() {
     }
   }, [session]);
 
-  const handleStartNewSession = () => {
+  const _handleStartNewSession = () => {
     clearBookshelfSession();
     setHasUnfinishedSession(false);
     setSession({

@@ -6,7 +6,6 @@
 
 import { normalizeTurkishText } from '../books/normalization';
 import type { BookCandidate } from '../books/types';
-import type { BookshelfCandidate } from './types';
 
 /**
  * Calculates a match score (0–100) comparing OCR extracted title/author against a BookCandidate.

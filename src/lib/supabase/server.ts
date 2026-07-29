@@ -11,7 +11,7 @@ if (typeof window === 'undefined' && !globalThis.WebSocket) {
 
 export async function createClient() {
   const env = getPublicEnv();
-  let cookieStore: any = null;
+  let cookieStore: Awaited<ReturnType<typeof cookies>> | null = null;
   try {
     cookieStore = await cookies();
   } catch {
