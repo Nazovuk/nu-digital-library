@@ -24,6 +24,7 @@ import { recognizeSpineText } from '@/lib/services/bookshelf/spine-ocr';
 import { checkSpineDuplicates } from '@/lib/services/bookshelf/candidate-matching';
 import { saveBookshelfSession, loadBookshelfSession, clearBookshelfSession } from '@/lib/services/bookshelf/session-store';
 import { batchAddBookshelfBooksAction, findSpineCandidatesAction, enhanceUnresolvedSpinesAction } from '@/lib/actions/bookshelf';
+import { getConnectedProvidersMetadataAction } from '@/lib/actions/providers';
 import type {
   BookshelfScanSession,
   DetectedSpine,
@@ -39,6 +40,7 @@ export default function BookshelfScanPage() {
 
   const [session, setSession] = useState<BookshelfScanSession | null>(null);
   const [hasUnfinishedSession, setHasUnfinishedSession] = useState(false);
+  const [hasVisionProvider, setHasVisionProvider] = useState(false);
 
   const [userLibraryEntries, setUserLibraryEntries] = useState<
     { id: string; title: string; authors: string[]; isbn: string | null }[]
@@ -66,7 +68,18 @@ export default function BookshelfScanPage() {
         }
       }
 
-      // 2. Fetch existing user library for duplicate detection
+      // 2. Check for active connected vision AI provider
+      try {
+        const creds = await getConnectedProvidersMetadataAction();
+        const activeVision = creds.some(
+          (c) => c.isActive && (c.providerId === 'openai' || c.providerId === 'gemini' || c.providerId === 'anthropic' || c.enabledCapabilities.includes('vision.bookshelf'))
+        );
+        setHasVisionProvider(activeVision);
+      } catch {
+        setHasVisionProvider(false);
+      }
+
+      // 3. Fetch existing user library for duplicate detection
       const supabase = createBrowserClient();
       const {
         data: { user },
@@ -92,7 +105,7 @@ export default function BookshelfScanPage() {
         }
       }
 
-      // 3. Check for unfinished scan session
+      // 4. Check for unfinished scan session
       const savedSession = loadBookshelfSession();
       if (savedSession && savedSession.spines.length > 0 && savedSession.stage !== 'completed') {
         setHasUnfinishedSession(true);
@@ -108,7 +121,7 @@ export default function BookshelfScanPage() {
     }
   }, [session]);
 
-  const _handleStartNewSession = () => {
+  const handleStartNewSession = () => {
     clearBookshelfSession();
     setHasUnfinishedSession(false);
     setSession({
@@ -258,7 +271,7 @@ export default function BookshelfScanPage() {
     if (!session) return;
     const updatedSpines = session.spines.map((spine) => ({
       ...spine,
-      isSelectedForBatch: spine.reviewStatus === 'ready_to_add' || spine.reviewStatus === 'needs_review',
+      isSelectedForBatch: spine.reviewStatus === 'ready_to_add' && spine.selectedCandidate !== null,
     }));
     setSession({ ...session, spines: updatedSpines });
   };
@@ -615,13 +628,23 @@ export default function BookshelfScanPage() {
                   <Plus className="w-3.5 h-3.5 text-amber-400" />
                   <span>{dict.bookshelfScan.btnAddManualSpine}</span>
                 </button>
-                <button
-                  onClick={handleEnhanceWithAi}
-                  className="px-3 py-1.5 bg-amber-500/10 hover:bg-amber-500/20 text-xs font-medium text-amber-400 rounded-xl border border-amber-500/30 transition-colors flex items-center gap-1 cursor-pointer"
-                >
-                  <Sparkles className="w-3.5 h-3.5" />
-                  <span>{dict.bookshelfScan.btnEnhanceWithAi}</span>
-                </button>
+                {hasVisionProvider ? (
+                  <button
+                    onClick={handleEnhanceWithAi}
+                    className="px-3 py-1.5 bg-amber-500/10 hover:bg-amber-500/20 text-xs font-medium text-amber-400 rounded-xl border border-amber-500/30 transition-colors flex items-center gap-1 cursor-pointer"
+                  >
+                    <Sparkles className="w-3.5 h-3.5" />
+                    <span>{dict.bookshelfScan.btnEnhanceWithAi}</span>
+                  </button>
+                ) : (
+                  <Link
+                    href="/profile/providers"
+                    className="text-xs text-slate-400 hover:text-amber-400 transition-colors underline flex items-center gap-1 px-2 py-1"
+                  >
+                    <Sparkles className="w-3.5 h-3.5 text-amber-500/70" />
+                    <span>Connect an AI provider to improve unresolved matches</span>
+                  </Link>
+                )}
               </div>
             </div>
 
@@ -662,6 +685,38 @@ export default function BookshelfScanPage() {
               </button>
             </div>
           </div>
+
+          {/* Scan Quality Summary Banner */}
+          {session.spines.length > 0 && (
+            <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs text-slate-300">
+              <div className="flex flex-wrap items-center gap-3">
+                <span className="font-semibold text-white">Scan Quality Summary:</span>
+                <span className="px-2 py-0.5 rounded bg-slate-800 text-slate-300 font-medium">
+                  {session.spines.length} Spines Detected
+                </span>
+                <span className="px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 font-medium">
+                  {session.spines.filter((s) => s.reviewStatus === 'ready_to_add').length} High Confidence
+                </span>
+                <span className="px-2 py-0.5 rounded bg-slate-800 text-slate-400 font-medium">
+                  {session.spines.filter((s) => s.reviewStatus === 'unresolved').length} Unreadable / Unresolved
+                </span>
+                {session.spines.filter((s) => s.reviewStatus === 'needs_review' || s.reviewStatus === 'multiple_matches').length > 0 && (
+                  <span className="px-2 py-0.5 rounded bg-amber-500/10 text-amber-400 border border-amber-500/30 font-medium">
+                    {session.spines.filter((s) => s.reviewStatus === 'needs_review' || s.reviewStatus === 'multiple_matches').length} Needs Review
+                  </span>
+                )}
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={handleStartNewSession}
+                  className="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-xl text-xs font-medium transition-colors flex items-center gap-1 cursor-pointer"
+                >
+                  <Camera className="w-3.5 h-3.5 text-amber-400" />
+                  <span>Retake Photo</span>
+                </button>
+              </div>
+            </div>
+          )}
 
           {/* Batch Notice Toast */}
           {batchNotice && (

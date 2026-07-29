@@ -18,6 +18,7 @@ import type {
 } from '@/lib/services/bookshelf/types';
 import { z } from 'zod';
 
+import { isSearchableBookText } from '@/lib/services/books/normalization';
 import { decryptProviderSecret } from '@/lib/security/encryption';
 import { getProviderAdapter } from '@/lib/providers/registry';
 import type { ProviderId } from '@/lib/providers/types';
@@ -61,12 +62,23 @@ export async function findSpineCandidatesAction(
     }
   }
 
-  // 2. If no candidates found by ISBN, query title/author across internal catalog and providers
-  if (candidates.length === 0 && detectedTitle.trim()) {
+  // 2. Strict Query Quality Gate: Do not query metadata providers if OCR text is unsearchable
+  const isSearchable = isSearchableBookText(detectedTitle);
+
+  if (candidates.length === 0) {
+    if (!isSearchable && !detectedIsbn) {
+      return {
+        candidates: [],
+        selectedCandidate: null,
+        reviewStatus: 'unresolved',
+        provenance: 'No reliable spine text detected',
+      };
+    }
+
     const query = `${detectedTitle} ${detectedAuthor}`.trim();
     candidates = await searchBookCandidates(query);
     if (candidates.length > 0) {
-      provenance = `Matched via title/author search "${query}" (${candidates[0].provider})`;
+      provenance = `Searched providers for "${query}"`;
     }
   }
 
@@ -75,29 +87,47 @@ export async function findSpineCandidatesAction(
       candidates: [],
       selectedCandidate: null,
       reviewStatus: 'unresolved',
-      provenance: 'No matching records found across connected providers.',
+      provenance: 'No trustworthy metadata match found across providers',
     };
   }
 
   // Score and rank candidates
-  const scoredCandidates: BookshelfCandidate[] = candidates.map((cand) => ({
-    ...cand,
-    score: scoreCandidate(detectedTitle, detectedAuthor, cand),
-  }));
+  const scoredCandidates: BookshelfCandidate[] = candidates
+    .map((cand) => ({
+      ...cand,
+      score: scoreCandidate(detectedTitle, detectedAuthor, cand),
+    }))
+    .filter((cand) => cand.score >= 60 || cand.matchType === 'exact_isbn');
 
   scoredCandidates.sort((a, b) => b.score - a.score);
+
+  if (scoredCandidates.length === 0) {
+    return {
+      candidates: [],
+      selectedCandidate: null,
+      reviewStatus: 'unresolved',
+      provenance: 'No trustworthy metadata match found across providers',
+    };
+  }
 
   const best = scoredCandidates[0];
   let reviewStatus: SpineReviewStatus = 'needs_review';
 
-  if (best.provider === 'internal_catalog' && best.score >= 70) {
+  if (best.provider === 'internal_catalog' && best.score >= 75) {
     reviewStatus = 'ready_to_add';
+    provenance = `Matched via Internal Catalogue ("${best.title}")`;
   } else if (best.matchType === 'exact_isbn' && best.score >= 70) {
     reviewStatus = 'ready_to_add';
-  } else if (best.score >= 75) {
+    provenance = `Matched via exact ISBN ${best.isbn13 || ''}`;
+  } else if (best.score >= 80) {
     reviewStatus = 'ready_to_add';
-  } else if (scoredCandidates.length > 1 && Math.abs(scoredCandidates[0].score - scoredCandidates[1].score) < 10) {
+    provenance = `Matched via ${best.provider} (${best.score}% confidence)`;
+  } else if (scoredCandidates.length >= 2 && Math.abs(scoredCandidates[0].score - scoredCandidates[1].score) < 15) {
     reviewStatus = 'multiple_matches';
+    provenance = `Multiple candidate matches found (${scoredCandidates.length} candidates)`;
+  } else {
+    reviewStatus = 'needs_review';
+    provenance = `Possible candidate match found (${best.score}% confidence)`;
   }
 
   return {

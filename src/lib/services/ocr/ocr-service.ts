@@ -2,7 +2,6 @@
  * Browser-side Tesseract.js OCR Runner & Line Heuristics — NU Digital Library
  */
 
-import { createWorker } from 'tesseract.js';
 import type { Locale } from '@/lib/utils/i18n';
 
 export interface OcrTextResult {
@@ -73,29 +72,54 @@ export function extractTitleAuthorHeuristics(lines: string[]): {
 
 /**
  * Runs Tesseract.js Web Worker on a preprocessed Blob or File.
+ * Uses dynamic import so initial app bundle size is not penalized.
+ * Supports combined Turkish ('tur') and English ('eng') languages.
  */
 export async function recognizeCoverText(
   imageBlob: Blob,
-  locale: Locale = 'en',
+  _locale: Locale = 'en',
   onProgress?: (progress: number, status: string) => void
 ): Promise<OcrTextResult> {
-  const lang = locale === 'tr' ? 'tur' : 'eng';
-
-  const worker = await createWorker(lang);
-
   if (onProgress) {
-    onProgress(0.2, 'Initializing OCR worker...');
+    onProgress(0.1, 'Loading OCR engine...');
   }
 
+  let worker;
   try {
+    const { createWorker } = await import('tesseract.js');
+    if (onProgress) onProgress(0.3, 'Initializing Turkish & English OCR models...');
+
+    // Load combined Turkish and English language models
+    try {
+      worker = await createWorker(['tur', 'eng']);
+    } catch {
+      worker = await createWorker('eng');
+    }
+
+    if (onProgress) onProgress(0.6, 'Analyzing spine image...');
     const ret = await worker.recognize(imageBlob);
     await worker.terminate();
 
+    // Filter low confidence words (< 35) to eliminate OCR symbol noise
+    const rawData = ret.data as unknown as { text?: string; confidence?: number; words?: Array<{ text: string; confidence: number }> };
+    const validWords = (rawData.words || [])
+      .filter((w: { confidence: number; text: string }) => w.confidence >= 35 && w.text.trim().length > 0)
+      .map((w: { confidence: number; text: string }) => w.text.trim());
+
     const rawText = ret.data.text || '';
-    const lines = rawText
+
+    // Reconstruct lines from high-confidence words if available, else raw lines
+    let lines = rawText
       .split(/\r?\n/)
       .map((l) => l.trim())
       .filter(Boolean);
+
+    if (validWords.length > 0) {
+      const cleanLine = validWords.join(' ');
+      if (cleanLine.length >= 3) {
+        lines = [cleanLine, ...lines.filter((l) => l !== cleanLine)];
+      }
+    }
 
     const confidence = ret.data.confidence || 0;
     const { suggestedTitle, suggestedAuthor } = extractTitleAuthorHeuristics(lines);
@@ -108,9 +132,21 @@ export async function recognizeCoverText(
       confidence,
     };
   } catch (error: unknown) {
-    await worker.terminate();
+    if (worker) {
+      try {
+        await worker.terminate();
+      } catch {
+        // Safe catch
+      }
+    }
     const msg = error instanceof Error ? error.message : String(error);
-    console.error('[OCR] Worker error:', msg);
-    throw new Error('Failed to extract text from cover image');
+    console.warn('[OCR] Worker warning:', msg);
+    return {
+      rawText: '',
+      lines: [],
+      suggestedTitle: null,
+      suggestedAuthor: null,
+      confidence: 0,
+    };
   }
 }

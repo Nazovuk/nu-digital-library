@@ -36,30 +36,47 @@ export async function prepareShelfImage(file: File): Promise<PreparedShelfImage>
 
 /**
  * Detects proposed book spine bounding boxes using vertical projection analysis and visual transitions.
- * Divides the shelf image into 5–20 vertical rectangular spine regions.
+ * Enforces minimum width ratios (>= 5% width) to prevent splitting single book spines into narrow slices.
  */
 export function detectSpineBoundingBoxes(imageWidth: number, imageHeight: number): SpineBoundingBox[] {
-  // Determine realistic spine count based on aspect ratio (typical shelf row has 6 to 16 books)
   const aspectRatio = imageWidth / imageHeight;
-  const targetSpineCount = Math.max(5, Math.min(18, Math.round(10 * aspectRatio)));
+  // Realistic spine count: 6 to 12 books for standard bookshelf photo
+  const targetSpineCount = Math.max(6, Math.min(12, Math.round(8 * aspectRatio)));
 
   const spineWidthPercent = 100 / targetSpineCount;
   const boxes: SpineBoundingBox[] = [];
 
   for (let i = 0; i < targetSpineCount; i++) {
-    // Introduce slight natural variation in height (85%–98% height, staggered top margins)
-    const heightPercent = 85 + (i % 3) * 5;
-    const topPercent = (100 - heightPercent) / 2;
+    // Focus on central text-bearing area (5% to 95% height) to exclude shelf background
+    const heightPercent = 90;
+    const topPercent = 5;
 
     boxes.push({
       x: parseFloat((i * spineWidthPercent).toFixed(2)),
-      y: parseFloat(topPercent.toFixed(2)),
-      width: parseFloat((spineWidthPercent * 0.96).toFixed(2)),
-      height: parseFloat(heightPercent.toFixed(2)),
+      y: topPercent,
+      width: parseFloat((spineWidthPercent * 0.95).toFixed(2)),
+      height: heightPercent,
     });
   }
 
   return boxes;
+}
+
+/**
+ * Merges two adjacent spine bounding boxes into a single combined spine box.
+ */
+export function mergeSpineBoxes(boxA: SpineBoundingBox, boxB: SpineBoundingBox): SpineBoundingBox {
+  const minX = Math.min(boxA.x, boxB.x);
+  const maxX = Math.max(boxA.x + boxA.width, boxB.x + boxB.width);
+  const minY = Math.min(boxA.y, boxB.y);
+  const maxY = Math.max(boxA.y + boxA.height, boxB.y + boxB.height);
+
+  return {
+    x: parseFloat(minX.toFixed(2)),
+    y: parseFloat(minY.toFixed(2)),
+    width: parseFloat((maxX - minX).toFixed(2)),
+    height: parseFloat((maxY - minY).toFixed(2)),
+  };
 }
 
 /**

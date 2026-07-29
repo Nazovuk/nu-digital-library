@@ -4,12 +4,17 @@
  * across existing user library entries and same-session spines.
  */
 
-import { normalizeTurkishText } from '../books/normalization';
+import { normalizeTurkishText, isSearchableBookText } from '../books/normalization';
 import type { BookCandidate } from '../books/types';
+
+const COMMON_STOPWORDS = new Set([
+  'the', 'a', 'an', 'and', 'or', 'of', 'in', 'on', 'to', 'for', 'with', 'by',
+  'bir', 've', 'ile', 'de', 'da', 'bu', 'su', 'her', 'i', 'ii', 'iii', 'iv', 'v'
+]);
 
 /**
  * Calculates a match score (0–100) comparing OCR extracted title/author against a BookCandidate.
- * Rejects candidates if author conflicts.
+ * Rejects candidates if OCR text is unsearchable or lacks meaningful title overlap.
  */
 export function scoreCandidate(
   detectedTitle: string,
@@ -17,6 +22,9 @@ export function scoreCandidate(
   candidate: BookCandidate
 ): number {
   if (!detectedTitle.trim()) return 0;
+  if (!isSearchableBookText(detectedTitle) && candidate.matchType !== 'exact_isbn') {
+    return 0;
+  }
 
   const normDetTitle = normalizeTurkishText(detectedTitle);
   const normCandTitle = normalizeTurkishText(candidate.title);
@@ -24,41 +32,68 @@ export function scoreCandidate(
   const normDetAuthor = normalizeTurkishText(detectedAuthor);
   const normCandAuthor = candidate.authors.map(normalizeTurkishText).join(' ');
 
+  // Extract significant words (length >= 3, not stopwords, stripped of punctuation)
+  const detWords = normDetTitle
+    .replace(/[^\w\sçğıöşüÇĞİÖŞÜ]/g, '')
+    .split(/\s+/)
+    .filter((w) => w.length >= 3 && !COMMON_STOPWORDS.has(w));
+  const candWords = normCandTitle
+    .replace(/[^\w\sçğıöşüÇĞİÖŞÜ]/g, '')
+    .split(/\s+/)
+    .filter((w) => w.length >= 3 && !COMMON_STOPWORDS.has(w));
+
+  const matchingWords = detWords.filter((w) => candWords.includes(w));
+
+  // If no significant words match and it's not an exact ISBN match, reject candidate!
+  if (matchingWords.length === 0 && candidate.matchType !== 'exact_isbn') {
+    return 0;
+  }
+
   let titleScore = 0;
   if (normCandTitle === normDetTitle) {
-    titleScore = 60;
+    titleScore = 65;
   } else if (normCandTitle.includes(normDetTitle) || normDetTitle.includes(normCandTitle)) {
-    titleScore = 45;
-  } else {
-    // Check word overlap
-    const detWords = normDetTitle.split(/\s+/).filter((w) => w.length > 2);
-    const candWords = normCandTitle.split(/\s+/).filter((w) => w.length > 2);
-    const matches = detWords.filter((w) => candWords.includes(w));
-    if (detWords.length > 0) {
-      titleScore = Math.round((matches.length / detWords.length) * 40);
-    }
+    titleScore = 50;
+  } else if (detWords.length > 0) {
+    titleScore = Math.round((matchingWords.length / detWords.length) * 45);
+  }
+
+  // Length mismatch penalty (only if primary title words don't match completely)
+  const isPrimaryTitleMatch = detWords.length > 0 && detWords.every((w) => candWords.includes(w));
+  if (!isPrimaryTitleMatch && (normCandTitle.length > 3.5 * normDetTitle.length || normDetTitle.length > 3.5 * normCandTitle.length)) {
+    titleScore = Math.max(0, titleScore - 25);
+  }
+
+  // Short generic string penalty (< 6 chars)
+  if (normDetTitle.length < 6) {
+    titleScore = Math.max(0, titleScore - 25);
   }
 
   let authorScore = 0;
-  if (normDetAuthor) {
+  if (normDetAuthor && normDetAuthor.length >= 3) {
+    const detAuthWords = normDetAuthor
+      .replace(/[^\w\sçğıöşüÇĞİÖŞÜ]/g, '')
+      .split(/\s+/)
+      .filter((w) => w.length >= 3 && !COMMON_STOPWORDS.has(w));
+    const candAuthWords = normCandAuthor
+      .replace(/[^\w\sçğıöşüÇĞİÖŞÜ]/g, '')
+      .split(/\s+/)
+      .filter((w) => w.length >= 3 && !COMMON_STOPWORDS.has(w));
+    const authMatches = detAuthWords.filter((w) => candAuthWords.includes(w));
+
     if (normCandAuthor.includes(normDetAuthor) || normDetAuthor.includes(normCandAuthor)) {
       authorScore = 30;
-    } else {
-      const detAuthWords = normDetAuthor.split(/\s+/).filter((w) => w.length > 2);
-      const candAuthWords = normCandAuthor.split(/\s+/).filter((w) => w.length > 2);
-      const authMatches = detAuthWords.filter((w) => candAuthWords.includes(w));
-      if (authMatches.length > 0) {
-        authorScore = 20;
-      } else {
-        // Author conflict! Penalize score severely.
-        titleScore = Math.max(0, titleScore - 35);
-      }
+    } else if (authMatches.length > 0) {
+      authorScore = 20;
+    } else if (detAuthWords.length > 0) {
+      // Author conflict! Penalize score severely.
+      titleScore = Math.max(0, titleScore - 40);
     }
   }
 
   // Bonus for exact_isbn or exact_internal match types
   let bonus = 0;
-  if (candidate.matchType === 'exact_isbn') bonus += 10;
+  if (candidate.matchType === 'exact_isbn') bonus += 25;
   if (candidate.provider === 'internal_catalog') bonus += 15;
 
   return Math.min(100, Math.max(0, titleScore + authorScore + bonus));

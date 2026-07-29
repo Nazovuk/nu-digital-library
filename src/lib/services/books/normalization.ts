@@ -29,6 +29,39 @@ export function normalizeTurkishText(text?: string | null): string {
 }
 
 /**
+ * Deterministically checks if extracted OCR text is valid and distinctive enough to query metadata providers.
+ * Filters out noise, symbols, single-character tokens, and fragments like [<3, oo, Cd, II.
+ */
+export function isSearchableBookText(text?: string | null): boolean {
+  if (!text) return false;
+  const trimmed = text.trim();
+
+  // 1. Length check: Useful book titles are at least 3 characters
+  if (trimmed.length < 3) return false;
+
+  // 2. Explicit garbage / noise fragments
+  const noiseFragments = ['[<3', 'oo', 'cd', 'ii', '|:', '—{', '<3', '..', '++', '==', '--', '//', '\\\\'];
+  const lower = trimmed.toLowerCase();
+  if (noiseFragments.includes(lower)) return false;
+
+  // 3. Alphabetic character count and ratio
+  const alphaChars = trimmed.match(/[a-zA-ZçğıöşüÇĞİÖŞÜ]/g) || [];
+  if (alphaChars.length < 2) return false;
+
+  const alphaRatio = alphaChars.length / trimmed.length;
+  if (alphaRatio < 0.40) return false;
+
+  // 4. Must contain at least one meaningful word (3+ alphabetic letters)
+  const words = trimmed
+    .split(/\s+/)
+    .filter((w) => (w.match(/[a-zA-ZçğıöşüÇĞİÖŞÜ]/g) || []).length >= 3);
+
+  if (words.length === 0) return false;
+
+  return true;
+}
+
+/**
  * Strips HTML tags, decodes common entities, and truncates text cleanly to max 2000 chars.
  */
 export function sanitizeDescription(text?: string | null): string | null {
