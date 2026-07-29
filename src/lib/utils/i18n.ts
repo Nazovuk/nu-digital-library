@@ -276,10 +276,16 @@ export interface Dictionary {
     scanPreferencesTitle: string;
     modeQuick: string;
     modeEnhanced: string;
+    enhancedDisabledNotice: string;
+    consentDisabledNotice: string;
     askBeforeSendLabel: string;
     unresolvedOnlyLabel: string;
     maxRequestsLabel: string;
     savePreferencesButton: string;
+    usageLabel: string;
+    privacyLabel: string;
+    configureCardButton: string;
+    updateCardButton: string;
   };
   search: {
     title: string;
@@ -606,10 +612,16 @@ export const dictionaries: Record<Locale, Dictionary> = {
       scanPreferencesTitle: 'Bookshelf Scan Routing & Consent',
       modeQuick: 'Quick Scan (Free processing only)',
       modeEnhanced: 'Enhanced Scan (Use connected AI when helpful)',
+      enhancedDisabledNotice: 'Connect a vision-capable provider to enable Enhanced Scan',
+      consentDisabledNotice: 'External-AI consent options are active when a vision-capable provider is connected.',
       askBeforeSendLabel: 'Ask before sending each shelf photograph to external AI',
       unresolvedOnlyLabel: 'Send only unresolved / low-confidence spines to AI',
       maxRequestsLabel: 'Maximum AI requests per Bookshelf Scan',
       savePreferencesButton: 'Save Preferences',
+      usageLabel: 'Usage',
+      privacyLabel: 'Privacy',
+      configureCardButton: 'Configure Provider',
+      updateCardButton: 'Update Key & Model',
     },
     search: {
       title: 'Search Catalog',
@@ -934,10 +946,16 @@ export const dictionaries: Record<Locale, Dictionary> = {
       scanPreferencesTitle: 'Kitaplık Taraması Yönlendirme ve Rıza',
       modeQuick: 'Hızlı Tarama (Yalnızca ücretsiz yerel işlem)',
       modeEnhanced: 'Gelişmiş Tarama (Faydalı olduğunda bağlı AI kullan)',
+      enhancedDisabledNotice: 'Gelişmiş Tarama için görsel destekli bir yapay zeka sağlayıcısı bağlayın',
+      consentDisabledNotice: 'Harici AI izin seçenekleri görsel destekli bir sağlayıcı bağlandığında aktif olur.',
       askBeforeSendLabel: 'Fotoğrafı harici AI sağlayıcısına göndermeden önce sor',
       unresolvedOnlyLabel: 'Sadece çözülemeyen / düşük güvenilirlikteki kitapları AIye gönder',
       maxRequestsLabel: 'Kitaplık taraması başına maksimum AI isteği',
       savePreferencesButton: 'Tercihleri Kaydet',
+      usageLabel: 'Kullanım',
+      privacyLabel: 'Gizlilik',
+      configureCardButton: 'Sağlayıcıyı Yapılandır',
+      updateCardButton: 'Anahtar ve Modeli Güncelle',
     },
     search: {
       title: 'Katalogda Ara',

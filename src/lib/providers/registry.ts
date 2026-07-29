@@ -33,7 +33,7 @@ export const FREE_BUILTIN_PROVIDERS: ProviderDescriptor[] = [
       },
     ],
     docsUrl: '',
-    pricingNotes: '100% Free & Built-In. Privacy-friendly local database.',
+    pricingNotes: 'Usage: Unlimited Local | Privacy: Saved locally in your database',
     capabilities: ['metadata.isbn', 'metadata.title_author'],
   },
   {
@@ -58,7 +58,7 @@ export const FREE_BUILTIN_PROVIDERS: ProviderDescriptor[] = [
       },
     ],
     docsUrl: 'https://openlibrary.org/developers/api',
-    pricingNotes: '100% Free public API.',
+    pricingNotes: 'Usage: Free Public API | Privacy: Anonymous book title/ISBN search',
     capabilities: ['metadata.isbn', 'metadata.title_author'],
   },
   {
@@ -83,7 +83,7 @@ export const FREE_BUILTIN_PROVIDERS: ProviderDescriptor[] = [
       },
     ],
     docsUrl: 'https://developer.mozilla.org/en-US/docs/Web/API/BarcodeDetector',
-    pricingNotes: '100% Free & Local device execution.',
+    pricingNotes: 'Usage: Unlimited Local | Privacy: Kept 100% on-device',
     capabilities: ['ocr.image'],
   },
   {
@@ -108,13 +108,13 @@ export const FREE_BUILTIN_PROVIDERS: ProviderDescriptor[] = [
       },
     ],
     docsUrl: 'https://github.com/zxing-js/library',
-    pricingNotes: '100% Free & Open Source (Apache 2.0).',
+    pricingNotes: 'Usage: Unlimited Local | Privacy: Kept 100% on-device (Apache 2.0)',
     capabilities: ['ocr.image'],
   },
   {
     id: 'canvas_ocr',
-    name: 'Canvas Spine Line OCR',
-    description: 'Lightweight multi-orientation canvas OCR engine for vertical book spines',
+    name: 'Local Spine Preprocessing & Tesseract.js OCR',
+    description: 'In-browser spine segmentation, canvas image normalization, and open-source Tesseract.js OCR engine',
     category: 'free_builtin',
     requiresCredential: false,
     acceptsImages: true,
@@ -123,7 +123,7 @@ export const FREE_BUILTIN_PROVIDERS: ProviderDescriptor[] = [
     availableModels: [
       {
         modelId: 'canvas-ocr-v1',
-        name: 'Multi-Orientation Canvas Line Detector (0°, 90°, 270°)',
+        name: 'Tesseract.js OCR & Canvas Preprocessor (0°, 90°, 270°)',
         supportsVision: true,
         supportsJsonSchema: false,
         supportsStreaming: false,
@@ -133,7 +133,7 @@ export const FREE_BUILTIN_PROVIDERS: ProviderDescriptor[] = [
       },
     ],
     docsUrl: '',
-    pricingNotes: '100% Free & Local in-browser processing.',
+    pricingNotes: 'Usage: Unlimited Local | Privacy: Processed 100% in browser memory',
     capabilities: ['ocr.image', 'vision.bookshelf'],
   },
 ];
