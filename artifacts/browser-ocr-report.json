@@ -1,0 +1,1069 @@
+{
+  "regionsCount": 10,
+  "results": [
+    {
+      "regionIndex": 1,
+      "boxPx": {
+        "x": 0,
+        "y": 40,
+        "width": 68,
+        "height": 920
+      },
+      "selectedOrientation": 0,
+      "rawText": "pa\nCC\ni=\nos\n——\nab\n| pat\n5\n0",
+      "confidence": 42,
+      "orientations": [
+        {
+          "degree": 0,
+          "rawText": "pa\nCC\ni=\nos\n——\nab\n| pat\n5\n0",
+          "confidence": 42,
+          "elapsedMs": 136,
+          "wordConfidences": [
+            {
+              "word": "pa",
+              "confidence": 39
+            },
+            {
+              "word": "CC",
+              "confidence": 91
+            },
+            {
+              "word": "i=",
+              "confidence": 44
+            },
+            {
+              "word": "os",
+              "confidence": 45
+            },
+            {
+              "word": "——",
+              "confidence": 43
+            },
+            {
+              "word": "ab",
+              "confidence": 32
+            },
+            {
+              "word": "|",
+              "confidence": 38
+            },
+            {
+              "word": "pat",
+              "confidence": 46
+            },
+            {
+              "word": "5",
+              "confidence": 7
+            },
+            {
+              "word": "0",
+              "confidence": 45
+            }
+          ]
+        },
+        {
+          "degree": 90,
+          "rawText": "Bazan Olmaz",
+          "confidence": 38,
+          "elapsedMs": 53,
+          "wordConfidences": [
+            {
+              "word": "Bazan",
+              "confidence": 22
+            },
+            {
+              "word": "Olmaz",
+              "confidence": 55
+            }
+          ]
+        },
+        {
+          "degree": 270,
+          "rawText": "LoW)() UuLty",
+          "confidence": 19,
+          "elapsedMs": 51,
+          "wordConfidences": [
+            {
+              "word": "LoW)()",
+              "confidence": 40
+            },
+            {
+              "word": "UuLty",
+              "confidence": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "regionIndex": 2,
+      "boxPx": {
+        "x": 68,
+        "y": 40,
+        "width": 116,
+        "height": 920
+      },
+      "selectedOrientation": 90,
+      "rawText": "Bulent Eczacibag!",
+      "confidence": 66,
+      "orientations": [
+        {
+          "degree": 0,
+          "rawText": "|\n5 >\n©\n. Qo\n4 (&]\nio\nN\n. (&]\nSR\nJ\n| [=\nja. D\n=]\nrr)",
+          "confidence": 41,
+          "elapsedMs": 152,
+          "wordConfidences": [
+            {
+              "word": "|",
+              "confidence": 80
+            },
+            {
+              "word": "5",
+              "confidence": 20
+            },
+            {
+              "word": ">",
+              "confidence": 6
+            },
+            {
+              "word": "©",
+              "confidence": 20
+            },
+            {
+              "word": ".",
+              "confidence": 32
+            },
+            {
+              "word": "Qo",
+              "confidence": 74
+            },
+            {
+              "word": "4",
+              "confidence": 34
+            },
+            {
+              "word": "(&]",
+              "confidence": 54
+            },
+            {
+              "word": "io",
+              "confidence": 38
+            },
+            {
+              "word": "N",
+              "confidence": 81
+            },
+            {
+              "word": ".",
+              "confidence": 61
+            },
+            {
+              "word": "(&]",
+              "confidence": 71
+            },
+            {
+              "word": "SR",
+              "confidence": 15
+            },
+            {
+              "word": "J",
+              "confidence": 30
+            },
+            {
+              "word": "|",
+              "confidence": 81
+            },
+            {
+              "word": "[=",
+              "confidence": 78
+            },
+            {
+              "word": "ja.",
+              "confidence": 0
+            },
+            {
+              "word": "D",
+              "confidence": 0
+            },
+            {
+              "word": "=]",
+              "confidence": 41
+            },
+            {
+              "word": "rr)",
+              "confidence": 30
+            }
+          ]
+        },
+        {
+          "degree": 90,
+          "rawText": "Bulent Eczacibag!",
+          "confidence": 66,
+          "elapsedMs": 54,
+          "wordConfidences": [
+            {
+              "word": "Bulent",
+              "confidence": 85
+            },
+            {
+              "word": "Eczacibag!",
+              "confidence": 48
+            }
+          ]
+        },
+        {
+          "degree": 270,
+          "rawText": "1SeqI0ezo3 uajng",
+          "confidence": 0,
+          "elapsedMs": 54,
+          "wordConfidences": [
+            {
+              "word": "1SeqI0ezo3",
+              "confidence": 0
+            },
+            {
+              "word": "uajng",
+              "confidence": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "regionIndex": 3,
+      "boxPx": {
+        "x": 184,
+        "y": 40,
+        "width": 147,
+        "height": 920
+      },
+      "selectedOrientation": 90,
+      "rawText": "Bunu Herkes Bilir\nilber Ortayli",
+      "confidence": 76,
+      "orientations": [
+        {
+          "degree": 0,
+          "rawText": "=\n=\n7)\nfo}\nx\n|\n1k Kine\nT 5\n=\n=\n=a\nm =",
+          "confidence": 45,
+          "elapsedMs": 123,
+          "wordConfidences": [
+            {
+              "word": "=",
+              "confidence": 52
+            },
+            {
+              "word": "=",
+              "confidence": 76
+            },
+            {
+              "word": "7)",
+              "confidence": 50
+            },
+            {
+              "word": "fo}",
+              "confidence": 41
+            },
+            {
+              "word": "x",
+              "confidence": 54
+            },
+            {
+              "word": "|",
+              "confidence": 14
+            },
+            {
+              "word": "1k",
+              "confidence": 10
+            },
+            {
+              "word": "Kine",
+              "confidence": 24
+            },
+            {
+              "word": "T",
+              "confidence": 53
+            },
+            {
+              "word": "5",
+              "confidence": 73
+            },
+            {
+              "word": "=",
+              "confidence": 87
+            },
+            {
+              "word": "=",
+              "confidence": 9
+            },
+            {
+              "word": "=a",
+              "confidence": 14
+            },
+            {
+              "word": "m",
+              "confidence": 92
+            },
+            {
+              "word": "=",
+              "confidence": 46
+            }
+          ]
+        },
+        {
+          "degree": 90,
+          "rawText": "Bunu Herkes Bilir\nilber Ortayli",
+          "confidence": 76,
+          "elapsedMs": 89,
+          "wordConfidences": [
+            {
+              "word": "Bunu",
+              "confidence": 91
+            },
+            {
+              "word": "Herkes",
+              "confidence": 92
+            },
+            {
+              "word": "Bilir",
+              "confidence": 93
+            },
+            {
+              "word": "ilber",
+              "confidence": 53
+            },
+            {
+              "word": "Ortayli",
+              "confidence": 56
+            }
+          ]
+        },
+        {
+          "degree": 270,
+          "rawText": "Ikeuo Jaq\nlg sey4eH nung",
+          "confidence": 36,
+          "elapsedMs": 89,
+          "wordConfidences": [
+            {
+              "word": "Ikeuo",
+              "confidence": 0
+            },
+            {
+              "word": "Jaq",
+              "confidence": 18
+            },
+            {
+              "word": "lg",
+              "confidence": 65
+            },
+            {
+              "word": "sey4eH",
+              "confidence": 5
+            },
+            {
+              "word": "nung",
+              "confidence": 96
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "regionIndex": 4,
+      "boxPx": {
+        "x": 331,
+        "y": 40,
+        "width": 213,
+        "height": 920
+      },
+      "selectedOrientation": 90,
+      "rawText": "Outliers\nMalcolm Gladwell",
+      "confidence": 92,
+      "orientations": [
+        {
+          "degree": 0,
+          "rawText": "5)\n=\nk:\nNo\nDE\n3\n©\n£) =",
+          "confidence": 41,
+          "elapsedMs": 95,
+          "wordConfidences": [
+            {
+              "word": "5)",
+              "confidence": 15
+            },
+            {
+              "word": "=",
+              "confidence": 89
+            },
+            {
+              "word": "k:",
+              "confidence": 0
+            },
+            {
+              "word": "No",
+              "confidence": 59
+            },
+            {
+              "word": "DE",
+              "confidence": 44
+            },
+            {
+              "word": "3",
+              "confidence": 29
+            },
+            {
+              "word": "©",
+              "confidence": 86
+            },
+            {
+              "word": "£)",
+              "confidence": 13
+            },
+            {
+              "word": "=",
+              "confidence": 45
+            }
+          ]
+        },
+        {
+          "degree": 90,
+          "rawText": "Outliers\nMalcolm Gladwell",
+          "confidence": 92,
+          "elapsedMs": 96,
+          "wordConfidences": [
+            {
+              "word": "Outliers",
+              "confidence": 86
+            },
+            {
+              "word": "Malcolm",
+              "confidence": 96
+            },
+            {
+              "word": "Gladwell",
+              "confidence": 97
+            }
+          ]
+        },
+        {
+          "degree": 270,
+          "rawText": "[[eMpPE|D WIod[elN\nSI9IINO",
+          "confidence": 18,
+          "elapsedMs": 90,
+          "wordConfidences": [
+            {
+              "word": "[[eMpPE|D",
+              "confidence": 15
+            },
+            {
+              "word": "WIod[elN",
+              "confidence": 14
+            },
+            {
+              "word": "SI9IINO",
+              "confidence": 28
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "regionIndex": 5,
+      "boxPx": {
+        "x": 544,
+        "y": 40,
+        "width": 245,
+        "height": 920
+      },
+      "selectedOrientation": 90,
+      "rawText": "The Personal MBA\nJosh Kaufman",
+      "confidence": 95,
+      "orientations": [
+        {
+          "degree": 0,
+          "rawText": "<C\na0]\np=\n[+\nS\nDQ =\nLe\n=i\n— 3",
+          "confidence": 46,
+          "elapsedMs": 93,
+          "wordConfidences": [
+            {
+              "word": "<C",
+              "confidence": 58
+            },
+            {
+              "word": "a0]",
+              "confidence": 53
+            },
+            {
+              "word": "p=",
+              "confidence": 79
+            },
+            {
+              "word": "[+",
+              "confidence": 14
+            },
+            {
+              "word": "S",
+              "confidence": 64
+            },
+            {
+              "word": "DQ",
+              "confidence": 48
+            },
+            {
+              "word": "=",
+              "confidence": 88
+            },
+            {
+              "word": "Le",
+              "confidence": 18
+            },
+            {
+              "word": "=i",
+              "confidence": 0
+            },
+            {
+              "word": "—",
+              "confidence": 20
+            },
+            {
+              "word": "3",
+              "confidence": 74
+            }
+          ]
+        },
+        {
+          "degree": 90,
+          "rawText": "The Personal MBA\nJosh Kaufman",
+          "confidence": 95,
+          "elapsedMs": 114,
+          "wordConfidences": [
+            {
+              "word": "The",
+              "confidence": 96
+            },
+            {
+              "word": "Personal",
+              "confidence": 95
+            },
+            {
+              "word": "MBA",
+              "confidence": 95
+            },
+            {
+              "word": "Josh",
+              "confidence": 97
+            },
+            {
+              "word": "Kaufman",
+              "confidence": 97
+            }
+          ]
+        },
+        {
+          "degree": 270,
+          "rawText": "uewjney| ysop\nVEIN [BUOSIOd BY |",
+          "confidence": 38,
+          "elapsedMs": 98,
+          "wordConfidences": [
+            {
+              "word": "uewjney|",
+              "confidence": 29
+            },
+            {
+              "word": "ysop",
+              "confidence": 35
+            },
+            {
+              "word": "VEIN",
+              "confidence": 75
+            },
+            {
+              "word": "[BUOSIOd",
+              "confidence": 0
+            },
+            {
+              "word": "BY",
+              "confidence": 46
+            },
+            {
+              "word": "|",
+              "confidence": 46
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "regionIndex": 6,
+      "boxPx": {
+        "x": 789,
+        "y": 40,
+        "width": 155,
+        "height": 920
+      },
+      "selectedOrientation": 90,
+      "rawText": "Yasar Ne Yasar Ne Yasamaz\nAziz Nesin",
+      "confidence": 93,
+      "orientations": [
+        {
+          "degree": 0,
+          "rawText": "N\n©\n£\n©\nNn\n©\npe\n®\nZz\n —\n©\nNn\n©\n5\n®\nZ c\n\n[7]\nQ 2\nNn\n© N\npI",
+          "confidence": 46,
+          "elapsedMs": 140,
+          "wordConfidences": [
+            {
+              "word": "N",
+              "confidence": 91
+            },
+            {
+              "word": "©",
+              "confidence": 84
+            },
+            {
+              "word": "£",
+              "confidence": 53
+            },
+            {
+              "word": "©",
+              "confidence": 82
+            },
+            {
+              "word": "Nn",
+              "confidence": 50
+            },
+            {
+              "word": "©",
+              "confidence": 42
+            },
+            {
+              "word": "pe",
+              "confidence": 0
+            },
+            {
+              "word": "®",
+              "confidence": 30
+            },
+            {
+              "word": "Zz",
+              "confidence": 49
+            },
+            {
+              "word": " —",
+              "confidence": 0
+            },
+            {
+              "word": "©",
+              "confidence": 83
+            },
+            {
+              "word": "Nn",
+              "confidence": 53
+            },
+            {
+              "word": "©",
+              "confidence": 43
+            },
+            {
+              "word": "5",
+              "confidence": 13
+            },
+            {
+              "word": "®",
+              "confidence": 40
+            },
+            {
+              "word": "Z",
+              "confidence": 84
+            },
+            {
+              "word": "c",
+              "confidence": 86
+            },
+            {
+              "word": "[7]",
+              "confidence": 28
+            },
+            {
+              "word": "Q",
+              "confidence": 0
+            },
+            {
+              "word": "2",
+              "confidence": 41
+            },
+            {
+              "word": "Nn",
+              "confidence": 52
+            },
+            {
+              "word": "©",
+              "confidence": 63
+            },
+            {
+              "word": "N",
+              "confidence": 49
+            },
+            {
+              "word": "pI",
+              "confidence": 20
+            }
+          ]
+        },
+        {
+          "degree": 90,
+          "rawText": "Yasar Ne Yasar Ne Yasamaz\nAziz Nesin",
+          "confidence": 93,
+          "elapsedMs": 129,
+          "wordConfidences": [
+            {
+              "word": "Yasar",
+              "confidence": 96
+            },
+            {
+              "word": "Ne",
+              "confidence": 96
+            },
+            {
+              "word": "Yasar",
+              "confidence": 97
+            },
+            {
+              "word": "Ne",
+              "confidence": 93
+            },
+            {
+              "word": "Yasamaz",
+              "confidence": 91
+            },
+            {
+              "word": "Aziz",
+              "confidence": 93
+            },
+            {
+              "word": "Nesin",
+              "confidence": 91
+            }
+          ]
+        },
+        {
+          "degree": 270,
+          "rawText": "uIseN zIzy\nZeWEeSEBA ON JBSBA ON JeseA",
+          "confidence": 41,
+          "elapsedMs": 114,
+          "wordConfidences": [
+            {
+              "word": "uIseN",
+              "confidence": 23
+            },
+            {
+              "word": "zIzy",
+              "confidence": 20
+            },
+            {
+              "word": "ZeWEeSEBA",
+              "confidence": 6
+            },
+            {
+              "word": "ON",
+              "confidence": 88
+            },
+            {
+              "word": "JBSBA",
+              "confidence": 58
+            },
+            {
+              "word": "ON",
+              "confidence": 93
+            },
+            {
+              "word": "JeseA",
+              "confidence": 7
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "regionIndex": 7,
+      "boxPx": {
+        "x": 944,
+        "y": 40,
+        "width": 220,
+        "height": 920
+      },
+      "selectedOrientation": 90,
+      "rawText": "The Snowball\nAlice Schroeder",
+      "confidence": 95,
+      "orientations": [
+        {
+          "degree": 0,
+          "rawText": "©\n$s\n\n0)\n> o\nc 2\nD3\nDO o\nHef S18,\n- <",
+          "confidence": 53,
+          "elapsedMs": 122,
+          "wordConfidences": [
+            {
+              "word": "©",
+              "confidence": 85
+            },
+            {
+              "word": "$s",
+              "confidence": 67
+            },
+            {
+              "word": "0)",
+              "confidence": 0
+            },
+            {
+              "word": ">",
+              "confidence": 39
+            },
+            {
+              "word": "o",
+              "confidence": 45
+            },
+            {
+              "word": "c",
+              "confidence": 81
+            },
+            {
+              "word": "2",
+              "confidence": 80
+            },
+            {
+              "word": "D3",
+              "confidence": 62
+            },
+            {
+              "word": "DO",
+              "confidence": 34
+            },
+            {
+              "word": "o",
+              "confidence": 85
+            },
+            {
+              "word": "Hef",
+              "confidence": 46
+            },
+            {
+              "word": "S18,",
+              "confidence": 17
+            },
+            {
+              "word": "-",
+              "confidence": 26
+            },
+            {
+              "word": "<",
+              "confidence": 85
+            }
+          ]
+        },
+        {
+          "degree": 90,
+          "rawText": "The Snowball\nAlice Schroeder",
+          "confidence": 95,
+          "elapsedMs": 108,
+          "wordConfidences": [
+            {
+              "word": "The",
+              "confidence": 97
+            },
+            {
+              "word": "Snowball",
+              "confidence": 95
+            },
+            {
+              "word": "Alice",
+              "confidence": 97
+            },
+            {
+              "word": "Schroeder",
+              "confidence": 96
+            }
+          ]
+        },
+        {
+          "degree": 270,
+          "rawText": "lEqMOUS ay L",
+          "confidence": 21,
+          "elapsedMs": 63,
+          "wordConfidences": [
+            {
+              "word": "lEqMOUS",
+              "confidence": 10
+            },
+            {
+              "word": "ay",
+              "confidence": 20
+            },
+            {
+              "word": "L",
+              "confidence": 36
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "regionIndex": 8,
+      "boxPx": {
+        "x": 1164,
+        "y": 40,
+        "width": 83,
+        "height": 920
+      },
+      "selectedOrientation": 90,
+      "rawText": "Thinking, Fast and Slow",
+      "confidence": 95,
+      "orientations": [
+        {
+          "degree": 0,
+          "rawText": "—\n—\nan\nEL\n\nc—\n\n(aw\n——\n\nwn\n\n(qu f\nLi ;\n\n-— [\n== pl\n= =\n\n=\nree :\n— rc",
+          "confidence": 39,
+          "elapsedMs": 198,
+          "wordConfidences": [
+            {
+              "word": "—",
+              "confidence": 52
+            },
+            {
+              "word": "—",
+              "confidence": 0
+            },
+            {
+              "word": "an",
+              "confidence": 79
+            },
+            {
+              "word": "EL",
+              "confidence": 16
+            },
+            {
+              "word": "c—",
+              "confidence": 38
+            },
+            {
+              "word": "(aw",
+              "confidence": 4
+            },
+            {
+              "word": "——",
+              "confidence": 64
+            },
+            {
+              "word": "wn",
+              "confidence": 65
+            },
+            {
+              "word": "(qu",
+              "confidence": 28
+            },
+            {
+              "word": "f",
+              "confidence": 0
+            },
+            {
+              "word": "Li",
+              "confidence": 55
+            },
+            {
+              "word": ";",
+              "confidence": 26
+            },
+            {
+              "word": "-—",
+              "confidence": 50
+            },
+            {
+              "word": "[",
+              "confidence": 80
+            },
+            {
+              "word": "==",
+              "confidence": 0
+            },
+            {
+              "word": "pl",
+              "confidence": 0
+            },
+            {
+              "word": "=",
+              "confidence": 72
+            },
+            {
+              "word": "=",
+              "confidence": 55
+            },
+            {
+              "word": "=",
+              "confidence": 27
+            },
+            {
+              "word": "ree",
+              "confidence": 0
+            },
+            {
+              "word": ":",
+              "confidence": 65
+            },
+            {
+              "word": "—",
+              "confidence": 85
+            },
+            {
+              "word": "rc",
+              "confidence": 49
+            }
+          ]
+        },
+        {
+          "degree": 90,
+          "rawText": "Thinking, Fast and Slow",
+          "confidence": 95,
+          "elapsedMs": 64,
+          "wordConfidences": [
+            {
+              "word": "Thinking,",
+              "confidence": 97
+            },
+            {
+              "word": "Fast",
+              "confidence": 97
+            },
+            {
+              "word": "and",
+              "confidence": 96
+            },
+            {
+              "word": "Slow",
+              "confidence": 94
+            }
+          ]
+        },
+        {
+          "degree": 270,
+          "rawText": "MOIS PU JS pu",
+          "confidence": 46,
+          "elapsedMs": 58,
+          "wordConfidences": [
+            {
+              "word": "MOIS",
+              "confidence": 36
+            },
+            {
+              "word": "PU",
+              "confidence": 61
+            },
+            {
+              "word": "JS",
+              "confidence": 47
+            },
+            {
+              "word": "pu",
+              "confidence": 41
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
