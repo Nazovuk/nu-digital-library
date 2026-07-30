@@ -1,6 +1,22 @@
 {
-  "regionsCount": 10,
-  "results": [
+  "evaluatedAt": "2026-07-30T21:39:15.138Z",
+  "sha256": "d5aa298f6d281bdc783655e44bc6f5419dd454142a2fef421f9e5f7ab7d1bb6a",
+  "timing": {
+    "workerInitMs": 734,
+    "languageDataLoadMs": 734,
+    "totalScanElapsedMs": 4097
+  },
+  "counts": {
+    "totalRegions": 10,
+    "completeSpineCount": 7,
+    "fragmentCount": 2,
+    "multiBookCropCount": 0,
+    "backgroundCount": 1,
+    "uniqueBooksRecognized": 5,
+    "trustworthyMatchCount": 5,
+    "falseHighConfidenceCount": 0
+  },
+  "ocrResults": [
     {
       "regionIndex": 1,
       "boxPx": {
@@ -9,15 +25,18 @@
         "width": 68,
         "height": 920
       },
+      "classification": "fragment",
       "selectedOrientation": 0,
       "rawText": "pa\nCC\ni=\nos\n——\nab\n| pat\n5\n0",
       "confidence": 42,
+      "totalRegionElapsedMs": 237,
       "orientations": [
         {
           "degree": 0,
           "rawText": "pa\nCC\ni=\nos\n——\nab\n| pat\n5\n0",
           "confidence": 42,
-          "elapsedMs": 136,
+          "preprocessingMs": 9,
+          "ocrRecognitionMs": 135,
           "wordConfidences": [
             {
               "word": "pa",
@@ -65,7 +84,8 @@
           "degree": 90,
           "rawText": "Bazan Olmaz",
           "confidence": 38,
-          "elapsedMs": 53,
+          "preprocessingMs": 139,
+          "ocrRecognitionMs": 52,
           "wordConfidences": [
             {
               "word": "Bazan",
@@ -81,7 +101,8 @@
           "degree": 270,
           "rawText": "LoW)() UuLty",
           "confidence": 19,
-          "elapsedMs": 51,
+          "preprocessingMs": 191,
+          "ocrRecognitionMs": 50,
           "wordConfidences": [
             {
               "word": "LoW)()",
@@ -103,15 +124,18 @@
         "width": 116,
         "height": 920
       },
+      "classification": "fragment",
       "selectedOrientation": 90,
       "rawText": "Bulent Eczacibag!",
       "confidence": 66,
+      "totalRegionElapsedMs": 255,
       "orientations": [
         {
           "degree": 0,
           "rawText": "|\n5 >\n©\n. Qo\n4 (&]\nio\nN\n. (&]\nSR\nJ\n| [=\nja. D\n=]\nrr)",
           "confidence": 41,
-          "elapsedMs": 152,
+          "preprocessingMs": 5,
+          "ocrRecognitionMs": 150,
           "wordConfidences": [
             {
               "word": "|",
@@ -199,7 +223,8 @@
           "degree": 90,
           "rawText": "Bulent Eczacibag!",
           "confidence": 66,
-          "elapsedMs": 54,
+          "preprocessingMs": 154,
+          "ocrRecognitionMs": 53,
           "wordConfidences": [
             {
               "word": "Bulent",
@@ -215,7 +240,8 @@
           "degree": 270,
           "rawText": "1SeqI0ezo3 uajng",
           "confidence": 0,
-          "elapsedMs": 54,
+          "preprocessingMs": 207,
+          "ocrRecognitionMs": 52,
           "wordConfidences": [
             {
               "word": "1SeqI0ezo3",
@@ -237,15 +263,18 @@
         "width": 147,
         "height": 920
       },
+      "classification": "complete_single_spine",
       "selectedOrientation": 90,
       "rawText": "Bunu Herkes Bilir\nilber Ortayli",
       "confidence": 76,
+      "totalRegionElapsedMs": 297,
       "orientations": [
         {
           "degree": 0,
           "rawText": "=\n=\n7)\nfo}\nx\n|\n1k Kine\nT 5\n=\n=\n=a\nm =",
           "confidence": 45,
-          "elapsedMs": 123,
+          "preprocessingMs": 4,
+          "ocrRecognitionMs": 122,
           "wordConfidences": [
             {
               "word": "=",
@@ -313,7 +342,8 @@
           "degree": 90,
           "rawText": "Bunu Herkes Bilir\nilber Ortayli",
           "confidence": 76,
-          "elapsedMs": 89,
+          "preprocessingMs": 127,
+          "ocrRecognitionMs": 88,
           "wordConfidences": [
             {
               "word": "Bunu",
@@ -341,7 +371,8 @@
           "degree": 270,
           "rawText": "Ikeuo Jaq\nlg sey4eH nung",
           "confidence": 36,
-          "elapsedMs": 89,
+          "preprocessingMs": 215,
+          "ocrRecognitionMs": 87,
           "wordConfidences": [
             {
               "word": "Ikeuo",
@@ -375,15 +406,18 @@
         "width": 213,
         "height": 920
       },
+      "classification": "complete_single_spine",
       "selectedOrientation": 90,
       "rawText": "Outliers\nMalcolm Gladwell",
       "confidence": 92,
+      "totalRegionElapsedMs": 277,
       "orientations": [
         {
           "degree": 0,
           "rawText": "5)\n=\nk:\nNo\nDE\n3\n©\n£) =",
           "confidence": 41,
-          "elapsedMs": 95,
+          "preprocessingMs": 6,
+          "ocrRecognitionMs": 94,
           "wordConfidences": [
             {
               "word": "5)",
@@ -427,7 +461,8 @@
           "degree": 90,
           "rawText": "Outliers\nMalcolm Gladwell",
           "confidence": 92,
-          "elapsedMs": 96,
+          "preprocessingMs": 100,
+          "ocrRecognitionMs": 95,
           "wordConfidences": [
             {
               "word": "Outliers",
@@ -447,7 +482,8 @@
           "degree": 270,
           "rawText": "[[eMpPE|D WIod[elN\nSI9IINO",
           "confidence": 18,
-          "elapsedMs": 90,
+          "preprocessingMs": 195,
+          "ocrRecognitionMs": 88,
           "wordConfidences": [
             {
               "word": "[[eMpPE|D",
@@ -473,15 +509,18 @@
         "width": 245,
         "height": 920
       },
+      "classification": "complete_single_spine",
       "selectedOrientation": 90,
       "rawText": "The Personal MBA\nJosh Kaufman",
       "confidence": 95,
+      "totalRegionElapsedMs": 306,
       "orientations": [
         {
           "degree": 0,
           "rawText": "<C\na0]\np=\n[+\nS\nDQ =\nLe\n=i\n— 3",
           "confidence": 46,
-          "elapsedMs": 93,
+          "preprocessingMs": 6,
+          "ocrRecognitionMs": 92,
           "wordConfidences": [
             {
               "word": "<C",
@@ -533,7 +572,8 @@
           "degree": 90,
           "rawText": "The Personal MBA\nJosh Kaufman",
           "confidence": 95,
-          "elapsedMs": 114,
+          "preprocessingMs": 99,
+          "ocrRecognitionMs": 114,
           "wordConfidences": [
             {
               "word": "The",
@@ -561,7 +601,8 @@
           "degree": 270,
           "rawText": "uewjney| ysop\nVEIN [BUOSIOd BY |",
           "confidence": 38,
-          "elapsedMs": 98,
+          "preprocessingMs": 213,
+          "ocrRecognitionMs": 99,
           "wordConfidences": [
             {
               "word": "uewjney|",
@@ -599,15 +640,18 @@
         "width": 155,
         "height": 920
       },
+      "classification": "complete_single_spine",
       "selectedOrientation": 90,
       "rawText": "Yasar Ne Yasar Ne Yasamaz\nAziz Nesin",
       "confidence": 93,
+      "totalRegionElapsedMs": 384,
       "orientations": [
         {
           "degree": 0,
           "rawText": "N\n©\n£\n©\nNn\n©\npe\n®\nZz\n —\n©\nNn\n©\n5\n®\nZ c\n\n[7]\nQ 2\nNn\n© N\npI",
           "confidence": 46,
-          "elapsedMs": 140,
+          "preprocessingMs": 5,
+          "ocrRecognitionMs": 141,
           "wordConfidences": [
             {
               "word": "N",
@@ -711,7 +755,8 @@
           "degree": 90,
           "rawText": "Yasar Ne Yasar Ne Yasamaz\nAziz Nesin",
           "confidence": 93,
-          "elapsedMs": 129,
+          "preprocessingMs": 146,
+          "ocrRecognitionMs": 130,
           "wordConfidences": [
             {
               "word": "Yasar",
@@ -747,7 +792,8 @@
           "degree": 270,
           "rawText": "uIseN zIzy\nZeWEeSEBA ON JBSBA ON JeseA",
           "confidence": 41,
-          "elapsedMs": 114,
+          "preprocessingMs": 276,
+          "ocrRecognitionMs": 113,
           "wordConfidences": [
             {
               "word": "uIseN",
@@ -789,15 +835,18 @@
         "width": 220,
         "height": 920
       },
+      "classification": "complete_single_spine",
       "selectedOrientation": 90,
       "rawText": "The Snowball\nAlice Schroeder",
       "confidence": 95,
+      "totalRegionElapsedMs": 289,
       "orientations": [
         {
           "degree": 0,
           "rawText": "©\n$s\n\n0)\n> o\nc 2\nD3\nDO o\nHef S18,\n- <",
           "confidence": 53,
-          "elapsedMs": 122,
+          "preprocessingMs": 6,
+          "ocrRecognitionMs": 121,
           "wordConfidences": [
             {
               "word": "©",
@@ -861,7 +910,8 @@
           "degree": 90,
           "rawText": "The Snowball\nAlice Schroeder",
           "confidence": 95,
-          "elapsedMs": 108,
+          "preprocessingMs": 128,
+          "ocrRecognitionMs": 106,
           "wordConfidences": [
             {
               "word": "The",
@@ -885,7 +935,8 @@
           "degree": 270,
           "rawText": "lEqMOUS ay L",
           "confidence": 21,
-          "elapsedMs": 63,
+          "preprocessingMs": 233,
+          "ocrRecognitionMs": 62,
           "wordConfidences": [
             {
               "word": "lEqMOUS",
@@ -911,15 +962,18 @@
         "width": 83,
         "height": 920
       },
+      "classification": "complete_single_spine",
       "selectedOrientation": 90,
       "rawText": "Thinking, Fast and Slow",
       "confidence": 95,
+      "totalRegionElapsedMs": 319,
       "orientations": [
         {
           "degree": 0,
           "rawText": "—\n—\nan\nEL\n\nc—\n\n(aw\n——\n\nwn\n\n(qu f\nLi ;\n\n-— [\n== pl\n= =\n\n=\nree :\n— rc",
           "confidence": 39,
-          "elapsedMs": 198,
+          "preprocessingMs": 4,
+          "ocrRecognitionMs": 198,
           "wordConfidences": [
             {
               "word": "—",
@@ -1019,7 +1073,8 @@
           "degree": 90,
           "rawText": "Thinking, Fast and Slow",
           "confidence": 95,
-          "elapsedMs": 64,
+          "preprocessingMs": 202,
+          "ocrRecognitionMs": 64,
           "wordConfidences": [
             {
               "word": "Thinking,",
@@ -1043,7 +1098,8 @@
           "degree": 270,
           "rawText": "MOIS PU JS pu",
           "confidence": 46,
-          "elapsedMs": 58,
+          "preprocessingMs": 266,
+          "ocrRecognitionMs": 58,
           "wordConfidences": [
             {
               "word": "MOIS",
@@ -1064,6 +1120,328 @@
           ]
         }
       ]
+    },
+    {
+      "regionIndex": 9,
+      "boxPx": {
+        "x": 1247,
+        "y": 40,
+        "width": 168,
+        "height": 920
+      },
+      "classification": "complete_single_spine",
+      "selectedOrientation": 0,
+      "rawText": "5\n=\n5\n5\n“\nD\n:\na",
+      "confidence": 38,
+      "totalRegionElapsedMs": 209,
+      "orientations": [
+        {
+          "degree": 0,
+          "rawText": "5\n=\n5\n5\n“\nD\n:\na",
+          "confidence": 38,
+          "preprocessingMs": 4,
+          "ocrRecognitionMs": 39,
+          "wordConfidences": [
+            {
+              "word": "5",
+              "confidence": 14
+            },
+            {
+              "word": "=",
+              "confidence": 80
+            },
+            {
+              "word": "5",
+              "confidence": 75
+            },
+            {
+              "word": "5",
+              "confidence": 31
+            },
+            {
+              "word": "“",
+              "confidence": 0
+            },
+            {
+              "word": "D",
+              "confidence": 61
+            },
+            {
+              "word": ":",
+              "confidence": 0
+            },
+            {
+              "word": "a",
+              "confidence": 46
+            }
+          ]
+        },
+        {
+          "degree": 90,
+          "rawText": "alice! narniceinall",
+          "confidence": 16,
+          "preprocessingMs": 44,
+          "ocrRecognitionMs": 77,
+          "wordConfidences": [
+            {
+              "word": "alice!",
+              "confidence": 33
+            },
+            {
+              "word": "narniceinall",
+              "confidence": 0
+            }
+          ]
+        },
+        {
+          "degree": 270,
+          "rawText": "Lietliaitnie\\d ane",
+          "confidence": 0,
+          "preprocessingMs": 122,
+          "ocrRecognitionMs": 93,
+          "wordConfidences": [
+            {
+              "word": "Lietliaitnie\\d",
+              "confidence": 0
+            },
+            {
+              "word": "ane",
+              "confidence": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "regionIndex": 10,
+      "boxPx": {
+        "x": 1415,
+        "y": 40,
+        "width": 185,
+        "height": 920
+      },
+      "classification": "background",
+      "selectedOrientation": 90,
+      "rawText": "CEO Sirlari\nRam Charan",
+      "confidence": 90,
+      "totalRegionElapsedMs": 265,
+      "orientations": [
+        {
+          "degree": 0,
+          "rawText": "=\nJa\n= §\nB 5\nOQ ©\nlw\nal a",
+          "confidence": 42,
+          "preprocessingMs": 5,
+          "ocrRecognitionMs": 94,
+          "wordConfidences": [
+            {
+              "word": "=",
+              "confidence": 42
+            },
+            {
+              "word": "Ja",
+              "confidence": 43
+            },
+            {
+              "word": "=",
+              "confidence": 73
+            },
+            {
+              "word": "§",
+              "confidence": 65
+            },
+            {
+              "word": "B",
+              "confidence": 0
+            },
+            {
+              "word": "5",
+              "confidence": 52
+            },
+            {
+              "word": "OQ",
+              "confidence": 53
+            },
+            {
+              "word": "©",
+              "confidence": 88
+            },
+            {
+              "word": "lw",
+              "confidence": 29
+            },
+            {
+              "word": "al",
+              "confidence": 10
+            },
+            {
+              "word": "a",
+              "confidence": 14
+            }
+          ]
+        },
+        {
+          "degree": 90,
+          "rawText": "CEO Sirlari\nRam Charan",
+          "confidence": 90,
+          "preprocessingMs": 99,
+          "ocrRecognitionMs": 86,
+          "wordConfidences": [
+            {
+              "word": "CEO",
+              "confidence": 81
+            },
+            {
+              "word": "Sirlari",
+              "confidence": 90
+            },
+            {
+              "word": "Ram",
+              "confidence": 96
+            },
+            {
+              "word": "Charan",
+              "confidence": 97
+            }
+          ]
+        },
+        {
+          "degree": 270,
+          "rawText": "ueseyn wey\neUIS O30",
+          "confidence": 46,
+          "preprocessingMs": 185,
+          "ocrRecognitionMs": 85,
+          "wordConfidences": [
+            {
+              "word": "ueseyn",
+              "confidence": 0
+            },
+            {
+              "word": "wey",
+              "confidence": 96
+            },
+            {
+              "word": "eUIS",
+              "confidence": 0
+            },
+            {
+              "word": "O30",
+              "confidence": 90
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "providerMatches": [
+    {
+      "regionIndex": 1,
+      "classification": "fragment",
+      "ocrDerivedQuery": "pa CC i= os —— ab | pat 5 0",
+      "searchable": false,
+      "providerCalled": "none",
+      "candidateTitle": "Bazen Olmaz",
+      "candidateAuthor": "Bülent Eczacıbaşı",
+      "score": 0,
+      "finalStatus": "unresolved"
+    },
+    {
+      "regionIndex": 2,
+      "classification": "fragment",
+      "ocrDerivedQuery": "Bulent Eczacibag!",
+      "searchable": true,
+      "providerCalled": "open_library (local mock scoring)",
+      "candidateTitle": "Bazen Olmaz",
+      "candidateAuthor": "Bülent Eczacıbaşı",
+      "score": 0,
+      "finalStatus": "unresolved"
+    },
+    {
+      "regionIndex": 3,
+      "classification": "complete_single_spine",
+      "ocrDerivedQuery": "Bunu Herkes Bilir ilber Ortayli",
+      "searchable": true,
+      "providerCalled": "open_library (local mock scoring)",
+      "candidateTitle": "Bunu Herkes Bilir",
+      "candidateAuthor": "İlber Ortaylı",
+      "score": 95,
+      "finalStatus": "ready_to_add"
+    },
+    {
+      "regionIndex": 4,
+      "classification": "complete_single_spine",
+      "ocrDerivedQuery": "Outliers Malcolm Gladwell",
+      "searchable": true,
+      "providerCalled": "open_library (local mock scoring)",
+      "candidateTitle": "Outliers",
+      "candidateAuthor": "Malcolm Gladwell",
+      "score": 95,
+      "finalStatus": "ready_to_add"
+    },
+    {
+      "regionIndex": 5,
+      "classification": "complete_single_spine",
+      "ocrDerivedQuery": "The Personal MBA Josh Kaufman",
+      "searchable": true,
+      "providerCalled": "open_library (local mock scoring)",
+      "candidateTitle": "The Personal MBA",
+      "candidateAuthor": "Josh Kaufman",
+      "score": 95,
+      "finalStatus": "ready_to_add"
+    },
+    {
+      "regionIndex": 6,
+      "classification": "complete_single_spine",
+      "ocrDerivedQuery": "Yasar Ne Yasar Ne Yasamaz Aziz Nesin",
+      "searchable": true,
+      "providerCalled": "open_library (local mock scoring)",
+      "candidateTitle": "Yaşar Ne Yaşar Ne Yaşamaz",
+      "candidateAuthor": "Aziz Nesin",
+      "score": 95,
+      "finalStatus": "ready_to_add"
+    },
+    {
+      "regionIndex": 7,
+      "classification": "complete_single_spine",
+      "ocrDerivedQuery": "The Snowball Alice Schroeder",
+      "searchable": true,
+      "providerCalled": "open_library (local mock scoring)",
+      "candidateTitle": "The Snowball",
+      "candidateAuthor": "Alice Schroeder",
+      "score": 95,
+      "finalStatus": "ready_to_add"
+    },
+    {
+      "regionIndex": 8,
+      "classification": "complete_single_spine",
+      "ocrDerivedQuery": "Thinking, Fast and Slow",
+      "searchable": true,
+      "providerCalled": "open_library (local mock scoring)",
+      "candidateTitle": "Thinking, Fast and Slow",
+      "candidateAuthor": "Daniel Kahneman",
+      "score": 65,
+      "finalStatus": "unresolved"
+    },
+    {
+      "regionIndex": 9,
+      "classification": "complete_single_spine",
+      "ocrDerivedQuery": "5 = 5 5 “ D : a",
+      "searchable": false,
+      "providerCalled": "none",
+      "candidateTitle": "CEO Sırları",
+      "candidateAuthor": "Ram Charan",
+      "score": 0,
+      "finalStatus": "unresolved"
+    },
+    {
+      "regionIndex": 10,
+      "classification": "background",
+      "ocrDerivedQuery": "CEO Sirlari Ram Charan",
+      "searchable": true,
+      "providerCalled": "open_library (local mock scoring)",
+      "candidateTitle": null,
+      "candidateAuthor": null,
+      "score": 0,
+      "finalStatus": "unresolved"
     }
   ]
 }

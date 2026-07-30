@@ -1,0 +1,112 @@
+[
+  {
+    "regionIndex": 1,
+    "classification": "fragment",
+    "ocrDerivedQuery": "pa CC i= os —— ab | pat 5 0",
+    "searchable": false,
+    "providerCalled": "none",
+    "candidateTitle": "Bazen Olmaz",
+    "candidateAuthor": "Bülent Eczacıbaşı",
+    "score": 0,
+    "finalStatus": "unresolved"
+  },
+  {
+    "regionIndex": 2,
+    "classification": "fragment",
+    "ocrDerivedQuery": "Bulent Eczacibag!",
+    "searchable": true,
+    "providerCalled": "open_library (local mock scoring)",
+    "candidateTitle": "Bazen Olmaz",
+    "candidateAuthor": "Bülent Eczacıbaşı",
+    "score": 0,
+    "finalStatus": "unresolved"
+  },
+  {
+    "regionIndex": 3,
+    "classification": "complete_single_spine",
+    "ocrDerivedQuery": "Bunu Herkes Bilir ilber Ortayli",
+    "searchable": true,
+    "providerCalled": "open_library (local mock scoring)",
+    "candidateTitle": "Bunu Herkes Bilir",
+    "candidateAuthor": "İlber Ortaylı",
+    "score": 95,
+    "finalStatus": "ready_to_add"
+  },
+  {
+    "regionIndex": 4,
+    "classification": "complete_single_spine",
+    "ocrDerivedQuery": "Outliers Malcolm Gladwell",
+    "searchable": true,
+    "providerCalled": "open_library (local mock scoring)",
+    "candidateTitle": "Outliers",
+    "candidateAuthor": "Malcolm Gladwell",
+    "score": 95,
+    "finalStatus": "ready_to_add"
+  },
+  {
+    "regionIndex": 5,
+    "classification": "complete_single_spine",
+    "ocrDerivedQuery": "The Personal MBA Josh Kaufman",
+    "searchable": true,
+    "providerCalled": "open_library (local mock scoring)",
+    "candidateTitle": "The Personal MBA",
+    "candidateAuthor": "Josh Kaufman",
+    "score": 95,
+    "finalStatus": "ready_to_add"
+  },
+  {
+    "regionIndex": 6,
+    "classification": "complete_single_spine",
+    "ocrDerivedQuery": "Yasar Ne Yasar Ne Yasamaz Aziz Nesin",
+    "searchable": true,
+    "providerCalled": "open_library (local mock scoring)",
+    "candidateTitle": "Yaşar Ne Yaşar Ne Yaşamaz",
+    "candidateAuthor": "Aziz Nesin",
+    "score": 95,
+    "finalStatus": "ready_to_add"
+  },
+  {
+    "regionIndex": 7,
+    "classification": "complete_single_spine",
+    "ocrDerivedQuery": "The Snowball Alice Schroeder",
+    "searchable": true,
+    "providerCalled": "open_library (local mock scoring)",
+    "candidateTitle": "The Snowball",
+    "candidateAuthor": "Alice Schroeder",
+    "score": 95,
+    "finalStatus": "ready_to_add"
+  },
+  {
+    "regionIndex": 8,
+    "classification": "complete_single_spine",
+    "ocrDerivedQuery": "Thinking, Fast and Slow",
+    "searchable": true,
+    "providerCalled": "open_library (local mock scoring)",
+    "candidateTitle": "Thinking, Fast and Slow",
+    "candidateAuthor": "Daniel Kahneman",
+    "score": 65,
+    "finalStatus": "unresolved"
+  },
+  {
+    "regionIndex": 9,
+    "classification": "complete_single_spine",
+    "ocrDerivedQuery": "5 = 5 5 “ D : a",
+    "searchable": false,
+    "providerCalled": "none",
+    "candidateTitle": "CEO Sırları",
+    "candidateAuthor": "Ram Charan",
+    "score": 0,
+    "finalStatus": "unresolved"
+  },
+  {
+    "regionIndex": 10,
+    "classification": "background",
+    "ocrDerivedQuery": "CEO Sirlari Ram Charan",
+    "searchable": true,
+    "providerCalled": "open_library (local mock scoring)",
+    "candidateTitle": null,
+    "candidateAuthor": null,
+    "score": 0,
+    "finalStatus": "unresolved"
+  }
+]
