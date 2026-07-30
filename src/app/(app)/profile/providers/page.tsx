@@ -246,33 +246,63 @@ export default function ProvidersSettingsPage() {
           </p>
         </div>
 
-        {/* Group 1: Free & Built-In Providers */}
-        <div className="space-y-4">
+        {/* Group 1: Free & Built-In Services */}
+        <div className="space-y-6">
           <h2 className="text-lg font-bold text-slate-200 flex items-center gap-2">
             <ShieldCheck className="w-5 h-5 text-emerald-400" />
             <span>{dict.providersSettings.freeGroupTitle}</span>
           </h2>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-            {FREE_BUILTIN_PROVIDERS.map((provider) => (
-              <div
-                key={provider.id}
-                className="p-4 rounded-xl bg-slate-900/60 border border-slate-800 space-y-2 flex flex-col justify-between"
-              >
-                <div>
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-semibold text-sm text-slate-200">{provider.name}</span>
-                    <span className="text-[10px] font-bold tracking-wider text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded border border-emerald-500/20 uppercase shrink-0">
-                      {dict.providersSettings.statusFree}
-                    </span>
+          {/* Subsection 1: Image Processing & Local OCR */}
+          <div className="space-y-2">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400">Image Processing & Local OCR</h3>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              {FREE_BUILTIN_PROVIDERS.filter((p) => p.acceptsImages).map((provider) => (
+                <div
+                  key={provider.id}
+                  className="p-4 rounded-xl bg-slate-900/60 border border-slate-800 space-y-2 flex flex-col justify-between"
+                >
+                  <div>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-semibold text-sm text-slate-200">{provider.name}</span>
+                      <span className="text-[10px] font-bold tracking-wider text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded border border-emerald-500/20 uppercase shrink-0">
+                        {dict.providersSettings.statusFree}
+                      </span>
+                    </div>
+                    <p className="text-xs text-slate-400 mt-1">{provider.description}</p>
                   </div>
-                  <p className="text-xs text-slate-400 mt-1">{provider.description}</p>
+                  <div className="text-[11px] text-slate-400 pt-2 border-t border-slate-800/80 font-medium">
+                    {provider.pricingNotes}
+                  </div>
                 </div>
-                <div className="text-[11px] text-slate-400 pt-2 border-t border-slate-800/80 font-medium">
-                  {provider.pricingNotes}
+              ))}
+            </div>
+          </div>
+
+          {/* Subsection 2: Metadata & Catalogue */}
+          <div className="space-y-2">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400">Metadata & Catalogue</h3>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              {FREE_BUILTIN_PROVIDERS.filter((p) => !p.acceptsImages).map((provider) => (
+                <div
+                  key={provider.id}
+                  className="p-4 rounded-xl bg-slate-900/60 border border-slate-800 space-y-2 flex flex-col justify-between"
+                >
+                  <div>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-semibold text-sm text-slate-200">{provider.name}</span>
+                      <span className="text-[10px] font-bold tracking-wider text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded border border-emerald-500/20 uppercase shrink-0">
+                        {dict.providersSettings.statusFree}
+                      </span>
+                    </div>
+                    <p className="text-xs text-slate-400 mt-1">{provider.description}</p>
+                  </div>
+                  <div className="text-[11px] text-slate-400 pt-2 border-t border-slate-800/80 font-medium">
+                    {provider.pricingNotes}
+                  </div>
                 </div>
-              </div>
-            ))}
+              ))}
+            </div>
           </div>
         </div>
 
@@ -504,7 +534,7 @@ export default function ProvidersSettingsPage() {
                   }`}
                 >
                   <div className="font-semibold text-sm">{dict.providersSettings.modeQuick}</div>
-                  <div className="text-xs text-slate-400 mt-1">100% Free local OCR & open catalog lookup. Zero AI requests.</div>
+                  <div className="text-xs text-slate-400 mt-1">Local image processing & Tesseract.js OCR run 100% on-device. Title/ISBN text queries use Internal Catalogue & Open Library. Zero paid AI requests.</div>
                 </button>
 
                 <button

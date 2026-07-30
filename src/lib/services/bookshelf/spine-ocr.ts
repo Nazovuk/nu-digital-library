@@ -66,10 +66,12 @@ export async function dataUrlToBlob(dataUrl: string): Promise<Blob> {
 /**
  * Runs OCR on a cropped spine region across multiple orientations (0°, 90° CW, 270° CW).
  * Selects the orientation producing the highest OCR text quality and structured title/author lines.
+ * Reuses existingWorker across spine regions for maximum performance.
  */
 export async function recognizeSpineText(
   croppedSpineDataUrl: string,
-  locale: Locale = 'en'
+  locale: Locale = 'en',
+  existingWorker?: unknown
 ): Promise<SpineOCRResult> {
   if (!croppedSpineDataUrl) {
     return {
@@ -85,7 +87,7 @@ export async function recognizeSpineText(
   }
 
   const baseBlob = await dataUrlToBlob(croppedSpineDataUrl);
-  const baseOcr = await recognizeCoverText(baseBlob, locale);
+  const baseOcr = await recognizeCoverText(baseBlob, locale, undefined, existingWorker);
 
   let bestResult = {
     ocr: baseOcr,
@@ -98,7 +100,7 @@ export async function recognizeSpineText(
     try {
       const rot90Url = await rotateImageDataUrl(croppedSpineDataUrl, 90);
       const rot90Blob = await dataUrlToBlob(rot90Url);
-      const rot90Ocr = await recognizeCoverText(rot90Blob, locale);
+      const rot90Ocr = await recognizeCoverText(rot90Blob, locale, undefined, existingWorker);
       const score90 = evaluateOcrQuality(rot90Ocr.lines);
 
       if (score90 > bestResult.score) {
@@ -114,7 +116,7 @@ export async function recognizeSpineText(
     try {
       const rot270Url = await rotateImageDataUrl(croppedSpineDataUrl, 270);
       const rot270Blob = await dataUrlToBlob(rot270Url);
-      const rot270Ocr = await recognizeCoverText(rot270Blob, locale);
+      const rot270Ocr = await recognizeCoverText(rot270Blob, locale, undefined, existingWorker);
       const score270 = evaluateOcrQuality(rot270Ocr.lines);
 
       if (score270 > bestResult.score) {

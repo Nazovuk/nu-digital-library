@@ -3,7 +3,7 @@ import type { ProviderAdapter, ProviderDescriptor, VisionBookshelfResult } from 
 export const GEMINI_DESCRIPTOR: ProviderDescriptor = {
   id: 'gemini',
   name: 'Google Gemini',
-  description: 'Gemini 1.5 Multimodal Vision for Bookshelf Understanding',
+  description: 'Uses your configured vision-capable model',
   category: 'user_connected',
   requiresCredential: true,
   acceptsImages: true,

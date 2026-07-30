@@ -43,6 +43,35 @@ describe('Provider Registry & Adapter Architecture', () => {
     expect(isModelAvailableForCapability('gemini', 'gemini-1.5-flash', 'vision.bookshelf')).toBe(true);
   });
 
+  it('uses durable registry-driven descriptions for BYOP vision providers', () => {
+    const descriptors = getAllProviderDescriptors();
+    const byopVisionIds = ['openai', 'gemini', 'anthropic'];
+
+    for (const id of byopVisionIds) {
+      const provider = descriptors.find((d) => d.id === id);
+      expect(provider).toBeDefined();
+      expect(provider!.description).toBe('Uses your configured vision-capable model');
+      // Ensure no hardcoded model marketing names in main description
+      expect(provider!.description).not.toContain('GPT-4o');
+      expect(provider!.description).not.toContain('Gemini 1.5');
+      expect(provider!.description).not.toContain('Claude 3.5');
+    }
+  });
+
+  it('separates Local Spine Image Processing and Local OCR in free built-in registry', () => {
+    const descriptors = getAllProviderDescriptors();
+    const prep = descriptors.find((d) => d.id === 'canvas_ocr');
+    const ocr = descriptors.find((d) => d.id === 'tesseract_ocr');
+
+    expect(prep).toBeDefined();
+    expect(prep!.name).toBe('Local Spine Image Processing');
+    expect(prep!.description).toContain('No character recognition is performed');
+
+    expect(ocr).toBeDefined();
+    expect(ocr!.name).toBe('Local OCR — Turkish & English');
+    expect(ocr!.description).toContain('Tesseract.js');
+  });
+
   it('executes health check on adapters safely', async () => {
     const openai = getProviderAdapter('openai');
     expect(openai).toBeDefined();

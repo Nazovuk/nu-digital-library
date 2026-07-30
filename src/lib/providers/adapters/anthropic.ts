@@ -3,7 +3,7 @@ import type { ProviderAdapter, ProviderDescriptor, VisionBookshelfResult } from 
 export const ANTHROPIC_DESCRIPTOR: ProviderDescriptor = {
   id: 'anthropic',
   name: 'Anthropic Claude',
-  description: 'Claude 3.5 Multimodal Vision for Complex Book Spines',
+  description: 'Uses your configured vision-capable model',
   category: 'user_connected',
   requiresCredential: true,
   acceptsImages: true,

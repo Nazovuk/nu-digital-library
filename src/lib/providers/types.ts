@@ -32,6 +32,7 @@ export type ProviderId =
   | 'browser_barcode'
   | 'zxing'
   | 'canvas_ocr'
+  | 'tesseract_ocr'
   | 'google_books'
   | 'openai'
   | 'gemini'

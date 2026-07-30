@@ -21,6 +21,7 @@ import { getDictionary, type Locale } from '@/lib/utils/i18n';
 import { createBrowserClient } from '@/lib/supabase/client';
 import { prepareShelfImage, detectSpineBoundingBoxes, cropSpineRegion } from '@/lib/services/bookshelf/spine-detection';
 import { recognizeSpineText } from '@/lib/services/bookshelf/spine-ocr';
+import { createReusableOcrWorker, terminateReusableWorker } from '@/lib/services/ocr/ocr-service';
 import { checkSpineDuplicates } from '@/lib/services/bookshelf/candidate-matching';
 import { saveBookshelfSession, loadBookshelfSession, clearBookshelfSession } from '@/lib/services/bookshelf/session-store';
 import { batchAddBookshelfBooksAction, findSpineCandidatesAction, enhanceUnresolvedSpinesAction } from '@/lib/actions/bookshelf';
@@ -157,6 +158,8 @@ export default function BookshelfScanPage() {
     setIsProcessing(true);
     setProcessingProgressText(dict.bookshelfScan.stagePreparing);
 
+    let ocrWorker: unknown = null;
+
     try {
       // Step 1: Image Preparation (max 1920px, EXIF orientation, canvas cleanup)
       const prepared = await prepareShelfImage(file);
@@ -181,7 +184,13 @@ export default function BookshelfScanPage() {
 
       const detectedSpines: DetectedSpine[] = [];
 
-      // Step 3: OCR & Candidate Matching per Spine Region
+      // Step 3: Initialize Reusable OCR Worker
+      setProcessingProgressText(dict.bookshelfScan.stageReading || 'Initializing OCR...');
+      ocrWorker = await createReusableOcrWorker((_prog: number, status: string) => {
+        setProcessingProgressText(status);
+      });
+
+      // Step 4: OCR & Candidate Matching per Spine Region
       for (let i = 0; i < boxes.length; i++) {
         const box = boxes[i];
         const spineId = `spine-${i + 1}`;
@@ -193,8 +202,8 @@ export default function BookshelfScanPage() {
         // Crop spine region for visual review
         const croppedDataUrl = await cropSpineRegion(prepared.blob, box, prepared.width, prepared.height);
 
-        // Multi-orientation OCR (0°, 90° CW, 270° CW)
-        const ocrRes = await recognizeSpineText(croppedDataUrl, locale);
+        // Multi-orientation OCR using reused worker (0°, 90° CW, 270° CW)
+        const ocrRes = await recognizeSpineText(croppedDataUrl, locale, ocrWorker);
 
         setProcessingProgressText(
           `${dict.bookshelfScan.stageMatching} (${i + 1}/${boxes.length})`
@@ -248,8 +257,6 @@ export default function BookshelfScanPage() {
         });
       }
 
-      setIsProcessing(false);
-
       const updatedSession: BookshelfScanSession = {
         ...newSession,
         stage: 'ready_for_review',
@@ -261,9 +268,11 @@ export default function BookshelfScanPage() {
       setSession(updatedSession);
       saveBookshelfSession(updatedSession);
     } catch (err: unknown) {
-      setIsProcessing(false);
       const msg = err instanceof Error ? err.message : dict.addBook.errorMessage;
       setBatchNotice(msg);
+    } finally {
+      await terminateReusableWorker(ocrWorker);
+      setIsProcessing(false);
     }
   };
 

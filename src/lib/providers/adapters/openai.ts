@@ -22,7 +22,7 @@ const openaiVisionResponseSchema = z.object({
 export const OPENAI_DESCRIPTOR: ProviderDescriptor = {
   id: 'openai',
   name: 'OpenAI',
-  description: 'GPT-4o Vision & Multimodal Bookshelf Spine Analysis',
+  description: 'Uses your configured vision-capable model',
   category: 'user_connected',
   requiresCredential: true,
   acceptsImages: true,
