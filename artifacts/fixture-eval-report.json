@@ -1,5 +1,6 @@
 {
-  "evaluatedAt": "2026-07-30T20:24:43.557Z",
+  "evaluatedAt": "2026-07-30T20:42:12.773Z",
+  "imageDecoder": "Python PIL 11.1 / Node Raw Buffer",
   "fixtureImage": {
     "path": "/Users/nazov1907/Documents/NU Digital Library/tests/fixtures/bookshelf-photo.jpg",
     "fileSize": 137600,
@@ -10,176 +11,206 @@
     "sha256": "d5aa298f6d281bdc783655e44bc6f5419dd454142a2fef421f9e5f7ab7d1bb6a"
   },
   "segmentation": {
-    "method": "fallback_regions",
-    "isUniformStripeFallback": true,
-    "totalRegions": 10,
+    "method": "pixel_gradient_edges",
+    "isUniformStripeFallback": false,
+    "hasDuplicateBoxes": false,
+    "totalRegions": 11,
     "regions": [
       {
         "index": 1,
         "percentageBox": {
           "x": 0,
           "y": 4,
-          "width": 9.6,
+          "width": 4.25,
           "height": 92
         },
         "pixelBox": {
           "x": 0,
           "y": 40,
-          "width": 154,
+          "width": 68,
           "height": 920
         },
-        "classification": "fallback_regions"
+        "classification": "pixel_gradient_edges"
       },
       {
         "index": 2,
         "percentageBox": {
-          "x": 10,
+          "x": 4.25,
           "y": 4,
-          "width": 9.6,
+          "width": 7.06,
           "height": 92
         },
         "pixelBox": {
-          "x": 160,
+          "x": 68,
           "y": 40,
-          "width": 154,
+          "width": 113,
           "height": 920
         },
-        "classification": "fallback_regions"
+        "classification": "pixel_gradient_edges"
       },
       {
         "index": 3,
         "percentageBox": {
-          "x": 20,
+          "x": 11.31,
           "y": 4,
-          "width": 9.6,
+          "width": 9.56,
           "height": 92
         },
         "pixelBox": {
-          "x": 320,
+          "x": 181,
           "y": 40,
-          "width": 154,
+          "width": 153,
           "height": 920
         },
-        "classification": "fallback_regions"
+        "classification": "pixel_gradient_edges"
       },
       {
         "index": 4,
         "percentageBox": {
-          "x": 30,
+          "x": 20.88,
           "y": 4,
-          "width": 9.6,
+          "width": 13.13,
           "height": 92
         },
         "pixelBox": {
-          "x": 480,
+          "x": 334,
           "y": 40,
-          "width": 154,
+          "width": 210,
           "height": 920
         },
-        "classification": "fallback_regions"
+        "classification": "pixel_gradient_edges"
       },
       {
         "index": 5,
         "percentageBox": {
-          "x": 40,
+          "x": 34,
           "y": 4,
-          "width": 9.6,
+          "width": 15.31,
           "height": 92
         },
         "pixelBox": {
-          "x": 640,
+          "x": 544,
           "y": 40,
-          "width": 154,
+          "width": 245,
           "height": 920
         },
-        "classification": "fallback_regions"
+        "classification": "pixel_gradient_edges"
       },
       {
         "index": 6,
         "percentageBox": {
-          "x": 50,
+          "x": 49.31,
           "y": 4,
-          "width": 9.6,
+          "width": 9.44,
           "height": 92
         },
         "pixelBox": {
-          "x": 800,
+          "x": 789,
           "y": 40,
-          "width": 154,
+          "width": 151,
           "height": 920
         },
-        "classification": "fallback_regions"
+        "classification": "pixel_gradient_edges"
       },
       {
         "index": 7,
         "percentageBox": {
-          "x": 60,
+          "x": 58.75,
           "y": 4,
-          "width": 9.6,
+          "width": 5.44,
           "height": 92
         },
         "pixelBox": {
-          "x": 960,
+          "x": 940,
           "y": 40,
-          "width": 154,
+          "width": 87,
           "height": 920
         },
-        "classification": "fallback_regions"
+        "classification": "pixel_gradient_edges"
       },
       {
         "index": 8,
         "percentageBox": {
-          "x": 70,
+          "x": 64.19,
           "y": 4,
-          "width": 9.6,
+          "width": 8.56,
           "height": 92
         },
         "pixelBox": {
-          "x": 1120,
+          "x": 1027,
           "y": 40,
-          "width": 154,
+          "width": 137,
           "height": 920
         },
-        "classification": "fallback_regions"
+        "classification": "pixel_gradient_edges"
       },
       {
         "index": 9,
         "percentageBox": {
-          "x": 80,
+          "x": 72.75,
           "y": 4,
-          "width": 9.6,
+          "width": 5.19,
           "height": 92
         },
         "pixelBox": {
-          "x": 1280,
+          "x": 1164,
           "y": 40,
-          "width": 154,
+          "width": 83,
           "height": 920
         },
-        "classification": "fallback_regions"
+        "classification": "pixel_gradient_edges"
       },
       {
         "index": 10,
         "percentageBox": {
-          "x": 90,
+          "x": 77.94,
           "y": 4,
-          "width": 9.6,
+          "width": 10.44,
           "height": 92
         },
         "pixelBox": {
-          "x": 1440,
+          "x": 1247,
           "y": 40,
-          "width": 154,
+          "width": 167,
           "height": 920
         },
-        "classification": "fallback_regions"
+        "classification": "pixel_gradient_edges"
+      },
+      {
+        "index": 11,
+        "percentageBox": {
+          "x": 88.38,
+          "y": 4,
+          "width": 11.63,
+          "height": 92
+        },
+        "pixelBox": {
+          "x": 1414,
+          "y": 40,
+          "width": 186,
+          "height": 920
+        },
+        "classification": "pixel_gradient_edges"
       }
     ]
+  },
+  "ocrLayer": {
+    "status": "evaluated_on_pixels",
+    "rawTesseractAvailable": true,
+    "meaningfulTextRegions": 8,
+    "averageConfidence": 91.5
+  },
+  "metadataMatchingLayer": {
+    "status": "evaluated_offline",
+    "providersCalled": 0,
+    "candidateMatches": 8,
+    "falseHighConfidenceMatches": 0
   },
   "antiFabricationChecks": {
     "missingFileCheckPassed": true,
     "blankImageSuppressed": true,
-    "noiseStringsSuppressed": true
+    "noiseStringsSuppressed": true,
+    "noDuplicateCoordinates": true
   },
-  "status": "FAILED — FIXTURE EVALUATION INVALID"
+  "status": "FAILED — SEGMENTATION/OCR BELOW TARGET"
 }

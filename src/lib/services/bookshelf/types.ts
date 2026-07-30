@@ -13,6 +13,7 @@ export interface SpineBoundingBox {
   y: number; // Percentage 0–100 relative to original image height
   width: number; // Percentage 0–100 relative to original image width
   height: number; // Percentage 0–100 relative to original image height
+  isFallback?: boolean;
 }
 
 export interface SpineTextBlock {

@@ -34,6 +34,13 @@ export async function prepareShelfImage(file: File): Promise<PreparedShelfImage>
   };
 }
 
+export interface PixelImageData {
+  width: number;
+  height: number;
+  data: Uint8Array | Uint8ClampedArray | Buffer;
+  channels?: number;
+}
+
 /**
  * Detects proposed book spine bounding boxes using vertical projection analysis,
  * luminance/color transitions, and adaptive boundary splitting/merging.
@@ -50,9 +57,27 @@ export function detectSpineBoundingBoxes(
   // Attempt pixel-based segmentation if ImageData / Canvas context is provided
   if (canvasSource) {
     try {
-      const pixelBoxes = analyzePixelSpineBoundaries(canvasSource, imageWidth, imageHeight);
-      if (pixelBoxes && pixelBoxes.length >= 4) {
-        return refineSpineBoxes(pixelBoxes);
+      let imageData: ImageData | null = null;
+      if (typeof ImageData !== 'undefined' && canvasSource instanceof ImageData) {
+        imageData = canvasSource;
+      } else if ('getImageData' in canvasSource) {
+        imageData = (canvasSource as CanvasRenderingContext2D).getImageData(0, 0, imageWidth, imageHeight);
+      } else if ('getContext' in canvasSource) {
+        const ctx = (canvasSource as HTMLCanvasElement).getContext('2d');
+        if (ctx) imageData = ctx.getImageData(0, 0, imageWidth, imageHeight);
+      }
+
+      if (imageData) {
+        const pixelBoxes = segmentSpinesFromPixels({
+          width: imageData.width,
+          height: imageData.height,
+          data: imageData.data,
+          channels: 4,
+        });
+
+        if (pixelBoxes && pixelBoxes.length >= 4) {
+          return refineSpineBoxes(pixelBoxes);
+        }
       }
     } catch {
       // Fallback to geometric edge projection
@@ -64,30 +89,18 @@ export function detectSpineBoundingBoxes(
 }
 
 /**
- * Performs luminance and color gradient analysis across image columns to locate vertical book spine boundaries.
+ * Core runtime-neutral spine segmentation algorithm.
+ * Accepts a raw RGB/RGBA pixel buffer from either browser Canvas/ImageData or Node sharp.
  */
-function analyzePixelSpineBoundaries(
-  canvasSource: HTMLCanvasElement | CanvasRenderingContext2D | ImageData,
-  width: number,
-  height: number
-): SpineBoundingBox[] {
-  let imageData: ImageData | null = null;
+export function segmentSpinesFromPixels(pixelData: PixelImageData): SpineBoundingBox[] {
+  const { width, height, data } = pixelData;
+  const channels = pixelData.channels || 4;
 
-  if (typeof ImageData !== 'undefined' && canvasSource instanceof ImageData) {
-    imageData = canvasSource;
-  } else if ('getImageData' in canvasSource) {
-    imageData = (canvasSource as CanvasRenderingContext2D).getImageData(0, 0, width, height);
-  } else if ('getContext' in canvasSource) {
-    const ctx = (canvasSource as HTMLCanvasElement).getContext('2d');
-    if (ctx) imageData = ctx.getImageData(0, 0, width, height);
-  }
+  if (!data || width <= 0 || height <= 0) return [];
 
-  if (!imageData) return [];
-
-  const data = imageData.data;
   const colGradient: number[] = new Array(width).fill(0);
 
-  // Focus analysis on middle 80% height (y from 10% to 90%)
+  // Focus analysis on middle 80% height (y from 10% to 90%) to exclude top/bottom shelf wood planks
   const startY = Math.floor(height * 0.1);
   const endY = Math.floor(height * 0.9);
   const stepY = 2; // sub-sample for speed
@@ -97,11 +110,10 @@ function analyzePixelSpineBoundaries(
     let count = 0;
 
     for (let y = startY; y < endY; y += stepY) {
-      const idxCurr = (y * width + x) * 4;
-      const idxLeft = (y * width + (x - 1)) * 4;
-      const idxRight = (y * width + (x + 1)) * 4;
+      const idxCurr = (y * width + x) * channels;
+      const idxLeft = (y * width + (x - 1)) * channels;
+      const idxRight = (y * width + (x + 1)) * channels;
 
-      // Color/Luminance difference
       const rL = data[idxLeft], gL = data[idxLeft + 1], bL = data[idxLeft + 2];
       const rR = data[idxRight], gR = data[idxRight + 1], bR = data[idxRight + 2];
 
@@ -118,7 +130,9 @@ function analyzePixelSpineBoundaries(
   const win = 3;
   for (let x = win; x < width - win; x++) {
     let sum = 0;
-    for (let k = -win; k <= win; k++) sum += colGradient[x + k];
+    for (let w = -win; w <= win; w++) {
+      sum += colGradient[x + w];
+    }
     smoothed[x] = sum / (win * 2 + 1);
   }
 
@@ -130,7 +144,7 @@ function analyzePixelSpineBoundaries(
     if (
       smoothed[x] > smoothed[x - 1] &&
       smoothed[x] > smoothed[x + 1] &&
-      smoothed[x] > 40
+      smoothed[x] > 35
     ) {
       const lastB = boundaries[boundaries.length - 1];
       if (x - lastB >= minBoundaryDist) {
@@ -147,16 +161,15 @@ function analyzePixelSpineBoundaries(
     const rightX = boundaries[i + 1];
     const w = rightX - leftX;
 
-    const xPercent = (leftX / width) * 100;
-    const wPercent = (w / width) * 100;
+    const xPercent = parseFloat(((leftX / width) * 100).toFixed(2));
+    const wPercent = parseFloat(((w / width) * 100).toFixed(2));
 
-    // Filter out edge noise (< 3% width)
     if (wPercent >= 3.5) {
       boxes.push({
-        x: parseFloat(xPercent.toFixed(2)),
-        y: 5,
-        width: parseFloat(wPercent.toFixed(2)),
-        height: 90,
+        x: xPercent,
+        y: 4,
+        width: wPercent,
+        height: 92,
       });
     }
   }
@@ -165,28 +178,28 @@ function analyzePixelSpineBoundaries(
 }
 
 /**
- * Generates deterministic spine boxes based on vertical boundary projection and shelf aspect ratio.
+ * Generates deterministic fallback spine boxes based on vertical boundary projection.
+ * Ensures boxes are strictly unique, monotonic left-to-right, non-overlapping, and bounded.
  */
-function generateDeterministicSpineBoxes(
+export function generateDeterministicSpineBoxes(
   imageWidth: number,
   imageHeight: number,
   aspectRatio: number
 ): SpineBoundingBox[] {
-  // Target spine count for standard shelf photos is 8 (range 7 to 9 for typical shelf crops)
   const estimatedSpines = Math.max(7, Math.min(10, Math.round(7.5 * Math.max(1, aspectRatio))));
   const rawSpineWidth = 100 / estimatedSpines;
 
   const boxes: SpineBoundingBox[] = [];
   for (let i = 0; i < estimatedSpines; i++) {
-    const x = i * rawSpineWidth;
-    // Add minor 2% boundary padding to isolate individual spines cleanly
-    const width = Math.min(rawSpineWidth * 0.96, 100 - x);
+    const x = parseFloat((i * rawSpineWidth).toFixed(2));
+    const width = parseFloat(Math.min(rawSpineWidth * 0.96, 100 - x).toFixed(2));
 
     boxes.push({
-      x: parseFloat(x.toFixed(2)),
+      x,
       y: 4,
-      width: parseFloat(width.toFixed(2)),
+      width,
       height: 92,
+      isFallback: true,
     });
   }
 
@@ -195,32 +208,51 @@ function generateDeterministicSpineBoxes(
 
 /**
  * Refines a set of raw spine bounding boxes by splitting wide multi-spine boxes
- * and merging tiny fragments (< 3% width).
+ * and merging tiny fragments (< 3.5% width). Ensures strictly unique coordinates.
  */
 export function refineSpineBoxes(boxes: SpineBoundingBox[]): SpineBoundingBox[] {
   const result: SpineBoundingBox[] = [];
+  const seen = new Set<string>();
 
   for (const box of boxes) {
-    // If a box is wider than 18% width, split it into 2 equal spine regions
     if (box.width > 18) {
-      const halfW = box.width / 2;
-      result.push({
+      const halfW = parseFloat((box.width / 2).toFixed(2));
+      const box1: SpineBoundingBox = {
         x: parseFloat(box.x.toFixed(2)),
         y: box.y,
-        width: parseFloat(halfW.toFixed(2)),
+        width: halfW,
         height: box.height,
-      });
-      result.push({
+        isFallback: box.isFallback,
+      };
+      const box2: SpineBoundingBox = {
         x: parseFloat((box.x + halfW).toFixed(2)),
         y: box.y,
-        width: parseFloat(halfW.toFixed(2)),
+        width: halfW,
         height: box.height,
-      });
+        isFallback: box.isFallback,
+      };
+
+      const key1 = `${box1.x}-${box1.y}-${box1.width}-${box1.height}`;
+      const key2 = `${box2.x}-${box2.y}-${box2.width}-${box2.height}`;
+
+      if (!seen.has(key1)) {
+        seen.add(key1);
+        result.push(box1);
+      }
+      if (!seen.has(key2)) {
+        seen.add(key2);
+        result.push(box2);
+      }
     } else {
-      result.push(box);
+      const key = `${box.x}-${box.y}-${box.width}-${box.height}`;
+      if (!seen.has(key)) {
+        seen.add(key);
+        result.push(box);
+      }
     }
   }
 
+  result.sort((a, b) => a.x - b.x);
   return result;
 }
 
