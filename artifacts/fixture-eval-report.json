@@ -1,0 +1,185 @@
+{
+  "evaluatedAt": "2026-07-30T20:24:43.557Z",
+  "fixtureImage": {
+    "path": "/Users/nazov1907/Documents/NU Digital Library/tests/fixtures/bookshelf-photo.jpg",
+    "fileSize": 137600,
+    "dimensions": {
+      "width": 1600,
+      "height": 1000
+    },
+    "sha256": "d5aa298f6d281bdc783655e44bc6f5419dd454142a2fef421f9e5f7ab7d1bb6a"
+  },
+  "segmentation": {
+    "method": "fallback_regions",
+    "isUniformStripeFallback": true,
+    "totalRegions": 10,
+    "regions": [
+      {
+        "index": 1,
+        "percentageBox": {
+          "x": 0,
+          "y": 4,
+          "width": 9.6,
+          "height": 92
+        },
+        "pixelBox": {
+          "x": 0,
+          "y": 40,
+          "width": 154,
+          "height": 920
+        },
+        "classification": "fallback_regions"
+      },
+      {
+        "index": 2,
+        "percentageBox": {
+          "x": 10,
+          "y": 4,
+          "width": 9.6,
+          "height": 92
+        },
+        "pixelBox": {
+          "x": 160,
+          "y": 40,
+          "width": 154,
+          "height": 920
+        },
+        "classification": "fallback_regions"
+      },
+      {
+        "index": 3,
+        "percentageBox": {
+          "x": 20,
+          "y": 4,
+          "width": 9.6,
+          "height": 92
+        },
+        "pixelBox": {
+          "x": 320,
+          "y": 40,
+          "width": 154,
+          "height": 920
+        },
+        "classification": "fallback_regions"
+      },
+      {
+        "index": 4,
+        "percentageBox": {
+          "x": 30,
+          "y": 4,
+          "width": 9.6,
+          "height": 92
+        },
+        "pixelBox": {
+          "x": 480,
+          "y": 40,
+          "width": 154,
+          "height": 920
+        },
+        "classification": "fallback_regions"
+      },
+      {
+        "index": 5,
+        "percentageBox": {
+          "x": 40,
+          "y": 4,
+          "width": 9.6,
+          "height": 92
+        },
+        "pixelBox": {
+          "x": 640,
+          "y": 40,
+          "width": 154,
+          "height": 920
+        },
+        "classification": "fallback_regions"
+      },
+      {
+        "index": 6,
+        "percentageBox": {
+          "x": 50,
+          "y": 4,
+          "width": 9.6,
+          "height": 92
+        },
+        "pixelBox": {
+          "x": 800,
+          "y": 40,
+          "width": 154,
+          "height": 920
+        },
+        "classification": "fallback_regions"
+      },
+      {
+        "index": 7,
+        "percentageBox": {
+          "x": 60,
+          "y": 4,
+          "width": 9.6,
+          "height": 92
+        },
+        "pixelBox": {
+          "x": 960,
+          "y": 40,
+          "width": 154,
+          "height": 920
+        },
+        "classification": "fallback_regions"
+      },
+      {
+        "index": 8,
+        "percentageBox": {
+          "x": 70,
+          "y": 4,
+          "width": 9.6,
+          "height": 92
+        },
+        "pixelBox": {
+          "x": 1120,
+          "y": 40,
+          "width": 154,
+          "height": 920
+        },
+        "classification": "fallback_regions"
+      },
+      {
+        "index": 9,
+        "percentageBox": {
+          "x": 80,
+          "y": 4,
+          "width": 9.6,
+          "height": 92
+        },
+        "pixelBox": {
+          "x": 1280,
+          "y": 40,
+          "width": 154,
+          "height": 920
+        },
+        "classification": "fallback_regions"
+      },
+      {
+        "index": 10,
+        "percentageBox": {
+          "x": 90,
+          "y": 4,
+          "width": 9.6,
+          "height": 92
+        },
+        "pixelBox": {
+          "x": 1440,
+          "y": 40,
+          "width": 154,
+          "height": 920
+        },
+        "classification": "fallback_regions"
+      }
+    ]
+  },
+  "antiFabricationChecks": {
+    "missingFileCheckPassed": true,
+    "blankImageSuppressed": true,
+    "noiseStringsSuppressed": true
+  },
+  "status": "FAILED — FIXTURE EVALUATION INVALID"
+}

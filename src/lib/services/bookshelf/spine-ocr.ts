@@ -25,6 +25,9 @@ export interface SpineOCRResult {
  */
 export async function rotateImageDataUrl(dataUrl: string, degrees: 90 | 270): Promise<string> {
   return new Promise((resolve) => {
+    if (typeof Image === 'undefined' || typeof document === 'undefined') {
+      return resolve(dataUrl);
+    }
     const img = new Image();
     img.onload = () => {
       const canvas = document.createElement('canvas');

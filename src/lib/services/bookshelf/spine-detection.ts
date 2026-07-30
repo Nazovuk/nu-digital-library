@@ -272,6 +272,9 @@ export async function cropSpineRegion(
   imageHeight: number
 ): Promise<string> {
   return new Promise((resolve) => {
+    if (typeof Image === 'undefined' || typeof document === 'undefined') {
+      return resolve('');
+    }
     const img = new Image();
     const url = URL.createObjectURL(imageBlob);
 
