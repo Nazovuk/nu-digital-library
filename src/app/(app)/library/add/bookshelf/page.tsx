@@ -19,7 +19,7 @@ import {
 } from 'lucide-react';
 import { getDictionary, type Locale } from '@/lib/utils/i18n';
 import { createBrowserClient } from '@/lib/supabase/client';
-import { prepareShelfImage, detectSpineBoundingBoxes, cropSpineRegion } from '@/lib/services/bookshelf/spine-detection';
+import { prepareShelfImage, detectSpineBoundingBoxes, cropSpineRegion, splitSpineBox, mergeSpineBoxes } from '@/lib/services/bookshelf/spine-detection';
 import { recognizeSpineText } from '@/lib/services/bookshelf/spine-ocr';
 import { createReusableOcrWorker, terminateReusableWorker } from '@/lib/services/ocr/ocr-service';
 import { checkSpineDuplicates } from '@/lib/services/bookshelf/candidate-matching';
@@ -32,6 +32,7 @@ import type {
   BookStatus,
   ConfirmedBookshelfBook,
   BookshelfCandidate,
+  SpineBoundingBox,
 } from '@/lib/services/bookshelf/types';
 import { AppPageContainer } from '@/components/layout/app-page-container';
 
@@ -42,6 +43,10 @@ export default function BookshelfScanPage() {
   const [session, setSession] = useState<BookshelfScanSession | null>(null);
   const [hasUnfinishedSession, setHasUnfinishedSession] = useState(false);
   const [hasVisionProvider, setHasVisionProvider] = useState(false);
+
+  const [preparedImage, setPreparedImage] = useState<{ blob: Blob; previewUrl: string; width: number; height: number } | null>(null);
+  const [adjustedBoxes, setAdjustedBoxes] = useState<SpineBoundingBox[]>([]);
+  const [selectedBoxIndex, setSelectedBoxIndex] = useState<number | null>(null);
 
   const [userLibraryEntries, setUserLibraryEntries] = useState<
     { id: string; title: string; authors: string[]; isbn: string | null }[]
@@ -125,6 +130,9 @@ export default function BookshelfScanPage() {
   const handleStartNewSession = () => {
     clearBookshelfSession();
     setHasUnfinishedSession(false);
+    setPreparedImage(null);
+    setAdjustedBoxes([]);
+    setSelectedBoxIndex(null);
     setSession({
       id: crypto.randomUUID(),
       createdAt: Date.now(),
@@ -149,6 +157,9 @@ export default function BookshelfScanPage() {
   const handleDiscardSession = () => {
     clearBookshelfSession();
     setHasUnfinishedSession(false);
+    setPreparedImage(null);
+    setAdjustedBoxes([]);
+    setSelectedBoxIndex(null);
     setSession(null);
   };
 
@@ -158,65 +169,103 @@ export default function BookshelfScanPage() {
     setIsProcessing(true);
     setProcessingProgressText(dict.bookshelfScan.stagePreparing);
 
-    let ocrWorker: unknown = null;
-
     try {
-      // Step 1: Image Preparation (max 1920px, EXIF orientation, canvas cleanup)
       const prepared = await prepareShelfImage(file);
+      setPreparedImage(prepared);
+
+      setProcessingProgressText(dict.bookshelfScan.stageDetecting);
+      const boxes = detectSpineBoundingBoxes(prepared.width, prepared.height);
+      setAdjustedBoxes(boxes);
 
       const newSession: BookshelfScanSession = {
         id: crypto.randomUUID(),
         createdAt: Date.now(),
         updatedAt: Date.now(),
         originalImagePreviewUrl: prepared.previewUrl,
-        stage: 'detecting_spines',
+        stage: 'adjusting_spines',
         spines: [],
         defaultStatus: 'want_to_read',
-        totalSpinesDetected: 0,
+        totalSpinesDetected: boxes.length,
         unresolvedCount: 0,
       };
 
       setSession(newSession);
+      saveBookshelfSession(newSession);
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : dict.addBook.errorMessage;
+      setBatchNotice(msg);
+    } finally {
+      setIsProcessing(false);
+    }
+  };
 
-      // Step 2: Spine Detection (Edge projection & geometry segmentation)
-      setProcessingProgressText(dict.bookshelfScan.stageDetecting);
-      const boxes = detectSpineBoundingBoxes(prepared.width, prepared.height);
+  const handleSplitBox = (index: number) => {
+    if (index < 0 || index >= adjustedBoxes.length) return;
+    const target = adjustedBoxes[index];
+    const [b1, b2] = splitSpineBox(target);
+    const updated = [...adjustedBoxes.slice(0, index), b1, b2, ...adjustedBoxes.slice(index + 1)];
+    setAdjustedBoxes(updated);
+    setSelectedBoxIndex(index);
+  };
 
-      const detectedSpines: DetectedSpine[] = [];
+  const handleMergeNextBox = (index: number) => {
+    if (index < 0 || index >= adjustedBoxes.length - 1) return;
+    const merged = mergeSpineBoxes(adjustedBoxes[index], adjustedBoxes[index + 1]);
+    const updated = [...adjustedBoxes.slice(0, index), merged, ...adjustedBoxes.slice(index + 2)];
+    setAdjustedBoxes(updated);
+    setSelectedBoxIndex(Math.min(index, updated.length - 1));
+  };
 
-      // Step 3: Initialize Reusable OCR Worker
-      setProcessingProgressText(dict.bookshelfScan.stageReading || 'Initializing OCR...');
+  const handleDeleteBox = (index: number) => {
+    if (index < 0 || index >= adjustedBoxes.length) return;
+    const updated = adjustedBoxes.filter((_, i) => i !== index);
+    setAdjustedBoxes(updated);
+    setSelectedBoxIndex(null);
+  };
+
+  const handleAddBox = () => {
+    const newBox: SpineBoundingBox = { x: 40, y: 5, width: 12, height: 90 };
+    const updated = [...adjustedBoxes, newBox];
+    setAdjustedBoxes(updated);
+    setSelectedBoxIndex(updated.length - 1);
+  };
+
+  const handleRunOcrOnConfirmedSpines = async () => {
+    if (!session || !preparedImage || adjustedBoxes.length === 0) return;
+
+    setIsProcessing(true);
+    setProcessingProgressText(dict.bookshelfScan.stageReading || 'Initializing OCR...');
+
+    let ocrWorker: unknown = null;
+
+    try {
       ocrWorker = await createReusableOcrWorker((_prog: number, status: string) => {
         setProcessingProgressText(status);
       });
 
-      // Step 4: OCR & Candidate Matching per Spine Region
-      for (let i = 0; i < boxes.length; i++) {
-        const box = boxes[i];
+      const detectedSpines: DetectedSpine[] = [];
+
+      for (let i = 0; i < adjustedBoxes.length; i++) {
+        const box = adjustedBoxes[i];
         const spineId = `spine-${i + 1}`;
 
         setProcessingProgressText(
-          `${dict.bookshelfScan.stageReading} (${i + 1}/${boxes.length})`
+          `${dict.bookshelfScan.stageReading} (${i + 1}/${adjustedBoxes.length})`
         );
 
-        // Crop spine region for visual review
-        const croppedDataUrl = await cropSpineRegion(prepared.blob, box, prepared.width, prepared.height);
-
-        // Multi-orientation OCR using reused worker (0°, 90° CW, 270° CW)
+        const croppedDataUrl = await cropSpineRegion(preparedImage.blob, box, preparedImage.width, preparedImage.height);
         const ocrRes = await recognizeSpineText(croppedDataUrl, locale, ocrWorker);
 
         setProcessingProgressText(
-          `${dict.bookshelfScan.stageMatching} (${i + 1}/${boxes.length})`
+          `${dict.bookshelfScan.stageMatching} (${i + 1}/${adjustedBoxes.length})`
         );
 
-        // Find & score candidate matches (via server action)
         const matchRes = await findSpineCandidatesAction(
           ocrRes.suggestedTitle,
           ocrRes.suggestedAuthor,
           ocrRes.suggestedIsbn
         );
 
-        // Check for duplicates
         const dupRes = checkSpineDuplicates(
           ocrRes.suggestedTitle || (matchRes.selectedCandidate?.title || ''),
           ocrRes.suggestedAuthor || (matchRes.selectedCandidate?.authors[0] || ''),
@@ -258,7 +307,7 @@ export default function BookshelfScanPage() {
       }
 
       const updatedSession: BookshelfScanSession = {
-        ...newSession,
+        ...session,
         stage: 'ready_for_review',
         spines: detectedSpines,
         totalSpinesDetected: detectedSpines.length,
@@ -589,6 +638,118 @@ export default function BookshelfScanPage() {
                 }}
                 className="hidden"
               />
+            </div>
+          </div>
+        </div>
+      ) : session.stage === 'adjusting_spines' && preparedImage ? (
+        /* Interactive Spine Region Adjuster UI */
+        <div className="space-y-6">
+          <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-4 shadow-xl">
+            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 border-b border-slate-800 pb-4">
+              <div>
+                <h2 className="text-lg font-bold text-white flex items-center gap-2">
+                  <span>Adjust Spine Regions</span>
+                  <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-500/10 text-amber-400 border border-amber-500/30">
+                    {adjustedBoxes.length} Spines Detected
+                  </span>
+                </h2>
+                <p className="text-xs text-slate-400 mt-0.5">
+                  Verify or adjust book boundaries before running OCR. Click any spine region to select it.
+                </p>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                {selectedBoxIndex !== null && (
+                  <>
+                    <button
+                      onClick={() => handleSplitBox(selectedBoxIndex)}
+                      className="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-xs font-medium text-amber-400 rounded-xl border border-slate-700 transition-colors"
+                    >
+                      Split Region
+                    </button>
+                    {selectedBoxIndex < adjustedBoxes.length - 1 && (
+                      <button
+                        onClick={() => handleMergeNextBox(selectedBoxIndex)}
+                        className="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-xs font-medium text-amber-400 rounded-xl border border-slate-700 transition-colors"
+                      >
+                        Merge Next
+                      </button>
+                    )}
+                    <button
+                      onClick={() => handleDeleteBox(selectedBoxIndex)}
+                      className="px-3 py-1.5 bg-rose-500/10 hover:bg-rose-500/20 text-xs font-medium text-rose-400 rounded-xl border border-rose-500/30 transition-colors flex items-center gap-1"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                      <span>Delete</span>
+                    </button>
+                  </>
+                )}
+                <button
+                  onClick={handleAddBox}
+                  className="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-xs font-medium text-slate-300 rounded-xl border border-slate-700 transition-colors flex items-center gap-1"
+                >
+                  <Plus className="w-3.5 h-3.5 text-amber-400" />
+                  <span>Add Region</span>
+                </button>
+              </div>
+            </div>
+
+            {/* Interactive Image & SVG Bounding Box Overlay */}
+            <div className="relative w-full rounded-2xl overflow-hidden border border-slate-800 bg-slate-950">
+              <img
+                src={preparedImage.previewUrl}
+                alt="Bookshelf photo"
+                className="w-full h-auto object-contain max-h-[600px] select-none block"
+              />
+              <svg className="absolute inset-0 w-full h-full pointer-events-auto" viewBox="0 0 100 100" preserveAspectRatio="none">
+                {adjustedBoxes.map((box, idx) => {
+                  const isSelected = selectedBoxIndex === idx;
+                  return (
+                    <g key={idx} onClick={() => setSelectedBoxIndex(idx)} className="cursor-pointer">
+                      <rect
+                        x={box.x}
+                        y={box.y}
+                        width={box.width}
+                        height={box.height}
+                        fill={isSelected ? 'rgba(245, 158, 11, 0.25)' : 'rgba(59, 130, 246, 0.15)'}
+                        stroke={isSelected ? '#f59e0b' : '#3b82f6'}
+                        strokeWidth={isSelected ? '1.2' : '0.8'}
+                        rx="0.5"
+                      />
+                      <text
+                        x={box.x + box.width / 2}
+                        y={box.y + 6}
+                        fill="#ffffff"
+                        fontSize="3.5"
+                        fontWeight="bold"
+                        textAnchor="middle"
+                        className="select-none pointer-events-none drop-shadow"
+                      >
+                        #{idx + 1}
+                      </text>
+                    </g>
+                  );
+                })}
+              </svg>
+            </div>
+
+            {/* Action Bar */}
+            <div className="flex flex-col sm:flex-row items-center justify-between gap-4 pt-2">
+              <button
+                onClick={handleStartNewSession}
+                className="w-full sm:w-auto px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold rounded-xl border border-slate-700 transition-colors"
+              >
+                Retake Photo
+              </button>
+
+              <button
+                onClick={handleRunOcrOnConfirmedSpines}
+                disabled={adjustedBoxes.length === 0}
+                className="w-full sm:w-auto px-6 py-2.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs rounded-xl shadow-lg transition-all flex items-center justify-center gap-2 disabled:opacity-50"
+              >
+                <CheckCircle2 className="w-4 h-4" />
+                <span>Confirm Regions & Run OCR ({adjustedBoxes.length})</span>
+              </button>
             </div>
           </div>
         </div>

@@ -24,13 +24,13 @@ export function extractTitleAuthorHeuristics(lines: string[]): {
     return { suggestedTitle: null, suggestedAuthor: null };
   }
 
-  // Filter out noise patterns
-  const noiseRegex = /^(isbn|www\.|http|edition|published|printed|price|by\s*$|\$|\d{10,13})/i;
+  // Filter out metadata noise lines (barcodes, prices, websites, publisher tags)
+  const noiseRegex = /^(isbn|www\.|http|edition|published|printed|price|by\s*$|\$|\d{10,13}|yayinevi|yayinlari|baski)/i;
   const authorPrefixRegex = /^(by|yazan|yazar|author|edited by|translated by)[:\s]+/i;
 
   const cleanLines = lines
     .map((l) => l.trim())
-    .filter((l) => l.length > 1 && !noiseRegex.test(l));
+    .filter((l) => l.length >= 2 && !noiseRegex.test(l));
 
   if (cleanLines.length === 0) {
     return { suggestedTitle: null, suggestedAuthor: null };
@@ -39,31 +39,35 @@ export function extractTitleAuthorHeuristics(lines: string[]): {
   let suggestedTitle: string | null = null;
   let suggestedAuthor: string | null = null;
 
-  // 1. Look for explicit author line (e.g. "by John Doe" or "Yazan: Ahmet Yılmaz")
+  // 1. Look for explicit author prefix
   const authorLineIdx = cleanLines.findIndex((l) => authorPrefixRegex.test(l));
   if (authorLineIdx !== -1) {
     suggestedAuthor = cleanLines[authorLineIdx].replace(authorPrefixRegex, '').trim();
-    // Title is likely the line before or first clean line
-    const titleCandidates = cleanLines.filter((_, idx) => idx !== authorLineIdx);
-    if (titleCandidates.length > 0) {
-      suggestedTitle = titleCandidates[0];
+    const titleLines = cleanLines.filter((_, idx) => idx !== authorLineIdx);
+    if (titleLines.length > 0) {
+      suggestedTitle = titleLines.join(' ');
     }
-  } else {
-    // 2. Default heuristic: Longest line or top prominent line is title, short line is author
-    // If first line is all uppercase or prominent, treat as title
+  } else if (cleanLines.length === 1) {
+    // Single line: might contain both title and author or title only
     suggestedTitle = cleanLines[0];
+  } else {
+    // Multi-line layout:
+    // Identify author line (typically 2-3 words, proper case/all caps, often at bottom or top)
+    const authorIndex = cleanLines.findIndex((l, idx) => {
+      const words = l.split(/\s+/);
+      const isAuthorLength = words.length >= 1 && words.length <= 4;
+      const noDigits = !/\d/.test(l);
+      // Give preference to line 1 or last line if it matches author name pattern
+      return isAuthorLength && noDigits && (idx === 0 || idx === cleanLines.length - 1);
+    });
 
-    if (cleanLines.length > 1) {
-      // Find line with 2-3 words (typical author name)
-      const potentialAuthor = cleanLines.slice(1).find((l) => {
-        const words = l.split(/\s+/);
-        return words.length >= 2 && words.length <= 4 && !/\d/.test(l);
-      });
-      if (potentialAuthor) {
-        suggestedAuthor = potentialAuthor;
-      } else {
-        suggestedAuthor = cleanLines[1];
-      }
+    if (authorIndex !== -1 && cleanLines.length > 1) {
+      suggestedAuthor = cleanLines[authorIndex];
+      const titleLines = cleanLines.filter((_, idx) => idx !== authorIndex);
+      suggestedTitle = titleLines.join(' ');
+    } else {
+      suggestedTitle = cleanLines[0];
+      suggestedAuthor = cleanLines[1];
     }
   }
 

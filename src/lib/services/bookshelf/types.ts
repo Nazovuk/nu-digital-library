@@ -69,6 +69,7 @@ export type ScanProcessingStage =
   | 'capturing'
   | 'preparing_image'
   | 'detecting_spines'
+  | 'adjusting_spines'
   | 'reading_spines'
   | 'finding_matches'
   | 'ready_for_review'
