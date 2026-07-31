@@ -2,19 +2,35 @@ import type { ProviderAdapter, ProviderDescriptor, VisionBookshelfResult, Vision
 import { z } from 'zod';
 
 const geminiBookSchema = z.object({
-  title: z.string().nullable().optional(),
-  author: z.string().nullable().optional(),
-  visible_text: z.array(z.string()).optional().default([]),
+  title: z.preprocess((val) => (val === null || val === undefined ? '' : String(val)), z.string()),
+  author: z.preprocess((val) => (val === null || val === undefined ? '' : String(val)), z.string()),
+  visible_text: z.preprocess((val) => {
+    if (Array.isArray(val)) return val.map(String);
+    if (typeof val === 'string' && val.trim()) return [val.trim()];
+    return [];
+  }, z.array(z.string())),
   bounding_box: z
-    .object({
-      x: z.number().default(0),
-      y: z.number().default(0),
-      width: z.number().default(0.1),
-      height: z.number().default(0.9),
-    })
+    .preprocess((val) => {
+      if (!val || typeof val !== 'object') return { x: 0, y: 0, width: 0.1, height: 0.8 };
+      const obj = val as Record<string, unknown>;
+      return {
+        x: Number(obj.x) || 0,
+        y: Number(obj.y) || 0,
+        width: Number(obj.width) || 0.1,
+        height: Number(obj.height) || 0.8,
+      };
+    }, z.object({
+      x: z.number(),
+      y: z.number(),
+      width: z.number(),
+      height: z.number(),
+    }))
     .optional()
-    .nullable(),
-  confidence: z.number().min(0).max(100).default(80),
+    .default({ x: 0, y: 0, width: 0.1, height: 0.8 }),
+  confidence: z.preprocess((val) => {
+    const num = Number(val);
+    return isNaN(num) ? 80 : Math.min(100, Math.max(0, num));
+  }, z.number().default(80)),
 });
 
 const geminiVisionResponseSchema = z.object({
@@ -292,23 +308,36 @@ Rules:
         };
       }
 
-      const spines: VisionSpineEvidence[] = (validated.data.books || []).map((b, idx) => ({
-        spineId: `spine-ai-${idx + 1}`,
-        proposedTitle: b.title || '',
-        proposedAuthor: b.author || '',
-        title: b.title || null,
-        author: b.author || null,
-        visibleText: b.visible_text || [],
-        boundingBox: b.bounding_box
-          ? {
-              x: Math.max(0, Math.min(1, b.bounding_box.x)),
-              y: Math.max(0, Math.min(1, b.bounding_box.y)),
-              width: Math.max(0.01, Math.min(1, b.bounding_box.width)),
-              height: Math.max(0.01, Math.min(1, b.bounding_box.height)),
-            }
-          : null,
-        overallConfidence: Math.min(100, Math.max(0, b.confidence || 80)),
-      }));
+      const spines: VisionSpineEvidence[] = (validated.data.books || [])
+        .map((b, idx) => {
+          const rawTitle = (b.title || '').trim();
+          const rawAuthor = (b.author || '').trim();
+          const visibleList = Array.isArray(b.visible_text) ? b.visible_text : [];
+
+          const title = rawTitle || visibleList[0] || `Book suggestion #${idx + 1}`;
+          const author = rawAuthor || (visibleList.length > 1 ? visibleList[1] : '');
+
+          const bbox = b.bounding_box
+            ? {
+                x: Math.max(0, Math.min(1, b.bounding_box.x)),
+                y: Math.max(0, Math.min(1, b.bounding_box.y)),
+                width: Math.max(0.01, Math.min(1, b.bounding_box.width || 0.1)),
+                height: Math.max(0.01, Math.min(1, b.bounding_box.height || 0.8)),
+              }
+            : null;
+
+          return {
+            spineId: `spine-ai-${idx + 1}`,
+            proposedTitle: title,
+            proposedAuthor: author,
+            title,
+            author,
+            visibleText: visibleList,
+            boundingBox: bbox,
+            overallConfidence: Math.min(100, Math.max(0, b.confidence || 80)),
+          };
+        })
+        .filter((s) => Boolean(s.proposedTitle || s.proposedAuthor || (s.visibleText && s.visibleText.length > 0)));
 
       return {
         success: true,

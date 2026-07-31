@@ -275,6 +275,7 @@ function BookshelfScanPageContent() {
   const [isBatchAdding, setIsBatchAdding] = useState(false);
   const [batchNotice, setBatchNotice] = useState<string | null>(null);
   const [editingSpineId, setEditingSpineId] = useState<string | null>(null);
+  const [aiDiagnosticSummary, setAiDiagnosticSummary] = useState<string | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const editorContainerRef = useRef<HTMLDivElement | null>(null);
@@ -675,19 +676,38 @@ function BookshelfScanPageContent() {
         return;
       }
 
+      if (!aiResult.enhancedSpines || aiResult.enhancedSpines.length === 0) {
+        setBatchNotice('Gemini completed the scan but did not return any usable books.');
+        setIsProcessing(false);
+        return;
+      }
+
+      const rawCount = aiResult.rawSpines?.length || aiResult.enhancedSpines.length;
+      const parsedCount = aiResult.enhancedSpines.length;
+
       const detectedSpines: DetectedSpine[] = [];
 
       for (let i = 0; i < aiResult.enhancedSpines.length; i++) {
         const item = aiResult.enhancedSpines[i];
-        const spineId = `spine-ai-${i + 1}`;
-        const topCand = item.candidates[0] || null;
+        const spineId = item.spineId || `spine-ai-${i + 1}`;
+        const topCand = item.candidates?.[0] || null;
 
-        const box: SpineBoundingBox = {
-          x: parseFloat((shelfRowCrop.x + (i * (shelfRowCrop.width / aiResult.enhancedSpines.length))).toFixed(2)),
-          y: shelfRowCrop.y,
-          width: parseFloat((shelfRowCrop.width / aiResult.enhancedSpines.length).toFixed(2)),
-          height: shelfRowCrop.height,
-        };
+        let box: SpineBoundingBox;
+        if (item.boundingBox) {
+          box = {
+            x: parseFloat((item.boundingBox.x * 100).toFixed(2)),
+            y: parseFloat((item.boundingBox.y * 100).toFixed(2)),
+            width: parseFloat((item.boundingBox.width * 100).toFixed(2)),
+            height: parseFloat((item.boundingBox.height * 100).toFixed(2)),
+          };
+        } else {
+          box = {
+            x: parseFloat((shelfRowCrop.x + (i * (shelfRowCrop.width / aiResult.enhancedSpines.length))).toFixed(2)),
+            y: shelfRowCrop.y,
+            width: parseFloat((shelfRowCrop.width / aiResult.enhancedSpines.length).toFixed(2)),
+            height: shelfRowCrop.height,
+          };
+        }
 
         const dupRes = checkSpineDuplicates(
           item.proposedTitle,
@@ -707,6 +727,10 @@ function BookshelfScanPageContent() {
           reviewStatus = 'already_in_library';
         }
 
+        const provenanceLabel = topCand
+          ? item.provenance
+          : `AI suggestion — verify (${aiResult.modelUsed || 'gemini'})`;
+
         detectedSpines.push({
           id: spineId,
           boundingBox: box,
@@ -717,17 +741,20 @@ function BookshelfScanPageContent() {
           detectedAuthor: item.proposedAuthor,
           detectedPublisher: topCand?.publisher || '',
           detectedIsbn: topCand?.isbn13 || null,
-          ocrConfidence: topCand ? topCand.score : 80,
-          candidates: item.candidates,
+          ocrConfidence: item.confidence || (topCand ? topCand.score : 80),
+          candidates: item.candidates || [],
           selectedCandidate: topCand,
           userCorrections: {},
           isSelectedForBatch: reviewStatus === 'ready_to_add',
           reviewStatus,
           duplicateWarning: dupRes.warning,
           alreadyInLibraryEntryId: dupRes.existingEntryId,
-          provenance: item.provenance,
+          provenance: provenanceLabel,
         });
       }
+
+      const diagSummary = `Gemini returned ${rawCount} → parsed ${parsedCount} → displayed ${detectedSpines.length}`;
+      setAiDiagnosticSummary(diagSummary);
 
       const updatedSession: BookshelfScanSession = {
         ...session,
@@ -1173,6 +1200,11 @@ function BookshelfScanPageContent() {
             <div>
               <span className="text-slate-500">Stage:</span> {session?.stage || 'N/A'}
             </div>
+            {aiDiagnosticSummary && (
+              <div className="col-span-2 text-amber-300 font-bold">
+                <span className="text-slate-500">Pipeline:</span> {aiDiagnosticSummary}
+              </div>
+            )}
           </div>
         </div>
       )}
@@ -1714,6 +1746,11 @@ function BookshelfScanPageContent() {
               </h2>
               <p className="text-xs text-slate-400">
                 Confirm matches, edit title or author fields, or remove unneeded candidates.
+                {aiDiagnosticSummary && (
+                  <span className="ml-2 text-[10px] px-2 py-0.5 rounded bg-slate-950 text-amber-300 font-mono border border-amber-500/30">
+                    {aiDiagnosticSummary}
+                  </span>
+                )}
               </p>
             </div>
 

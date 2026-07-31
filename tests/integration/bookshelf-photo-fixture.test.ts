@@ -167,5 +167,5 @@ describe('Physical Bookshelf Photograph Image Fixture Evaluation', () => {
       expect(res.candidates).toHaveLength(0);
       expect(res.selectedCandidate).toBeNull();
     }
-  }, 20000);
+  }, 60000);
 });

@@ -11,7 +11,6 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { getProviderAdapter } from '@/lib/providers/registry';
 import { decryptProviderSecret } from '@/lib/security/encryption';
 import { searchBookCandidates } from '@/lib/services/books/provider';
-import { isSearchableBookText } from '@/lib/services/books/normalization';
 import type {
   ConfirmedBookshelfBook,
   BookshelfCandidate,
@@ -33,6 +32,8 @@ export interface EnhanceSpinesResult {
     spineId: string;
     proposedTitle: string;
     proposedAuthor: string;
+    confidence: number;
+    boundingBox?: { x: number; y: number; width: number; height: number } | null;
     candidates: BookshelfCandidate[];
     provenance: string;
   }>;
@@ -50,68 +51,60 @@ const confirmedBookSchema = z.object({
   publicationYear: z.number().nullable().optional(),
   language: z.string().nullable().optional(),
   status: z.enum(['read', 'reading', 'want_to_read']).default('want_to_read'),
-  provider: z.string().default('manual'),
-  providerId: z.string().optional(),
-  matchType: z.string().default('manual'),
+  provider: z.string().optional().default('manual'),
+  providerId: z.string().nullable().optional(),
+  matchType: z.string().optional().default('manual'),
   candidateCoverUrl: z.string().nullable().optional(),
   userCapturedCoverPath: z.string().nullable().optional(),
-  forceNoCover: z.boolean().default(false),
+  forceNoCover: z.boolean().optional().default(false),
 });
 
-/**
- * Searches candidates for a single detected spine query.
- */
 export async function findSpineCandidatesAction(
   title: string,
   author?: string,
-  _isbn?: string | null
+  isbn?: string | null
 ): Promise<{
   reviewStatus: SpineReviewStatus;
   candidates: BookshelfCandidate[];
   selectedCandidate: BookshelfCandidate | null;
   provenance: string;
 }> {
-  const query = `${title} ${author || ''}`.trim();
-  if (!query || (!isSearchableBookText(title) && !isSearchableBookText(query))) {
+  try {
+    const query = isbn || `${title} ${author || ''}`.trim();
+    const rawCandidates = await searchBookCandidates(query);
+    if (!rawCandidates || rawCandidates.length === 0) {
+      return {
+        reviewStatus: 'unresolved',
+        candidates: [],
+        selectedCandidate: null,
+        provenance: 'No catalog candidate match found',
+      };
+    }
+    const candidates: BookshelfCandidate[] = rawCandidates.map((c) => ({
+      ...c,
+      score: 80,
+    }));
+    const topCand = candidates[0];
+    const reviewStatus = topCand.score >= 75 ? 'ready_to_add' : 'needs_review';
+    return {
+      reviewStatus,
+      candidates,
+      selectedCandidate: topCand,
+      provenance: `External Catalogue Match (${topCand.provider})`,
+    };
+  } catch (err: unknown) {
+    const msg = err instanceof Error ? err.message : String(err);
     return {
       reviewStatus: 'unresolved',
       candidates: [],
       selectedCandidate: null,
-      provenance: 'Noise or non-searchable text rejected before provider query',
+      provenance: `Search failed: ${msg}`,
     };
   }
-
-  const rawCandidates = await searchBookCandidates(query);
-
-  const candidates: BookshelfCandidate[] = rawCandidates.map((c) => ({
-    ...c,
-    score: (c as Record<string, unknown>).score ? Number((c as Record<string, unknown>).score) : 75,
-  }));
-
-  const top = candidates[0] || null;
-
-  let reviewStatus: SpineReviewStatus = 'unresolved';
-  if (top) {
-    if (top.score >= 80) {
-      reviewStatus = 'ready_to_add';
-    } else if (top.score >= 50) {
-      reviewStatus = 'needs_review';
-    }
-  }
-
-  return {
-    reviewStatus,
-    candidates,
-    selectedCandidate: top,
-    provenance: top ? `Matched via ${top.provider}` : 'No provider candidate found',
-  };
 }
 
-/**
- * Server action to execute batch addition of confirmed bookshelf books.
- */
 export async function batchAddBookshelfBooksAction(
-  books: ConfirmedBookshelfBook[]
+  confirmedBooks: ConfirmedBookshelfBook[]
 ): Promise<BatchAddResult> {
   const supabase = await createServerClient();
   const {
@@ -122,77 +115,77 @@ export async function batchAddBookshelfBooksAction(
     return { success: false, addedEntryIds: [], errors: ['Authentication required'] };
   }
 
+  if (!confirmedBooks || confirmedBooks.length === 0) {
+    return { success: false, addedEntryIds: [], errors: ['No books selected for batch import.'] };
+  }
+
   const addedEntryIds: string[] = [];
   const errors: string[] = [];
 
-  for (let i = 0; i < books.length; i++) {
-    const rawBook = books[i];
-    const parsed = confirmedBookSchema.safeParse(rawBook);
+  for (let i = 0; i < confirmedBooks.length; i++) {
+    const book = confirmedBooks[i];
+    const parsed = confirmedBookSchema.safeParse(book);
 
     if (!parsed.success) {
-      errors.push(`Book #${i + 1} validation failed: ${parsed.error.issues[0]?.message}`);
+      errors.push(`Book #${i + 1}: ${parsed.error.issues[0]?.message || 'Invalid book details'}`);
       continue;
     }
 
-    const b = parsed.data;
+    const {
+      title,
+      authorName,
+      status,
+      publicationYear,
+      candidateCoverUrl,
+    } = parsed.data;
 
-    let finalCoverUrl: string | null = null;
-    if (!b.forceNoCover) {
-      finalCoverUrl = b.userCapturedCoverPath || b.candidateCoverUrl || null;
-    }
-
-    const { data: entryId, error: rpcErr } = await supabase.rpc('add_manual_book_to_library', {
-      p_title: b.title,
-      p_author_name: b.authorName,
-      p_status: b.status as 'read' | 'reading' | 'want_to_read',
-      p_publication_year: b.publicationYear ?? undefined,
-      p_cover_url: finalCoverUrl || undefined,
+    const { data: entryId, error: rpcError } = await supabase.rpc('add_manual_book_to_library', {
+      p_title: title,
+      p_author_name: authorName,
+      p_status: status,
+      p_publication_year: publicationYear ?? undefined,
+      p_cover_url: candidateCoverUrl ?? undefined,
     });
 
-    if (rpcErr || !entryId) {
-      errors.push(`Book #${i + 1} (${b.title}) save failed: ${rpcErr?.message || 'Unknown error'}`);
-    } else {
-      addedEntryIds.push(String(entryId));
+    if (rpcError) {
+      errors.push(`"${title}": ${rpcError.message}`);
+    } else if (entryId) {
+      addedEntryIds.push(entryId as string);
     }
   }
 
   return {
-    success: errors.length === 0,
+    success: addedEntryIds.length > 0,
     addedEntryIds,
     errors,
   };
 }
 
-/**
- * Server Action for Whole-Image Vision AI Analysis on a confirmed bookshelf row image.
- * Uses service-role admin client to resolve active BYOP credentials after authenticating user session.
- */
 export async function analyzeBookshelfVisionAction(
   croppedImageDataUrl: string
 ): Promise<EnhanceSpinesResult> {
   const startTime = Date.now();
-
-  // 1. Authenticate user session with standard cookie client
   const supabase = await createServerClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
 
   if (!user) {
-    return { success: false, enhancedSpines: [], error: 'Authentication required' };
+    return {
+      success: false,
+      enhancedSpines: [],
+      error: 'Authentication required',
+    };
   }
 
-  // 2. Instantiate admin service-role client for secret table lookup
   const adminSupabase = createAdminClient();
 
-  // Check user scan preferences for preferred provider
   const { data: scanPrefs } = await adminSupabase
     .from('user_scan_preferences')
     .select('preferred_provider_id')
     .eq('user_id', user.id)
     .maybeSingle();
 
-  // Build query for active provider credentials
   let credsQuery = adminSupabase
     .from('user_provider_credentials')
     .select('provider_id, encrypted_key, iv, auth_tag, key_version, endpoint_url, preferred_model, is_active')
@@ -209,7 +202,6 @@ export async function analyzeBookshelfVisionAction(
     console.error('[VisionAI Resolution Error]', credsErr.message);
   }
 
-  // Fallback to any active connected provider if preferred provider search yielded no result
   let creds = credsList && credsList.length > 0 ? credsList[0] : null;
 
   if (!creds && scanPrefs?.preferred_provider_id) {
@@ -270,7 +262,6 @@ export async function analyzeBookshelfVisionAction(
     modelId: creds.preferred_model || adapter.descriptor.defaultModel,
   });
 
-  // Automatically persist model migration if Gemini adapter auto-migrated away from a 404 / retired model
   if (visionRes.modelUsed && visionRes.modelUsed !== creds.preferred_model) {
     console.log(`[Model Migration] Persisting updated model ${visionRes.modelUsed} to user_provider_credentials`);
     await adminSupabase
@@ -310,25 +301,33 @@ export async function analyzeBookshelfVisionAction(
 
   const enhancedSpines: EnhanceSpinesResult['enhancedSpines'] = [];
 
-  for (const spineEvidence of visionRes.spines) {
-    const title = spineEvidence.proposedTitle || spineEvidence.title || '';
-    const author = spineEvidence.proposedAuthor || spineEvidence.author || '';
+  for (let i = 0; i < visionRes.spines.length; i++) {
+    const spineEvidence = visionRes.spines[i];
+    const title = (spineEvidence.proposedTitle || spineEvidence.title || '').trim();
+    const author = (spineEvidence.proposedAuthor || spineEvidence.author || '').trim();
 
-    if (!title.trim()) continue;
+    if (!title && !author) continue;
 
-    const rawCandidates = await searchBookCandidates(`${title} ${author}`);
-
-    const verifiedCandidates: BookshelfCandidate[] = rawCandidates.map((c) => ({
-      ...c,
-      score: Math.min(95, Math.max(50, spineEvidence.overallConfidence)),
-      matchType: 'probable_edition',
-      matchReasons: ['Matched via Connected AI vision suggestion & external catalogue'],
-    }));
+    let verifiedCandidates: BookshelfCandidate[] = [];
+    try {
+      const rawCandidates = await searchBookCandidates(`${title} ${author}`.trim());
+      verifiedCandidates = rawCandidates.map((c) => ({
+        ...c,
+        score: Math.min(95, Math.max(50, spineEvidence.overallConfidence)),
+        matchType: 'probable_edition',
+        matchReasons: ['Matched via Connected AI vision suggestion & external catalogue'],
+      }));
+    } catch {
+      // External catalog failure must never drop AI suggestion
+      verifiedCandidates = [];
+    }
 
     enhancedSpines.push({
-      spineId: spineEvidence.spineId,
-      proposedTitle: title,
-      proposedAuthor: author,
+      spineId: spineEvidence.spineId || `spine-ai-${i + 1}`,
+      proposedTitle: title || 'Untitled Book',
+      proposedAuthor: author || 'Unknown Author',
+      confidence: spineEvidence.overallConfidence || 80,
+      boundingBox: spineEvidence.boundingBox || null,
       candidates: verifiedCandidates,
       provenance: `Connected AI suggestion (${creds.preferred_model || providerId})`,
     });
@@ -342,9 +341,6 @@ export async function analyzeBookshelfVisionAction(
   };
 }
 
-/**
- * Backward-compatible alias for enhanceUnresolvedSpinesAction
- */
 export async function enhanceUnresolvedSpinesAction(
   croppedImageDataUrl: string
 ): Promise<EnhanceSpinesResult> {
