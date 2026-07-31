@@ -3,9 +3,11 @@
 /**
  * Server Actions for Bookshelf Scan — NU Digital Library
  * Handles batch creation, provider candidate matching, and BYOP vision enhancement.
+ * Uses service-role admin client for secure provider credential lookups.
  */
 
 import { createServerClient } from '@/lib/supabase/server';
+import { createAdminClient } from '@/lib/supabase/admin';
 import { getProviderAdapter } from '@/lib/providers/registry';
 import { decryptProviderSecret } from '@/lib/security/encryption';
 import { searchBookCandidates } from '@/lib/services/books/provider';
@@ -163,11 +165,14 @@ export async function batchAddBookshelfBooksAction(
 
 /**
  * Server Action for Whole-Image Vision AI Analysis on a confirmed bookshelf row image.
+ * Uses service-role admin client to resolve active BYOP credentials after authenticating user session.
  */
 export async function analyzeBookshelfVisionAction(
   croppedImageDataUrl: string
 ): Promise<EnhanceSpinesResult> {
   const startTime = Date.now();
+
+  // 1. Authenticate user session with standard cookie client
   const supabase = await createServerClient();
   const {
     data: { user },
@@ -177,13 +182,48 @@ export async function analyzeBookshelfVisionAction(
     return { success: false, enhancedSpines: [], error: 'Authentication required' };
   }
 
-  const { data: creds } = await supabase
+  // 2. Instantiate admin service-role client for secret table lookup
+  const adminSupabase = createAdminClient();
+
+  // Check user scan preferences for preferred provider
+  const { data: scanPrefs } = await adminSupabase
+    .from('user_scan_preferences')
+    .select('preferred_provider_id')
+    .eq('user_id', user.id)
+    .maybeSingle();
+
+  // Build query for active provider credentials
+  let credsQuery = adminSupabase
     .from('user_provider_credentials')
     .select('provider_id, encrypted_key, iv, auth_tag, key_version, endpoint_url, preferred_model, is_active')
     .eq('user_id', user.id)
-    .eq('is_active', true)
-    .limit(1)
-    .maybeSingle();
+    .eq('is_active', true);
+
+  if (scanPrefs?.preferred_provider_id) {
+    credsQuery = credsQuery.eq('provider_id', scanPrefs.preferred_provider_id);
+  }
+
+  const { data: credsList, error: credsErr } = await credsQuery;
+
+  if (credsErr) {
+    console.error('[VisionAI Resolution Error]', credsErr.message);
+  }
+
+  // Fallback to any active connected provider if preferred provider search yielded no result
+  let creds = credsList && credsList.length > 0 ? credsList[0] : null;
+
+  if (!creds && scanPrefs?.preferred_provider_id) {
+    const { data: fallbackList } = await adminSupabase
+      .from('user_provider_credentials')
+      .select('provider_id, encrypted_key, iv, auth_tag, key_version, endpoint_url, preferred_model, is_active')
+      .eq('user_id', user.id)
+      .eq('is_active', true)
+      .limit(1);
+
+    if (fallbackList && fallbackList.length > 0) {
+      creds = fallbackList[0];
+    }
+  }
 
   if (!creds || !creds.encrypted_key) {
     return {
@@ -232,7 +272,7 @@ export async function analyzeBookshelfVisionAction(
 
   const latencyMs = Date.now() - startTime;
 
-  await supabase.from('user_provider_usage_logs').insert({
+  await adminSupabase.from('user_provider_usage_logs').insert({
     user_id: user.id,
     provider_id: providerId,
     model: creds.preferred_model || adapter.descriptor.defaultModel,
