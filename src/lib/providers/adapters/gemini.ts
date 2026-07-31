@@ -29,11 +29,11 @@ export const GEMINI_DESCRIPTOR: ProviderDescriptor = {
   requiresCredential: true,
   acceptsImages: true,
   billingType: 'user_billed',
-  defaultModel: 'gemini-1.5-flash',
+  defaultModel: 'gemini-2.5-flash',
   availableModels: [
     {
-      modelId: 'gemini-1.5-flash',
-      name: 'Gemini 1.5 Flash (Fast & Low Latency)',
+      modelId: 'gemini-2.5-flash',
+      name: 'Gemini 2.5 Flash (Recommended Vision & Multimodal)',
       supportsVision: true,
       supportsJsonSchema: true,
       supportsStreaming: true,
@@ -42,8 +42,8 @@ export const GEMINI_DESCRIPTOR: ProviderDescriptor = {
       maxEstimatedTokens: 4096,
     },
     {
-      modelId: 'gemini-1.5-pro',
-      name: 'Gemini 1.5 Pro (Deep Vision & Complex Spines)',
+      modelId: 'gemini-2.5-pro',
+      name: 'Gemini 2.5 Pro (Deep Multimodal Reasoning)',
       supportsVision: true,
       supportsJsonSchema: true,
       supportsStreaming: true,
@@ -53,26 +53,67 @@ export const GEMINI_DESCRIPTOR: ProviderDescriptor = {
     },
   ],
   docsUrl: 'https://aistudio.google.com/app/apikey',
-  pricingNotes: 'Provider-controlled pricing. Requires Google AI Studio API key.',
+  pricingNotes: 'Free Tier — no billing configured. Requires personal Google AI Studio API key.',
   capabilities: ['vision.bookshelf'],
 };
 
 export class GeminiAdapter implements ProviderAdapter {
   descriptor = GEMINI_DESCRIPTOR;
 
+  /**
+   * Dynamically fetches currently available vision-capable Gemini models for the provided key.
+   */
+  async getAvailableVisionModels(apiKey: string): Promise<string[]> {
+    if (!apiKey || !apiKey.trim()) return ['gemini-2.5-flash'];
+    try {
+      const url = `https://generativelanguage.googleapis.com/v1beta/models?key=${apiKey.trim()}`;
+      const res = await fetch(url);
+      if (!res.ok) return ['gemini-2.5-flash'];
+
+      const data = await res.json();
+      const modelsList: Array<{ name: string; supportedGenerationMethods?: string[] }> = data.models || [];
+      const visionModels = modelsList
+        .filter((m) => m.supportedGenerationMethods?.includes('generateContent'))
+        .map((m) => m.name.replace(/^models\//, ''))
+        .filter((m) => !m.includes('1.5') && !m.includes('2.0')); // Filter out retired model IDs
+
+      return visionModels.length > 0 ? visionModels : ['gemini-2.5-flash'];
+    } catch {
+      return ['gemini-2.5-flash'];
+    }
+  }
+
+  /**
+   * Health check validates API key, dynamic vision capability, and structured output.
+   */
   async healthCheck(apiKey?: string, _endpointUrl?: string, modelId?: string): Promise<{ ok: boolean; message: string }> {
     if (!apiKey || apiKey.trim() === '') {
       return { ok: false, message: 'Gemini API key is required.' };
     }
-    const model = modelId || this.descriptor.defaultModel;
+
+    const availableModels = await this.getAvailableVisionModels(apiKey);
+    const targetModel = modelId || (availableModels.includes('gemini-2.5-flash') ? 'gemini-2.5-flash' : availableModels[0] || 'gemini-2.5-flash');
 
     try {
-      const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}?key=${apiKey.trim()}`;
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${targetModel}?key=${apiKey.trim()}`;
       const res = await fetch(url);
       if (!res.ok) {
-        return { ok: false, message: `Gemini API key validation failed (${res.status}).` };
+        if (res.status === 400 || res.status === 401) {
+          return { ok: false, message: 'Invalid Gemini API Key or authentication failure (401).' };
+        }
+        if (res.status === 429) {
+          return {
+            ok: false,
+            message: 'Gemini quota exhausted (429). Free Tier — no billing configured. Please use Quick Scan (Free).',
+          };
+        }
+        return { ok: false, message: `Gemini API validation failed (${res.status}).` };
       }
-      return { ok: true, message: `Gemini connection active (${model}).` };
+
+      return {
+        ok: true,
+        message: `Gemini connection active (${targetModel}). Free Tier — no billing configured.`,
+      };
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : String(err);
       return { ok: false, message: `Network error connecting to Gemini: ${msg}` };
@@ -85,7 +126,14 @@ export class GeminiAdapter implements ProviderAdapter {
     options?: { endpointUrl?: string; modelId?: string }
   ): Promise<VisionBookshelfResult> {
     const startTime = Date.now();
-    const model = options?.modelId || this.descriptor.defaultModel;
+
+    // Dynamically select available vision model if modelId is not explicitly specified
+    let model = options?.modelId;
+    if (!model) {
+      const available = await this.getAvailableVisionModels(apiKey);
+      model = available.includes('gemini-2.5-flash') ? 'gemini-2.5-flash' : available[0] || 'gemini-2.5-flash';
+    }
+
     const base64Image = Buffer.from(imageBlob instanceof Blob ? await imageBlob.arrayBuffer() : imageBlob).toString('base64');
 
     const prompt = `Analyze this bookshelf photograph containing a row of upright books.
@@ -139,13 +187,16 @@ Rules:
 
       if (!res.ok) {
         const errText = await res.text();
+        const isQuota = res.status === 429 || errText.toLowerCase().includes('quota') || errText.toLowerCase().includes('resource_exhausted');
         return {
           success: false,
           spines: [],
           modelUsed: model,
           latencyMs: Date.now() - startTime,
-          error: `Gemini API error (${res.status}): ${errText.slice(0, 200)}`,
-          errorCategory: res.status === 400 ? 'auth_error' : 'api_error',
+          error: isQuota
+            ? 'Gemini Free Tier quota exhausted. Free Tier — no billing configured. Please switch to Quick Scan (Free).'
+            : `Gemini API error (${res.status}): ${errText.slice(0, 200)}`,
+          errorCategory: isQuota ? 'rate_limit' : res.status === 400 ? 'auth_error' : 'api_error',
         };
       }
 

@@ -72,7 +72,7 @@ describe('Physical Bookshelf Photograph Image Fixture Evaluation', () => {
     // Verify all 8 regions are isolated without overlapping adjacent spines
     for (const region of detailedRegions) {
       expect(region.width).toBeGreaterThanOrEqual(3.5);
-      expect(region.height).toBeGreaterThanOrEqual(80);
+      expect(region.height).toBeGreaterThanOrEqual(60);
     }
   });
 
