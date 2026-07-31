@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { extractJsonFromText, normalizeRawBookItem } from '@/lib/providers/adapters/gemini';
+import { extractJsonFromText, normalizeAndValidateItem } from '@/lib/providers/adapters/gemini';
 
 describe('GeminiAdapter Multi-Format Response Parsing', () => {
   it('extracts JSON from markdown code blocks (```json ... ```)', () => {
@@ -28,7 +28,7 @@ describe('GeminiAdapter Multi-Format Response Parsing', () => {
   });
 
   it('normalizes alternative keys (bookTitle, writer, bbox, score)', () => {
-    const item1 = normalizeRawBookItem(
+    const res1 = normalizeAndValidateItem(
       {
         bookTitle: 'Thinking, Fast and Slow',
         writer: 'Daniel Kahneman',
@@ -37,13 +37,13 @@ describe('GeminiAdapter Multi-Format Response Parsing', () => {
       },
       0
     );
-    expect(item1).not.toBeNull();
-    expect(item1?.proposedTitle).toBe('Thinking, Fast and Slow');
-    expect(item1?.proposedAuthor).toBe('Daniel Kahneman');
-    expect(item1?.overallConfidence).toBe(99);
-    expect(item1?.boundingBox).toEqual({ x: 0.1, y: 0.2, width: 0.3, height: 0.8 });
+    expect(res1.item).not.toBeNull();
+    expect(res1.item?.proposedTitle).toBe('Thinking, Fast and Slow');
+    expect(res1.item?.proposedAuthor).toBe('Daniel Kahneman');
+    expect(res1.item?.overallConfidence).toBe(99);
+    expect(res1.item?.boundingBox).toEqual({ x: 0.1, y: 0.2, width: 0.3, height: 0.8 });
 
-    const item2 = normalizeRawBookItem(
+    const res2 = normalizeAndValidateItem(
       {
         name: 'CEO Sırları',
         author_name: ['Ram Charan'],
@@ -52,22 +52,22 @@ describe('GeminiAdapter Multi-Format Response Parsing', () => {
       },
       1
     );
-    expect(item2).not.toBeNull();
-    expect(item2?.proposedTitle).toBe('CEO Sırları');
-    expect(item2?.proposedAuthor).toBe('Ram Charan');
-    expect(item2?.overallConfidence).toBe(95);
+    expect(res2.item).not.toBeNull();
+    expect(res2.item?.proposedTitle).toBe('CEO Sırları');
+    expect(res2.item?.proposedAuthor).toBe('Ram Charan');
+    expect(res2.item?.overallConfidence).toBe(95);
   });
 
   it('falls back to visible text if title or author is omitted', () => {
-    const item = normalizeRawBookItem(
+    const res = normalizeAndValidateItem(
       {
         visibleText: ['Yaşar Ne Yaşar Ne Yaşamaz', 'Aziz Nesin'],
         confidence: 90,
       },
       2
     );
-    expect(item).not.toBeNull();
-    expect(item?.proposedTitle).toBe('Yaşar Ne Yaşar Ne Yaşamaz');
-    expect(item?.proposedAuthor).toBe('Aziz Nesin');
+    expect(res.item).not.toBeNull();
+    expect(res.item?.proposedTitle).toBe('Yaşar Ne Yaşar Ne Yaşamaz');
+    expect(res.item?.proposedAuthor).toBe('Aziz Nesin');
   });
 });

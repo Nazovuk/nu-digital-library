@@ -1215,8 +1215,11 @@ function BookshelfScanPageContent() {
           </div>
 
           {visionDiagnostics && (
-            <div className="pt-2 border-t border-slate-800 space-y-1.5 text-[11px] text-amber-200">
-              <div className="font-bold text-amber-400">Production Vision AI Request Diagnostics:</div>
+            <div className="pt-2 border-t border-slate-800 space-y-2 text-[11px] text-amber-200">
+              <div className="font-bold text-amber-400 flex items-center justify-between">
+                <span>Production Vision AI Request Diagnostics:</span>
+                <span className="text-slate-500 font-normal">Path: {visionDiagnostics.parserDiagnostics?.detectedArrayPath || 'none'}</span>
+              </div>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                 <div><span className="text-slate-500">Request ID:</span> {visionDiagnostics.scanRequestId}</div>
                 <div><span className="text-slate-500">Model:</span> {visionDiagnostics.resolvedModel}</div>
@@ -1224,9 +1227,20 @@ function BookshelfScanPageContent() {
                 <div><span className="text-slate-500">Dimensions:</span> {preparedImage ? `${preparedImage.width}x${preparedImage.height}` : 'N/A'}</div>
                 <div><span className="text-slate-500">HTTP Status:</span> {visionDiagnostics.httpStatus} ({visionDiagnostics.finishReason || 'OK'})</div>
                 <div><span className="text-slate-500">Raw Chars:</span> {visionDiagnostics.rawResponseCharCount}</div>
-                <div><span className="text-slate-500">Raw Books:</span> {visionDiagnostics.rawBooksCount}</div>
-                <div><span className="text-slate-500">Parsed / Displayed:</span> {visionDiagnostics.schemaValidBooksCount} / {session?.spines?.length || 0}</div>
+                <div><span className="text-slate-500">Raw Items:</span> {visionDiagnostics.parserDiagnostics?.rawItemCount ?? visionDiagnostics.rawBooksCount}</div>
+                <div><span className="text-slate-500">Accepted / Displayed:</span> {visionDiagnostics.parserDiagnostics?.acceptedItemCount ?? visionDiagnostics.schemaValidBooksCount} / {session?.spines?.length || 0}</div>
               </div>
+
+              {visionDiagnostics.parserDiagnostics?.rejectedItems && visionDiagnostics.parserDiagnostics.rejectedItems.length > 0 && (
+                <div className="pt-1.5 border-t border-slate-800/80 text-rose-300 space-y-1">
+                  <div className="font-semibold text-rose-400">Rejected Items ({visionDiagnostics.parserDiagnostics.rejectedItems.length}):</div>
+                  {visionDiagnostics.parserDiagnostics.rejectedItems.slice(0, 3).map((rj, idx) => (
+                    <div key={idx} className="text-[10px] text-slate-400">
+                      • Item #{rj.index + 1} (Keys: {rj.availableKeys.join(', ') || 'none'}): <span className="text-rose-300">{rj.rejectionReason}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           )}
         </div>
@@ -1332,6 +1346,12 @@ function BookshelfScanPageContent() {
             <img
               src={preparedImage.previewUrl}
               alt="Upright Bookshelf"
+              onLoad={(e) => {
+                const img = e.currentTarget;
+                if (img.naturalWidth > 0 && img.naturalHeight > 0 && (preparedImage.width === 0 || preparedImage.height === 0)) {
+                  setPreparedImage((prev) => (prev ? { ...prev, width: img.naturalWidth, height: img.naturalHeight } : null));
+                }
+              }}
               className="w-full h-auto object-contain max-h-[550px] block pointer-events-none"
             />
             <svg

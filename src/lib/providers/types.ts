@@ -93,6 +93,25 @@ export interface VisionSpineEvidence {
   editionConfidence?: number;
 }
 
+export interface RejectedItemDiagnostic {
+  index: number;
+  availableKeys: string[];
+  rejectionReason: string;
+}
+
+export interface ParserDiagnostics {
+  scanRequestId: string;
+  httpStatus: number;
+  finishReason?: string;
+  responseTextLength: number;
+  topLevelType: 'object' | 'array' | 'string' | 'null';
+  topLevelKeys: string[];
+  detectedArrayPath?: string;
+  rawItemCount: number;
+  acceptedItemCount: number;
+  rejectedItems: RejectedItemDiagnostic[];
+}
+
 export interface VisionDiagnostics {
   scanRequestId: string;
   userId?: string;
@@ -114,6 +133,7 @@ export interface VisionDiagnostics {
   schemaValidBooksCount: number;
   serverReturnedBooksCount: number;
   clientReceivedBooksCount?: number;
+  parserDiagnostics?: ParserDiagnostics;
 }
 
 export interface VisionBookshelfResult {
