@@ -17,6 +17,11 @@ import {
   RotateCcw,
   Maximize2,
   Bug,
+  HelpCircle,
+  X,
+  Scissors,
+  Layers,
+  ChevronRight,
 } from 'lucide-react';
 import { getDictionary, type Locale } from '@/lib/utils/i18n';
 import { createBrowserClient } from '@/lib/supabase/client';
@@ -38,7 +43,6 @@ import { createReusableOcrWorker, terminateReusableWorker } from '@/lib/services
 import { checkSpineDuplicates } from '@/lib/services/bookshelf/candidate-matching';
 import {
   saveBookshelfSession,
-  loadBookshelfSession,
   clearBookshelfSession,
 } from '@/lib/services/bookshelf/session-store';
 import {
@@ -55,6 +59,84 @@ import type {
   SpineReviewStatus,
 } from '@/lib/services/bookshelf/types';
 import { AppPageContainer } from '@/components/layout/app-page-container';
+
+export interface RegionValidationStatus {
+  isValid: boolean;
+  status: 'ready' | 'too_wide' | 'too_narrow' | 'background' | 'overlapping' | 'outside_row';
+  label: string;
+  badgeClass: string;
+}
+
+export function validateRegionUX(
+  box: SpineBoundingBox,
+  allBoxes: SpineBoundingBox[],
+  index: number,
+  shelfRowCrop?: SpineBoundingBox | null
+): RegionValidationStatus {
+  // 1. Outside shelf row
+  if (shelfRowCrop) {
+    if (box.y < shelfRowCrop.y - 4 || box.y + box.height > shelfRowCrop.y + shelfRowCrop.height + 4) {
+      return {
+        isValid: false,
+        status: 'outside_row',
+        label: 'Outside shelf row',
+        badgeClass: 'bg-rose-500/20 text-rose-300 border-rose-500/30',
+      };
+    }
+  }
+
+  // 2. Far-right / background wall region detection (e.g. x > 85% with width > 12%)
+  if (box.x > 84 && box.width > 10) {
+    return {
+      isValid: false,
+      status: 'background',
+      label: 'Background Wall',
+      badgeClass: 'bg-rose-500/20 text-rose-300 border-rose-500/30',
+    };
+  }
+
+  // 3. Too wide (may contain multiple books)
+  if (box.width > 18.5) {
+    return {
+      isValid: false,
+      status: 'too_wide',
+      label: 'Too wide — may contain multiple books',
+      badgeClass: 'bg-amber-500/20 text-amber-300 border-amber-500/30',
+    };
+  }
+
+  // 4. Too narrow
+  if (box.width < 3.2) {
+    return {
+      isValid: false,
+      status: 'too_narrow',
+      label: 'Too narrow',
+      badgeClass: 'bg-rose-500/20 text-rose-300 border-rose-500/30',
+    };
+  }
+
+  // 5. Overlapping check with other boxes
+  for (let i = 0; i < allBoxes.length; i++) {
+    if (i === index) continue;
+    const other = allBoxes[i];
+    const overlapX = Math.max(0, Math.min(box.x + box.width, other.x + other.width) - Math.max(box.x, other.x));
+    if (overlapX > Math.min(box.width, other.width) * 0.45) {
+      return {
+        isValid: false,
+        status: 'overlapping',
+        label: 'Overlapping',
+        badgeClass: 'bg-amber-500/20 text-amber-300 border-amber-500/30',
+      };
+    }
+  }
+
+  return {
+    isValid: true,
+    status: 'ready',
+    label: 'Ready',
+    badgeClass: 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30',
+  };
+}
 
 export default function BookshelfScanPage() {
   const router = useRouter();
@@ -78,7 +160,7 @@ export default function BookshelfScanPage() {
 
   // Touch Pointer Drag State
   const [activeDragTarget, setActiveDragTarget] = useState<
-    'top' | 'bottom' | 'left' | 'right' | 'move' | 'region-left' | 'region-right' | 'region-top' | 'region-bottom' | null
+    'top' | 'bottom' | 'move' | 'region-left' | 'region-right' | 'region-top' | 'region-bottom' | 'region-move' | null
   >(null);
   const [dragStartPoint, setDragStartPoint] = useState<{ x: number; y: number } | null>(null);
   const [initialCropState, setInitialCropState] = useState<SpineBoundingBox | null>(null);
@@ -86,8 +168,9 @@ export default function BookshelfScanPage() {
   // Mobile Touch Region Editor State
   const [adjustedBoxes, setAdjustedBoxes] = useState<SpineBoundingBox[]>([]);
   const [boxHistory, setBoxHistory] = useState<SpineBoundingBox[][]>([]);
-  const [selectedBoxIndex, setSelectedBoxIndex] = useState<number | null>(null);
+  const [selectedBoxIndex, setSelectedBoxIndex] = useState<number | null>(0);
   const [selectedCropPreviewUrl, setSelectedCropPreviewUrl] = useState<string | null>(null);
+  const [showOnboardingHelp, setShowOnboardingHelp] = useState(false);
 
   // Dev / Debug Mode State
   const [debugMode, setDebugMode] = useState(false);
@@ -167,12 +250,6 @@ export default function BookshelfScanPage() {
           setUserLibraryEntries(formatted);
         }
       }
-
-      // Restore session if present
-      const savedSession = loadBookshelfSession();
-      if (savedSession && savedSession.spines.length > 0 && savedSession.stage !== 'completed') {
-        // Ready for session resume
-      }
     }
     initPage();
   }, []);
@@ -212,7 +289,7 @@ export default function BookshelfScanPage() {
     setPreparedImage(null);
     setAdjustedBoxes([]);
     setBoxHistory([]);
-    setSelectedBoxIndex(null);
+    setSelectedBoxIndex(0);
     setOriginalFile(null);
     setCropDebugDetails([]);
     setShelfRowCrop(defaultRowCrop);
@@ -239,7 +316,6 @@ export default function BookshelfScanPage() {
     addDebugLog(`File selected: ${file.name} (${Math.round(file.size / 1024)} KB)`);
 
     try {
-      // EXIF Normalization
       const normalized = await normalizeImageExif(file);
       setExifOrientation(normalized.exifOrientation);
       addDebugLog(
@@ -285,7 +361,7 @@ export default function BookshelfScanPage() {
     addDebugLog(`Reset shelf-row crop to default: y=${defaultRowCrop.y}%, h=${defaultRowCrop.height}%`);
   };
 
-  // Pointer Event Handlers for Touch Dragging
+  // Pointer Event Handlers for Row Crop Dragging
   const handlePointerDownRowCrop = (
     target: 'top' | 'bottom' | 'move',
     e: React.PointerEvent<SVGElement | HTMLDivElement>
@@ -331,6 +407,81 @@ export default function BookshelfScanPage() {
     }
   };
 
+  // Pointer Event Handlers for Selected Region Dragging
+  const handlePointerDownRegionHandle = (
+    target: 'region-left' | 'region-right' | 'region-top' | 'region-bottom' | 'region-move',
+    index: number,
+    e: React.PointerEvent<SVGElement | HTMLDivElement>
+  ) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setSelectedBoxIndex(index);
+    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    setActiveDragTarget(target);
+    setDragStartPoint({ x: e.clientX, y: e.clientY });
+    setInitialCropState({ ...adjustedBoxes[index] });
+  };
+
+  const handlePointerMoveRegionHandle = (e: React.PointerEvent<SVGElement | HTMLDivElement>) => {
+    if (
+      !activeDragTarget ||
+      !dragStartPoint ||
+      !initialCropState ||
+      selectedBoxIndex === null ||
+      !editorContainerRef.current
+    )
+      return;
+
+    const rect = editorContainerRef.current.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return;
+
+    const deltaXPercent = ((e.clientX - dragStartPoint.x) / rect.width) * 100;
+    const deltaYPercent = ((e.clientY - dragStartPoint.y) / rect.height) * 100;
+
+    const updated = [...adjustedBoxes];
+    const current = { ...initialCropState };
+
+    if (activeDragTarget === 'region-left') {
+      const newX = Math.max(0, Math.min(current.x + current.width - 2, current.x + deltaXPercent));
+      const newW = current.width + (current.x - newX);
+      current.x = parseFloat(newX.toFixed(2));
+      current.width = parseFloat(newW.toFixed(2));
+    } else if (activeDragTarget === 'region-right') {
+      const newW = Math.max(2, Math.min(100 - current.x, current.width + deltaXPercent));
+      current.width = parseFloat(newW.toFixed(2));
+    } else if (activeDragTarget === 'region-top') {
+      const newY = Math.max(0, Math.min(current.y + current.height - 5, current.y + deltaYPercent));
+      const newH = current.height + (current.y - newY);
+      current.y = parseFloat(newY.toFixed(2));
+      current.height = parseFloat(newH.toFixed(2));
+    } else if (activeDragTarget === 'region-bottom') {
+      const newH = Math.max(5, Math.min(100 - current.y, current.height + deltaYPercent));
+      current.height = parseFloat(newH.toFixed(2));
+    } else if (activeDragTarget === 'region-move') {
+      const newX = Math.max(0, Math.min(100 - current.width, current.x + deltaXPercent));
+      const newY = Math.max(0, Math.min(100 - current.height, current.y + deltaYPercent));
+      current.x = parseFloat(newX.toFixed(2));
+      current.y = parseFloat(newY.toFixed(2));
+    }
+
+    updated[selectedBoxIndex] = current;
+    setAdjustedBoxes(updated);
+  };
+
+  const handlePointerUpRegionHandle = (e: React.PointerEvent<SVGElement | HTMLDivElement>) => {
+    if (activeDragTarget && activeDragTarget.startsWith('region-')) {
+      try {
+        (e.currentTarget as HTMLElement).releasePointerCapture(e.pointerId);
+      } catch {
+        // Safe catch
+      }
+      pushBoxHistory(adjustedBoxes);
+      setActiveDragTarget(null);
+      setDragStartPoint(null);
+      setInitialCropState(null);
+    }
+  };
+
   // Step 3: Confirm Shelf Row & Run Spine Segmentation
   const handleConfirmShelfRowCrop = async () => {
     if (!session || !preparedImage) return;
@@ -358,6 +509,8 @@ export default function BookshelfScanPage() {
 
         setAdjustedBoxes(detected);
         setBoxHistory([detected]);
+        setSelectedBoxIndex(0);
+        setShowOnboardingHelp(true); // Show onboarding on first land
         addDebugLog(`Spines segmented: ${detected.length} regions within shelf row`);
 
         const updatedSession: BookshelfScanSession = {
@@ -391,42 +544,56 @@ export default function BookshelfScanPage() {
     }
   };
 
-  const handleSplitBox = (index: number) => {
-    if (index < 0 || index >= adjustedBoxes.length) return;
-    const target = adjustedBoxes[index];
+  const handleSplitSelectedBox = () => {
+    if (selectedBoxIndex === null || selectedBoxIndex < 0 || selectedBoxIndex >= adjustedBoxes.length) return;
+    const target = adjustedBoxes[selectedBoxIndex];
     const [b1, b2] = splitSpineBox(target);
-    const updated = [...adjustedBoxes.slice(0, index), b1, b2, ...adjustedBoxes.slice(index + 1)];
+    const updated = [...adjustedBoxes.slice(0, selectedBoxIndex), b1, b2, ...adjustedBoxes.slice(selectedBoxIndex + 1)];
     pushBoxHistory(updated);
-    setSelectedBoxIndex(index);
+    setSelectedBoxIndex(selectedBoxIndex);
   };
 
-  const handleMergeNextBox = (index: number) => {
-    if (index < 0 || index >= adjustedBoxes.length - 1) return;
-    const merged = mergeSpineBoxes(adjustedBoxes[index], adjustedBoxes[index + 1]);
-    const updated = [...adjustedBoxes.slice(0, index), merged, ...adjustedBoxes.slice(index + 2)];
+  const handleMergeWithNextBox = () => {
+    if (selectedBoxIndex === null || selectedBoxIndex < 0 || selectedBoxIndex >= adjustedBoxes.length - 1) return;
+    const merged = mergeSpineBoxes(adjustedBoxes[selectedBoxIndex], adjustedBoxes[selectedBoxIndex + 1]);
+    const updated = [...adjustedBoxes.slice(0, selectedBoxIndex), merged, ...adjustedBoxes.slice(selectedBoxIndex + 2)];
     pushBoxHistory(updated);
-    setSelectedBoxIndex(Math.min(index, updated.length - 1));
+    setSelectedBoxIndex(Math.min(selectedBoxIndex, updated.length - 1));
   };
 
-  const handleDeleteBox = (index: number) => {
-    if (index < 0 || index >= adjustedBoxes.length) return;
-    const updated = adjustedBoxes.filter((_, i) => i !== index);
+  const handleDeleteSelectedBox = () => {
+    if (selectedBoxIndex === null || selectedBoxIndex < 0 || selectedBoxIndex >= adjustedBoxes.length) return;
+    const updated = adjustedBoxes.filter((_, i) => i !== selectedBoxIndex);
     pushBoxHistory(updated);
-    setSelectedBoxIndex(null);
+    setSelectedBoxIndex(updated.length > 0 ? Math.min(selectedBoxIndex, updated.length - 1) : null);
   };
 
-  const handleAddBox = () => {
+  const handleAddMissingBook = () => {
     const yVal = shelfRowCrop ? shelfRowCrop.y : 15;
     const hVal = shelfRowCrop ? shelfRowCrop.height : 70;
-    const newBox: SpineBoundingBox = { x: 40, y: yVal, width: 12, height: hVal };
+    const newBox: SpineBoundingBox = { x: 40, y: yVal, width: 10, height: hVal };
     const updated = [...adjustedBoxes, newBox];
     pushBoxHistory(updated);
     setSelectedBoxIndex(updated.length - 1);
   };
 
+  const handleResetDetectedRegions = () => {
+    if (boxHistory.length > 0) {
+      setAdjustedBoxes(boxHistory[0]);
+      setSelectedBoxIndex(0);
+    }
+  };
+
+  // Region Validation Status Check for Confirm button state
+  const regionValidations = adjustedBoxes.map((box, idx) =>
+    validateRegionUX(box, adjustedBoxes, idx, shelfRowCrop)
+  );
+  const invalidRegionsExist = regionValidations.some((v) => !v.isValid);
+  const readyRegionCount = regionValidations.filter((v) => v.isValid).length;
+
   // Step 5: High-Resolution Source-Coordinate OCR Execution
   const handleRunOcrOnConfirmedSpines = async () => {
-    if (!session || !preparedImage || adjustedBoxes.length === 0) return;
+    if (!session || !preparedImage || adjustedBoxes.length === 0 || invalidRegionsExist) return;
 
     setIsProcessing(true);
     setProcessingProgressText(dict.bookshelfScan.stageReading || 'Initializing Tesseract OCR...');
@@ -661,17 +828,29 @@ export default function BookshelfScanPage() {
           </div>
         </div>
 
-        <button
-          onClick={() => setDebugMode(!debugMode)}
-          className={`px-3 py-1.5 rounded-xl border text-xs font-mono transition-colors flex items-center gap-1.5 ${
-            debugMode
-              ? 'bg-amber-500/20 border-amber-500/50 text-amber-300'
-              : 'bg-slate-900 border-slate-800 text-slate-400 hover:text-slate-200'
-          }`}
-        >
-          <Bug className="w-3.5 h-3.5" />
-          <span>Debug View</span>
-        </button>
+        <div className="flex items-center gap-2">
+          {session?.stage === 'adjusting_spines' && (
+            <button
+              onClick={() => setShowOnboardingHelp(true)}
+              className="px-3 py-1.5 rounded-xl border bg-slate-900 border-slate-800 text-slate-300 hover:text-amber-400 text-xs font-semibold flex items-center gap-1.5 transition-colors"
+            >
+              <HelpCircle className="w-4 h-4 text-amber-400" />
+              <span>How to Adjust</span>
+            </button>
+          )}
+
+          <button
+            onClick={() => setDebugMode(!debugMode)}
+            className={`px-3 py-1.5 rounded-xl border text-xs font-mono transition-colors flex items-center gap-1.5 ${
+              debugMode
+                ? 'bg-amber-500/20 border-amber-500/50 text-amber-300'
+                : 'bg-slate-900 border-slate-800 text-slate-400 hover:text-slate-200'
+            }`}
+          >
+            <Bug className="w-3.5 h-3.5" />
+            <span>Debug View</span>
+          </button>
+        </div>
       </div>
 
       {/* Dev / Debug Panel View */}
@@ -876,16 +1055,22 @@ export default function BookshelfScanPage() {
           </div>
         </div>
       ) : session.stage === 'adjusting_spines' && preparedImage ? (
-        /* Stage 3: Mobile Touch Region Editor */
+        /* Stage 3: Redesigned Mobile-First Region Editor */
         <div className="bg-slate-900/80 border border-slate-800 rounded-2xl p-6 space-y-6 shadow-2xl">
-          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 border-b border-slate-800 pb-4">
+          {/* Header Bar with Selection Counter & Guided Instructions */}
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-800 pb-4">
             <div>
-              <h2 className="text-sm font-bold text-slate-100 flex items-center gap-2">
-                <Edit3 className="w-4 h-4 text-amber-400" />
-                <span>Adjust Spine Regions ({adjustedBoxes.length})</span>
-              </h2>
-              <p className="text-xs text-slate-400">
-                Tap or drag region boundaries to ensure each box covers exactly one upright book.
+              <div className="flex items-center gap-2">
+                <h2 className="text-sm font-bold text-slate-100 flex items-center gap-2">
+                  <Edit3 className="w-4 h-4 text-amber-400" />
+                  <span>
+                    Selected book region {selectedBoxIndex !== null ? selectedBoxIndex + 1 : 0} of {adjustedBoxes.length}
+                  </span>
+                </h2>
+                <span className="text-xs text-amber-400/90 font-medium">· Tap another box to select it</span>
+              </div>
+              <p className="text-xs text-slate-400 mt-1">
+                Each blue box should contain exactly one upright book. Tap a box, then drag its edges to fit one book.
               </p>
             </div>
 
@@ -893,49 +1078,64 @@ export default function BookshelfScanPage() {
               <button
                 onClick={handleUndoRegionEdit}
                 disabled={boxHistory.length <= 1}
-                className="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 disabled:opacity-40 text-xs text-slate-300 rounded-xl border border-slate-700 flex items-center gap-1"
+                className="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 disabled:opacity-40 text-xs text-slate-300 rounded-xl border border-slate-700 flex items-center gap-1 transition-colors"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
                 <span>Undo</span>
               </button>
-              {selectedBoxIndex !== null && (
-                <>
-                  <button
-                    onClick={() => handleSplitBox(selectedBoxIndex)}
-                    className="px-3 py-1.5 bg-amber-500/10 hover:bg-amber-500/20 text-xs font-medium text-amber-400 rounded-xl border border-amber-500/30 transition-colors flex items-center gap-1"
-                  >
-                    <Edit3 className="w-3.5 h-3.5" />
-                    <span>Split</span>
-                  </button>
-                  {selectedBoxIndex < adjustedBoxes.length - 1 && (
-                    <button
-                      onClick={() => handleMergeNextBox(selectedBoxIndex)}
-                      className="px-3 py-1.5 bg-amber-500/10 hover:bg-amber-500/20 text-xs font-medium text-amber-400 rounded-xl border border-amber-500/30 transition-colors flex items-center gap-1"
-                    >
-                      <span>Merge Next</span>
-                    </button>
-                  )}
-                  <button
-                    onClick={() => handleDeleteBox(selectedBoxIndex)}
-                    className="px-3 py-1.5 bg-rose-500/10 hover:bg-rose-500/20 text-xs font-medium text-rose-400 rounded-xl border border-rose-500/30 transition-colors flex items-center gap-1"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                    <span>Delete</span>
-                  </button>
-                </>
-              )}
               <button
-                onClick={handleAddBox}
-                className="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-xs font-medium text-slate-300 rounded-xl border border-slate-700 transition-colors flex items-center gap-1"
+                onClick={handleResetDetectedRegions}
+                className="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-xs text-slate-300 rounded-xl border border-slate-700 flex items-center gap-1 transition-colors"
               >
-                <Plus className="w-3.5 h-3.5 text-amber-400" />
-                <span>Add Region</span>
+                <span>Reset Regions</span>
               </button>
             </div>
           </div>
 
-          {/* Interactive Touch Overlay & Region SVG */}
-          <div className="relative w-full rounded-2xl overflow-hidden border border-slate-800 bg-slate-950 select-none touch-none" style={{ touchAction: 'none' }}>
+          {/* Clear Action Buttons */}
+          <div className="flex items-center gap-2 flex-wrap bg-slate-950/60 p-2.5 rounded-xl border border-slate-800">
+            <button
+              onClick={handleSplitSelectedBox}
+              disabled={selectedBoxIndex === null}
+              className="px-3 py-2 bg-amber-500/10 hover:bg-amber-500/20 disabled:opacity-40 text-xs font-semibold text-amber-400 rounded-xl border border-amber-500/30 transition-colors flex items-center gap-1.5"
+            >
+              <Scissors className="w-3.5 h-3.5" />
+              <span>Split Selected</span>
+            </button>
+            <button
+              onClick={handleMergeWithNextBox}
+              disabled={selectedBoxIndex === null || selectedBoxIndex >= adjustedBoxes.length - 1}
+              className="px-3 py-2 bg-amber-500/10 hover:bg-amber-500/20 disabled:opacity-40 text-xs font-semibold text-amber-400 rounded-xl border border-amber-500/30 transition-colors flex items-center gap-1.5"
+            >
+              <Layers className="w-3.5 h-3.5" />
+              <span>Merge with Next</span>
+            </button>
+            <button
+              onClick={handleDeleteSelectedBox}
+              disabled={selectedBoxIndex === null}
+              className="px-3 py-2 bg-rose-500/10 hover:bg-rose-500/20 disabled:opacity-40 text-xs font-semibold text-rose-400 rounded-xl border border-rose-500/30 transition-colors flex items-center gap-1.5"
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+              <span>Delete Selected</span>
+            </button>
+            <button
+              onClick={handleAddMissingBook}
+              className="px-3 py-2 bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-200 rounded-xl border border-slate-700 transition-colors flex items-center gap-1.5 ml-auto"
+            >
+              <Plus className="w-3.5 h-3.5 text-amber-400" />
+              <span>Add Missing Book</span>
+            </button>
+          </div>
+
+          {/* Interactive SVG Region Editor Canvas with Pointer Events Drag Handles */}
+          <div
+            ref={editorContainerRef}
+            className="relative w-full rounded-2xl overflow-hidden border border-slate-800 bg-slate-950 select-none touch-none"
+            style={{ touchAction: 'none' }}
+            onPointerMove={handlePointerMoveRegionHandle}
+            onPointerUp={handlePointerUpRegionHandle}
+            onPointerCancel={handlePointerUpRegionHandle}
+          >
             <img
               src={preparedImage.previewUrl}
               alt="Bookshelf photo"
@@ -949,48 +1149,185 @@ export default function BookshelfScanPage() {
             >
               {adjustedBoxes.map((box, idx) => {
                 const isSelected = selectedBoxIndex === idx;
+                const val = regionValidations[idx];
+
                 return (
                   <g key={idx} onClick={() => setSelectedBoxIndex(idx)} className="cursor-pointer">
+                    {/* Region Bounding Rect */}
                     <rect
                       x={box.x}
                       y={box.y}
                       width={box.width}
                       height={box.height}
-                      fill={isSelected ? 'rgba(245, 158, 11, 0.3)' : 'rgba(59, 130, 246, 0.18)'}
-                      stroke={isSelected ? '#f59e0b' : '#3b82f6'}
-                      strokeWidth={isSelected ? '1.5' : '0.9'}
+                      fill={isSelected ? 'rgba(245, 158, 11, 0.35)' : 'rgba(59, 130, 246, 0.15)'}
+                      stroke={isSelected ? '#f59e0b' : val.isValid ? '#3b82f6' : '#f43f5e'}
+                      strokeWidth={isSelected ? '2' : '1'}
+                      rx="0.5"
+                    />
+
+                    {/* Region Label Badge */}
+                    <rect
+                      x={box.x + 0.5}
+                      y={box.y + 0.5}
+                      width={Math.min(box.width - 1, 9)}
+                      height="4.5"
+                      fill={isSelected ? '#f59e0b' : '#1e293b'}
                       rx="0.5"
                     />
                     <text
-                      x={box.x + box.width / 2}
-                      y={box.y + 6}
-                      fill="#ffffff"
-                      fontSize="3.8"
+                      x={box.x + Math.min(box.width - 1, 9) / 2 + 0.5}
+                      y={box.y + 3.8}
+                      fill={isSelected ? '#0f172a' : '#f8fafc'}
+                      fontSize="3.2"
                       fontWeight="bold"
                       textAnchor="middle"
-                      className="select-none pointer-events-none drop-shadow"
                     >
                       #{idx + 1}
                     </text>
+
+                    {/* Warning Indicator Badge on Bad Regions */}
+                    {!val.isValid && (
+                      <text
+                        x={box.x + box.width / 2}
+                        y={box.y + box.height - 2}
+                        fill="#f43f5e"
+                        fontSize="2.8"
+                        fontWeight="bold"
+                        textAnchor="middle"
+                        className="drop-shadow"
+                      >
+                        ⚠️ {val.status === 'background' ? 'Wall' : val.status === 'too_wide' ? 'Wide' : 'Bad'}
+                      </text>
+                    )}
+
+                    {/* Touch Drag Handles on Selected Region */}
+                    {isSelected && (
+                      <g>
+                        {/* Center Move Target */}
+                        <rect
+                          x={box.x + box.width / 2 - 3}
+                          y={box.y + box.height / 2 - 3}
+                          width="6"
+                          height="6"
+                          fill="#f59e0b"
+                          rx="1"
+                          className="cursor-grab active:cursor-grabbing"
+                          onPointerDown={(e) => handlePointerDownRegionHandle('region-move', idx, e)}
+                        />
+
+                        {/* Left Edge Handle (44px touch target) */}
+                        <line
+                          x1={box.x}
+                          y1={box.y}
+                          x2={box.x}
+                          y2={box.y + box.height}
+                          stroke="#f59e0b"
+                          strokeWidth="2"
+                          className="cursor-ew-resize"
+                          onPointerDown={(e) => handlePointerDownRegionHandle('region-left', idx, e)}
+                        />
+
+                        {/* Right Edge Handle */}
+                        <line
+                          x1={box.x + box.width}
+                          y1={box.y}
+                          x2={box.x + box.width}
+                          y2={box.y + box.height}
+                          stroke="#f59e0b"
+                          strokeWidth="2"
+                          className="cursor-ew-resize"
+                          onPointerDown={(e) => handlePointerDownRegionHandle('region-right', idx, e)}
+                        />
+
+                        {/* Top Edge Handle */}
+                        <line
+                          x1={box.x}
+                          y1={box.y}
+                          x2={box.x + box.width}
+                          y2={box.y}
+                          stroke="#f59e0b"
+                          strokeWidth="2"
+                          className="cursor-ns-resize"
+                          onPointerDown={(e) => handlePointerDownRegionHandle('region-top', idx, e)}
+                        />
+
+                        {/* Bottom Edge Handle */}
+                        <line
+                          x1={box.x}
+                          y1={box.y + box.height}
+                          x2={box.x + box.width}
+                          y2={box.y + box.height}
+                          stroke="#f59e0b"
+                          strokeWidth="2"
+                          className="cursor-ns-resize"
+                          onPointerDown={(e) => handlePointerDownRegionHandle('region-bottom', idx, e)}
+                        />
+                      </g>
+                    )}
                   </g>
                 );
               })}
             </svg>
           </div>
 
-          {/* Selected Region Zoomed Crop Preview */}
-          {selectedBoxIndex !== null && selectedCropPreviewUrl && (
-            <div className="p-3 bg-slate-950/80 border border-amber-500/30 rounded-xl flex items-center gap-4">
-              <div className="w-16 h-24 bg-slate-900 border border-slate-800 rounded-lg overflow-hidden flex-shrink-0">
+          {/* Clean Selected-Region Zoomed Crop Preview & Live Dimensions */}
+          {selectedBoxIndex !== null && selectedCropPreviewUrl && adjustedBoxes[selectedBoxIndex] && (
+            <div className="p-4 bg-slate-950/80 border border-amber-500/30 rounded-2xl flex flex-col sm:flex-row items-center gap-4 shadow-lg">
+              <div className="w-20 h-28 bg-slate-900 border border-slate-800 rounded-xl overflow-hidden flex-shrink-0 shadow-inner">
                 <img src={selectedCropPreviewUrl} alt="Selected region crop" className="w-full h-full object-contain" />
               </div>
-              <div className="text-xs space-y-1 text-slate-300">
-                <div className="font-bold text-amber-400">Selected Region #{selectedBoxIndex + 1}</div>
-                <div>Width: {adjustedBoxes[selectedBoxIndex].width.toFixed(1)}% | Height: {adjustedBoxes[selectedBoxIndex].height.toFixed(1)}%</div>
-                <div className="text-[11px] text-slate-400">Canonical Source Box: {Math.round((adjustedBoxes[selectedBoxIndex].x / 100) * preparedImage.width)}px x {Math.round((adjustedBoxes[selectedBoxIndex].height / 100) * preparedImage.height)}px</div>
+
+              <div className="space-y-1.5 text-xs text-slate-300 w-full">
+                <div className="flex items-center justify-between">
+                  <span className="font-bold text-amber-400 text-sm">This crop will be sent to OCR</span>
+                  <span className={`px-2.5 py-0.5 rounded-full border text-[11px] font-semibold ${regionValidations[selectedBoxIndex]?.badgeClass}`}>
+                    {regionValidations[selectedBoxIndex]?.label}
+                  </span>
+                </div>
+                <p className="text-slate-400 text-xs">
+                  Exact Source Crop Size:{' '}
+                  <span className="font-bold text-slate-100">
+                    {Math.round((adjustedBoxes[selectedBoxIndex].width / 100) * preparedImage.width)}px wide ×{' '}
+                    {Math.round((adjustedBoxes[selectedBoxIndex].height / 100) * preparedImage.height)}px tall
+                  </span>
+                </p>
               </div>
             </div>
           )}
+
+          {/* Simple Region Checklist */}
+          <div className="space-y-2 pt-2 border-t border-slate-800">
+            <h3 className="text-xs font-bold text-slate-300 uppercase tracking-wider">Book Region Validation Checklist</h3>
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2">
+              {adjustedBoxes.map((box, idx) => {
+                const val = regionValidations[idx];
+                const isSelected = selectedBoxIndex === idx;
+
+                return (
+                  <button
+                    key={idx}
+                    onClick={() => setSelectedBoxIndex(idx)}
+                    className={`p-2.5 rounded-xl border text-left flex items-center justify-between gap-2 transition-all ${
+                      isSelected
+                        ? 'bg-amber-500/10 border-amber-500/50 shadow-md ring-1 ring-amber-500/30'
+                        : 'bg-slate-950/60 border-slate-800 hover:border-slate-700'
+                    }`}
+                  >
+                    <div className="flex items-center gap-2">
+                      <span className="w-5 h-5 rounded-full bg-slate-900 border border-slate-800 text-[10px] font-bold text-amber-400 flex items-center justify-center flex-shrink-0">
+                        {idx + 1}
+                      </span>
+                      <span className="text-xs font-semibold text-slate-200">Book {idx + 1}</span>
+                    </div>
+
+                    <span className={`text-[10px] px-2 py-0.5 rounded-full border font-medium ${val.badgeClass}`}>
+                      {val.label}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
 
           <div className="flex flex-col sm:flex-row items-center justify-between gap-4 pt-2">
             <button
@@ -1004,11 +1341,11 @@ export default function BookshelfScanPage() {
 
             <button
               onClick={handleRunOcrOnConfirmedSpines}
-              disabled={adjustedBoxes.length === 0}
+              disabled={adjustedBoxes.length === 0 || invalidRegionsExist}
               className="w-full sm:w-auto px-6 py-2.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs rounded-xl shadow-lg transition-all flex items-center justify-center gap-2 disabled:opacity-50"
             >
               <CheckCircle2 className="w-4 h-4" />
-              <span>Confirm Regions & Run OCR ({adjustedBoxes.length})</span>
+              <span>Confirm Regions & Run OCR ({readyRegionCount} ready)</span>
             </button>
           </div>
         </div>
@@ -1024,7 +1361,7 @@ export default function BookshelfScanPage() {
           </div>
         </div>
       ) : session && session.stage === 'ready_for_review' ? (
-        /* Review & Confirmation View */
+        /* Stage 7: Review & Confirmation View */
         <div className="space-y-6">
           <div className="bg-slate-900/80 border border-slate-800 rounded-2xl p-6 shadow-2xl flex flex-col md:flex-row md:items-center justify-between gap-4">
             <div>
@@ -1070,13 +1407,15 @@ export default function BookshelfScanPage() {
                     <div>
                       <div className="flex items-center gap-2">
                         <span className="text-xs font-bold text-amber-400">Book #{idx + 1}</span>
-                        <span className={`text-[10px] px-2 py-0.5 rounded-full border ${
-                          spine.ocrConfidence >= 75
-                            ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-400'
-                            : spine.ocrConfidence >= 40
-                            ? 'bg-amber-500/10 border-amber-500/30 text-amber-400'
-                            : 'bg-slate-800 border-slate-700 text-slate-400'
-                        }`}>
+                        <span
+                          className={`text-[10px] px-2 py-0.5 rounded-full border ${
+                            spine.ocrConfidence >= 75
+                              ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-400'
+                              : spine.ocrConfidence >= 40
+                              ? 'bg-amber-500/10 border-amber-500/30 text-amber-400'
+                              : 'bg-slate-800 border-slate-700 text-slate-400'
+                          }`}
+                        >
                           Confidence: {spine.ocrConfidence}%
                         </span>
                       </div>
@@ -1094,6 +1433,66 @@ export default function BookshelfScanPage() {
           </div>
         </div>
       ) : null}
+
+      {/* Onboarding Overlay Modal */}
+      {showOnboardingHelp && (
+        <div className="fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+          <div className="bg-slate-900 border border-slate-800 rounded-2xl max-w-md w-full p-6 space-y-6 shadow-2xl animate-in fade-in zoom-in duration-200">
+            <div className="flex items-center justify-between border-b border-slate-800 pb-3">
+              <h3 className="text-base font-bold text-slate-100 flex items-center gap-2">
+                <Sparkles className="w-5 h-5 text-amber-400" />
+                <span>3 Quick Steps to Fit Book Regions</span>
+              </h3>
+              <button
+                onClick={() => setShowOnboardingHelp(false)}
+                className="p-1 text-slate-400 hover:text-slate-200 rounded-lg transition-colors"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="space-y-4 text-xs text-slate-300">
+              <div className="flex items-start gap-3 p-3 bg-slate-950/60 rounded-xl border border-slate-800">
+                <span className="w-6 h-6 rounded-full bg-amber-500/20 border border-amber-500/40 text-amber-400 font-bold flex items-center justify-center flex-shrink-0 text-xs">
+                  1
+                </span>
+                <div>
+                  <div className="font-bold text-slate-100 mb-0.5">Tap a blue box</div>
+                  <div className="text-slate-400">Tap directly on any book box to select it. The selected box highlights in bold amber.</div>
+                </div>
+              </div>
+
+              <div className="flex items-start gap-3 p-3 bg-slate-950/60 rounded-xl border border-slate-800">
+                <span className="w-6 h-6 rounded-full bg-amber-500/20 border border-amber-500/40 text-amber-400 font-bold flex items-center justify-center flex-shrink-0 text-xs">
+                  2
+                </span>
+                <div>
+                  <div className="font-bold text-slate-100 mb-0.5">Drag edges around one book</div>
+                  <div className="text-slate-400">Drag the left or right edge handles to fit the box precisely around one upright book.</div>
+                </div>
+              </div>
+
+              <div className="flex items-start gap-3 p-3 bg-slate-950/60 rounded-xl border border-slate-800">
+                <span className="w-6 h-6 rounded-full bg-amber-500/20 border border-amber-500/40 text-amber-400 font-bold flex items-center justify-center flex-shrink-0 text-xs">
+                  3
+                </span>
+                <div>
+                  <div className="font-bold text-slate-100 mb-0.5">Split, merge, or delete</div>
+                  <div className="text-slate-400">Use <span className="text-amber-400 font-semibold">Split</span> if a box contains 2 books, <span className="text-amber-400 font-semibold">Merge</span> if a book is divided, or <span className="text-rose-400 font-semibold">Delete</span> for wall/background.</div>
+                </div>
+              </div>
+            </div>
+
+            <button
+              onClick={() => setShowOnboardingHelp(false)}
+              className="w-full py-3 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs rounded-xl shadow-lg transition-all flex items-center justify-center gap-2"
+            >
+              <span>Got it, let&apos;s adjust!</span>
+              <ChevronRight className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+      )}
     </AppPageContainer>
   );
 }

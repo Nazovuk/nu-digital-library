@@ -17,49 +17,75 @@ test.describe('Real Mobile Safari & Chromium Production Bookshelf Pipeline Parit
     // Verify fixture identity
     expect(sha256).toBe('d5aa298f6d281bdc783655e44bc6f5419dd454142a2fef421f9e5f7ab7d1bb6a');
 
-    // 1. Navigate to production page
+    // 1. Set mobile viewport size (iPhone 14)
+    await page.setViewportSize({ width: 390, height: 844 });
+
+    // 2. Navigate to production page
     await page.goto('/library/add/bookshelf?debug=true');
     await page.waitForLoadState('networkidle');
 
-    // 2. Upload physical photo fixture
+    // 3. Upload physical photo fixture
     const fileInput = page.locator('input[type="file"]');
     await fileInput.setInputFiles(fixturePath);
 
-    // 3. Verify Stage 2: "Crop to Bookshelf Row" appears
+    // 4. Verify Stage 2: "Crop to Bookshelf Row" appears
     await expect(page.locator('text=Crop to Bookshelf Row')).toBeVisible({ timeout: 15000 });
 
-    // 4. Confirm Bookshelf Row
+    // 5. Confirm Bookshelf Row
     const confirmRowBtn = page.locator('button:has-text("Confirm Bookshelf Row")');
     await expect(confirmRowBtn).toBeVisible();
     await confirmRowBtn.click();
 
-    // 5. Verify Stage 3: "Adjust Spine Regions" appears
-    await expect(page.locator('text=Adjust Spine Regions')).toBeVisible({ timeout: 15000 });
+    // 6. Verify Stage 3: Region Editor Header appears
+    await expect(page.locator('text=Selected book region')).toBeVisible({ timeout: 15000 });
 
-    // 6. Test mobile touch region editing
-    // Click on Region #1 box
-    const svgOverlay = page.locator('svg').first();
-    await expect(svgOverlay).toBeVisible();
-    await svgOverlay.click({ position: { x: 50, y: 150 } });
+    // Dismiss onboarding help modal if visible
+    const gotItBtn = page.locator('button:has-text("Got it, let\'s adjust!")');
+    if (await gotItBtn.isVisible()) {
+      await gotItBtn.click();
+    }
 
-    // Split Region #1
-    const splitBtn = page.locator('button:has-text("Split")');
+    // 7. Test region checklist tapping selection
+    const bookChecklistItem = page.locator('button:has-text("Book 2")');
+    if (await bookChecklistItem.isVisible()) {
+      await bookChecklistItem.click();
+      await expect(page.locator('text=Selected book region 2')).toBeVisible();
+    }
+
+    // 8. Test Zoomed Crop Preview visibility
+    await expect(page.locator('text=This crop will be sent to OCR')).toBeVisible();
+
+    // 9. Test Split Selected
+    const splitBtn = page.locator('button:has-text("Split Selected")');
     if (await splitBtn.isVisible()) {
       await splitBtn.click();
     }
 
-    // 7. Confirm Regions & Run OCR
+    // 10. Test Merge with Next
+    const mergeBtn = page.locator('button:has-text("Merge with Next")');
+    if (await mergeBtn.isVisible()) {
+      await mergeBtn.click();
+    }
+
+    // 11. Test Delete Selected (for background wall region)
+    const deleteBtn = page.locator('button:has-text("Delete Selected")');
+    if (await deleteBtn.isVisible()) {
+      await deleteBtn.click();
+    }
+
+    // 12. Verify Confirm Regions & Run OCR button
     const confirmOcrBtn = page.locator('button:has-text("Confirm Regions & Run OCR")');
     await expect(confirmOcrBtn).toBeVisible();
+
     const startTime = Date.now();
     await confirmOcrBtn.click();
 
-    // 8. Wait for Stage 7: Review Detected Books
+    // 13. Wait for Stage 7: Review Detected Books
     await expect(page.locator('text=Review Detected Books')).toBeVisible({ timeout: 120000 });
     const totalDuration = Date.now() - startTime;
 
     // Verify Debug Panel metadata
-    const debugPanel = page.locator('text=iOS Safari/PWA Lifecycle Audit');
+    const debugPanel = page.locator('text=iOS Safari/PWA Diagnostic Audit');
     await expect(debugPanel).toBeVisible();
 
     const reportArtifact = {
