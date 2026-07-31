@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import crypto from 'node:crypto';
 
 test.describe('Real Mobile Safari & Chromium Production Bookshelf Pipeline Parity', () => {
-  test('executes real production EXIF normalization, shelf-row cropping, touch region editing and WebAssembly OCR', async ({
+  test('executes real production EXIF normalization, full rectangular shelf-row cropping, touch region editing and WebAssembly OCR', async ({
     page,
     browserName,
   }) => {
@@ -31,12 +31,34 @@ test.describe('Real Mobile Safari & Chromium Production Bookshelf Pipeline Parit
     // 4. Verify Stage 2: "Crop to Bookshelf Row" appears
     await expect(page.locator('text=Crop to Bookshelf Row')).toBeVisible({ timeout: 15000 });
 
-    // 5. Confirm Bookshelf Row
-    const confirmRowBtn = page.locator('button:has-text("Confirm Bookshelf Row")');
+    // 5. Test full rectangular drag handles on Stage 2 SVG
+    const svgOverlay = page.locator('svg').first();
+    await expect(svgOverlay).toBeVisible();
+
+    // Drag left edge rightward
+    const leftLine = page.locator('line.cursor-ew-resize').first();
+    if (await leftLine.isVisible()) {
+      const box = await leftLine.boundingBox();
+      if (box) {
+        await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+        await page.mouse.down();
+        await page.mouse.move(box.x + 30, box.y + box.height / 2);
+        await page.mouse.up();
+      }
+    }
+
+    // Test Reset Row resets coordinates
+    const resetRowBtn = page.locator('button:has-text("Reset Row")');
+    await expect(resetRowBtn).toBeVisible();
+    await resetRowBtn.click();
+
+    // 6. Confirm Bookshelf Row
+    const confirmRowBtn = page.locator('button:has-text("Confirm Bookshelf Row & Detect Spines")');
     await expect(confirmRowBtn).toBeVisible();
+    await expect(confirmRowBtn).toBeEnabled();
     await confirmRowBtn.click();
 
-    // 6. Verify Stage 3: Region Editor Header appears
+    // 7. Verify Stage 3: Region Editor Header appears
     await expect(page.locator('text=Selected book region')).toBeVisible({ timeout: 15000 });
 
     // Dismiss onboarding help modal if visible
@@ -45,42 +67,42 @@ test.describe('Real Mobile Safari & Chromium Production Bookshelf Pipeline Parit
       await gotItBtn.click();
     }
 
-    // 7. Test region checklist tapping selection
+    // 8. Test region checklist tapping selection
     const bookChecklistItem = page.locator('button:has-text("Book 2")');
     if (await bookChecklistItem.isVisible()) {
       await bookChecklistItem.click();
       await expect(page.locator('text=Selected book region 2')).toBeVisible();
     }
 
-    // 8. Test Zoomed Crop Preview visibility
+    // 9. Test Zoomed Crop Preview visibility
     await expect(page.locator('text=This crop will be sent to OCR')).toBeVisible();
 
-    // 9. Test Split Selected
+    // 10. Test Split Selected
     const splitBtn = page.locator('button:has-text("Split Selected")');
     if (await splitBtn.isVisible()) {
       await splitBtn.click();
     }
 
-    // 10. Test Merge with Next
+    // 11. Test Merge with Next
     const mergeBtn = page.locator('button:has-text("Merge with Next")');
     if (await mergeBtn.isVisible()) {
       await mergeBtn.click();
     }
 
-    // 11. Test Delete Selected (for background wall region)
+    // 12. Test Delete Selected (for background wall region)
     const deleteBtn = page.locator('button:has-text("Delete Selected")');
     if (await deleteBtn.isVisible()) {
       await deleteBtn.click();
     }
 
-    // 12. Verify Confirm Regions & Run OCR button
+    // 13. Verify Confirm Regions & Run OCR button
     const confirmOcrBtn = page.locator('button:has-text("Confirm Regions & Run OCR")');
     await expect(confirmOcrBtn).toBeVisible();
 
     const startTime = Date.now();
     await confirmOcrBtn.click();
 
-    // 13. Wait for Stage 7: Review Detected Books
+    // 14. Wait for Stage 7: Review Detected Books
     await expect(page.locator('text=Review Detected Books')).toBeVisible({ timeout: 120000 });
     const totalDuration = Date.now() - startTime;
 

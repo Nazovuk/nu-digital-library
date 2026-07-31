@@ -96,7 +96,7 @@ export function validateRegionUX(
     }
   }
 
-  // 2. Far-right / background wall region detection (e.g. x > 85% with width > 12%)
+  // 2. Far-right / background wall region detection (e.g. x > 84% with width > 10%)
   if (box.x > 84 && box.width > 10) {
     return {
       isValid: false,
@@ -149,6 +149,17 @@ export function validateRegionUX(
   };
 }
 
+export type RowCropTarget =
+  | 'top'
+  | 'bottom'
+  | 'left'
+  | 'right'
+  | 'top-left'
+  | 'top-right'
+  | 'bottom-left'
+  | 'bottom-right'
+  | 'move';
+
 export default function BookshelfScanPage() {
   const router = useRouter();
   const [locale, setLocale] = useState<Locale>('en');
@@ -176,9 +187,7 @@ export default function BookshelfScanPage() {
   const [shelfRowCrop, setShelfRowCrop] = useState<SpineBoundingBox>(defaultRowCrop);
 
   // Touch Pointer Drag State
-  const [activeDragTarget, setActiveDragTarget] = useState<
-    'top' | 'bottom' | 'move' | 'region-left' | 'region-right' | 'region-top' | 'region-bottom' | 'region-move' | null
-  >(null);
+  const [activeDragTarget, setActiveDragTarget] = useState<string | null>(null);
   const [dragStartPoint, setDragStartPoint] = useState<{ x: number; y: number } | null>(null);
   const [initialCropState, setInitialCropState] = useState<SpineBoundingBox | null>(null);
 
@@ -192,6 +201,17 @@ export default function BookshelfScanPage() {
   // Dev / Debug Mode State
   const [debugMode, setDebugMode] = useState(false);
   const [debugLogs, setDebugLogs] = useState<string[]>([]);
+  const [confirmDiagnostics, setConfirmDiagnostics] = useState<{
+    clickCount: number;
+    lastError: string | null;
+    stageBefore: string;
+    stageAfter: string;
+  }>({
+    clickCount: 0,
+    lastError: null,
+    stageBefore: 'cropping_shelf',
+    stageAfter: 'cropping_shelf',
+  });
   const [cropDebugDetails, setCropDebugDetails] = useState<
     {
       spineIndex: number;
@@ -304,12 +324,14 @@ export default function BookshelfScanPage() {
   const handleStartNewSession = () => {
     clearBookshelfSession();
     setPreparedImage(null);
+    setInitialCanonicalImage(null);
     setAdjustedBoxes([]);
     setBoxHistory([]);
     setSelectedBoxIndex(0);
     setOriginalFile(null);
     setCropDebugDetails([]);
     setShelfRowCrop(defaultRowCrop);
+    setBatchNotice(null);
     setSession({
       id: crypto.randomUUID(),
       createdAt: Date.now(),
@@ -373,7 +395,7 @@ export default function BookshelfScanPage() {
     }
   };
 
-  // Step 2: Manual Bitmap Rotation Handlers
+  // Manual Bitmap Rotation Handlers
   const handleRotateImage = async (direction: 'cw' | 'ccw') => {
     if (!preparedImage) return;
     setIsProcessing(true);
@@ -413,47 +435,91 @@ export default function BookshelfScanPage() {
     }
   };
 
-  // Step 2: Reset Shelf-Row Crop
+  // Reset Shelf-Row Crop
   const handleResetRowCrop = () => {
     setShelfRowCrop(defaultRowCrop);
-    addDebugLog(`Reset shelf-row crop to default: y=${defaultRowCrop.y}%, h=${defaultRowCrop.height}%`);
+    addDebugLog(
+      `Reset shelf-row crop to canonical default: x=${defaultRowCrop.x}%, y=${defaultRowCrop.y}%, w=${defaultRowCrop.width}%, h=${defaultRowCrop.height}%`
+    );
   };
 
-  // Pointer Event Handlers for Row Crop Dragging
+  // Pointer Event Handlers for Full Rectangular Row Crop Dragging
   const handlePointerDownRowCrop = (
-    target: 'top' | 'bottom' | 'move',
+    target: RowCropTarget,
     e: React.PointerEvent<SVGElement | HTMLDivElement>
   ) => {
     e.preventDefault();
+    e.stopPropagation();
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
-    setActiveDragTarget(target);
+    setActiveDragTarget(`row-${target}`);
     setDragStartPoint({ x: e.clientX, y: e.clientY });
     setInitialCropState({ ...shelfRowCrop });
   };
 
   const handlePointerMoveRowCrop = (e: React.PointerEvent<SVGElement | HTMLDivElement>) => {
-    if (!activeDragTarget || !dragStartPoint || !initialCropState || !editorContainerRef.current) return;
+    if (
+      !activeDragTarget ||
+      !activeDragTarget.startsWith('row-') ||
+      !dragStartPoint ||
+      !initialCropState ||
+      !editorContainerRef.current
+    )
+      return;
 
     const rect = editorContainerRef.current.getBoundingClientRect();
-    if (rect.height <= 0) return;
+    if (rect.width <= 0 || rect.height <= 0) return;
 
+    const deltaXPercent = ((e.clientX - dragStartPoint.x) / rect.width) * 100;
     const deltaYPercent = ((e.clientY - dragStartPoint.y) / rect.height) * 100;
 
-    if (activeDragTarget === 'top') {
-      const newY = Math.max(0, Math.min(initialCropState.y + initialCropState.height - 15, initialCropState.y + deltaYPercent));
-      const newH = initialCropState.height + (initialCropState.y - newY);
-      setShelfRowCrop({ ...shelfRowCrop, y: parseFloat(newY.toFixed(2)), height: parseFloat(newH.toFixed(2)) });
-    } else if (activeDragTarget === 'bottom') {
-      const newH = Math.max(15, Math.min(100 - initialCropState.y, initialCropState.height + deltaYPercent));
-      setShelfRowCrop({ ...shelfRowCrop, height: parseFloat(newH.toFixed(2)) });
-    } else if (activeDragTarget === 'move') {
-      const newY = Math.max(0, Math.min(100 - initialCropState.height, initialCropState.y + deltaYPercent));
-      setShelfRowCrop({ ...shelfRowCrop, y: parseFloat(newY.toFixed(2)) });
+    const targetType = activeDragTarget.replace('row-', '') as RowCropTarget;
+
+    let newX = initialCropState.x;
+    let newY = initialCropState.y;
+    let newW = initialCropState.width;
+    let newH = initialCropState.height;
+
+    if (targetType === 'top') {
+      newY = Math.max(0, Math.min(initialCropState.y + initialCropState.height - 10, initialCropState.y + deltaYPercent));
+      newH = initialCropState.height + (initialCropState.y - newY);
+    } else if (targetType === 'bottom') {
+      newH = Math.max(10, Math.min(100 - initialCropState.y, initialCropState.height + deltaYPercent));
+    } else if (targetType === 'left') {
+      newX = Math.max(0, Math.min(initialCropState.x + initialCropState.width - 10, initialCropState.x + deltaXPercent));
+      newW = initialCropState.width + (initialCropState.x - newX);
+    } else if (targetType === 'right') {
+      newW = Math.max(10, Math.min(100 - initialCropState.x, initialCropState.width + deltaXPercent));
+    } else if (targetType === 'top-left') {
+      newY = Math.max(0, Math.min(initialCropState.y + initialCropState.height - 10, initialCropState.y + deltaYPercent));
+      newH = initialCropState.height + (initialCropState.y - newY);
+      newX = Math.max(0, Math.min(initialCropState.x + initialCropState.width - 10, initialCropState.x + deltaXPercent));
+      newW = initialCropState.width + (initialCropState.x - newX);
+    } else if (targetType === 'top-right') {
+      newY = Math.max(0, Math.min(initialCropState.y + initialCropState.height - 10, initialCropState.y + deltaYPercent));
+      newH = initialCropState.height + (initialCropState.y - newY);
+      newW = Math.max(10, Math.min(100 - initialCropState.x, initialCropState.width + deltaXPercent));
+    } else if (targetType === 'bottom-left') {
+      newH = Math.max(10, Math.min(100 - initialCropState.y, initialCropState.height + deltaYPercent));
+      newX = Math.max(0, Math.min(initialCropState.x + initialCropState.width - 10, initialCropState.x + deltaXPercent));
+      newW = initialCropState.width + (initialCropState.x - newX);
+    } else if (targetType === 'bottom-right') {
+      newH = Math.max(10, Math.min(100 - initialCropState.y, initialCropState.height + deltaYPercent));
+      newW = Math.max(10, Math.min(100 - initialCropState.x, initialCropState.width + deltaXPercent));
+    } else if (targetType === 'move') {
+      newX = Math.max(0, Math.min(100 - initialCropState.width, initialCropState.x + deltaXPercent));
+      newY = Math.max(0, Math.min(100 - initialCropState.height, initialCropState.y + deltaYPercent));
     }
+
+    setShelfRowCrop({
+      x: parseFloat(newX.toFixed(2)),
+      y: parseFloat(newY.toFixed(2)),
+      width: parseFloat(newW.toFixed(2)),
+      height: parseFloat(newH.toFixed(2)),
+    });
   };
 
   const handlePointerUpRowCrop = (e: React.PointerEvent<SVGElement | HTMLDivElement>) => {
-    if (activeDragTarget) {
+    if (activeDragTarget && activeDragTarget.startsWith('row-')) {
       try {
         (e.currentTarget as HTMLElement).releasePointerCapture(e.pointerId);
       } catch {
@@ -540,13 +606,32 @@ export default function BookshelfScanPage() {
     }
   };
 
-  // Step 3: Confirm Shelf Row & Run Spine Segmentation
-  const handleConfirmShelfRowCrop = async () => {
-    if (!session || !preparedImage) return;
+  // Confirm Shelf Row & Run Spine Segmentation
+  const handleConfirmShelfRowCrop = async (e?: React.MouseEvent) => {
+    if (e) {
+      e.preventDefault();
+      e.stopPropagation();
+    }
+
+    setConfirmDiagnostics((prev) => ({
+      ...prev,
+      clickCount: prev.clickCount + 1,
+      stageBefore: session?.stage || 'unknown',
+      lastError: null,
+    }));
+
+    if (!session || !preparedImage) {
+      const err = 'Cannot confirm: session or prepared image missing';
+      setBatchNotice(err);
+      setConfirmDiagnostics((prev) => ({ ...prev, lastError: err }));
+      return;
+    }
 
     setIsProcessing(true);
     setProcessingProgressText(dict.bookshelfScan.stageDetecting);
-    addDebugLog(`Confirming shelf-row crop: y=${shelfRowCrop.y}%, h=${shelfRowCrop.height}%`);
+    addDebugLog(
+      `Confirming shelf-row crop: x=${shelfRowCrop.x}%, y=${shelfRowCrop.y}%, w=${shelfRowCrop.width}%, h=${shelfRowCrop.height}%`
+    );
 
     try {
       const canvas = document.createElement('canvas');
@@ -555,8 +640,9 @@ export default function BookshelfScanPage() {
       const ctx = canvas.getContext('2d');
 
       const img = new Image();
-      await new Promise((resolve) => {
+      await new Promise((resolve, reject) => {
         img.onload = resolve;
+        img.onerror = () => reject(new Error('Failed to load canvas image'));
         img.src = preparedImage.previewUrl;
       });
 
@@ -568,7 +654,7 @@ export default function BookshelfScanPage() {
         setAdjustedBoxes(detected);
         setBoxHistory([detected]);
         setSelectedBoxIndex(0);
-        setShowOnboardingHelp(true); // Show onboarding on first land
+        setShowOnboardingHelp(true);
         addDebugLog(`Spines segmented: ${detected.length} regions within shelf row`);
 
         const updatedSession: BookshelfScanSession = {
@@ -580,15 +666,23 @@ export default function BookshelfScanPage() {
 
         setSession(updatedSession);
         saveBookshelfSession(updatedSession);
+
+        setConfirmDiagnostics((prev) => ({
+          ...prev,
+          stageAfter: 'adjusting_spines',
+        }));
       }
     } catch (err: unknown) {
-      addDebugLog(`Segmentation error: ${err instanceof Error ? err.message : String(err)}`);
+      const msg = err instanceof Error ? err.message : String(err);
+      setBatchNotice(`Confirmation error: ${msg}`);
+      setConfirmDiagnostics((prev) => ({ ...prev, lastError: msg }));
+      addDebugLog(`Segmentation error: ${msg}`);
     } finally {
       setIsProcessing(false);
     }
   };
 
-  // Step 4: Interactive Touch Region Editor Handlers
+  // Region Editor Handlers
   const pushBoxHistory = (newBoxes: SpineBoundingBox[]) => {
     setBoxHistory((prev) => [...prev, newBoxes]);
     setAdjustedBoxes(newBoxes);
@@ -642,14 +736,13 @@ export default function BookshelfScanPage() {
     }
   };
 
-  // Region Validation Status Check for Confirm button state
   const regionValidations = adjustedBoxes.map((box, idx) =>
     validateRegionUX(box, adjustedBoxes, idx, shelfRowCrop)
   );
   const invalidRegionsExist = regionValidations.some((v) => !v.isValid);
   const readyRegionCount = regionValidations.filter((v) => v.isValid).length;
 
-  // Step 5: High-Resolution Source-Coordinate OCR Execution
+  // Run OCR on Confirmed Spines
   const handleRunOcrOnConfirmedSpines = async () => {
     if (!session || !preparedImage || adjustedBoxes.length === 0 || invalidRegionsExist) return;
 
@@ -682,11 +775,8 @@ export default function BookshelfScanPage() {
         };
 
         const sourcePixelBox: PixelBox = normalizedToSourceBox(norm, preparedImage);
-
-        // Extract high-res PNG crop directly from upright source image
         const highRes = await extractHighResCrop(preparedImage.previewUrl, preparedImage, norm);
 
-        // Validate crop invariants & shelf-row containment before OCR
         const validation = validateCropInvariants(
           norm,
           preparedImage,
@@ -718,7 +808,6 @@ export default function BookshelfScanPage() {
           continue;
         }
 
-        // Run multi-orientation WebAssembly OCR
         const ocrRes = await recognizeSpineText(highRes.cropDataUrl, locale, ocrWorker);
 
         debugDetailsList.push({
@@ -734,7 +823,6 @@ export default function BookshelfScanPage() {
 
         setProcessingProgressText(`${dict.bookshelfScan.stageMatching} (${i + 1}/${adjustedBoxes.length})`);
 
-        // Search metadata providers
         let matchRes: {
           reviewStatus: SpineReviewStatus;
           candidates: BookshelfCandidate[];
@@ -918,7 +1006,7 @@ export default function BookshelfScanPage() {
             <span className="font-bold text-amber-400 flex items-center gap-1.5">
               <Bug className="w-4 h-4" /> iOS Safari/PWA Diagnostic Audit
             </span>
-            <span className="text-[10px] text-slate-500">EXIF Orientation: {exifOrientation}</span>
+            <span className="text-[10px] text-slate-500">EXIF Tag: {exifOrientation}</span>
           </div>
 
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px]">
@@ -930,12 +1018,19 @@ export default function BookshelfScanPage() {
               {originalFile ? `${Math.round(originalFile.size / 1024)} KB` : 'N/A'}
             </div>
             <div>
-              <span className="text-slate-500">EXIF Tag:</span> {exifOrientation}
+              <span className="text-slate-500">Confirm Clicks:</span> {confirmDiagnostics.clickCount}
             </div>
             <div>
               <span className="text-slate-500">Upright WxH:</span>{' '}
               {preparedImage ? `${preparedImage.width}x${preparedImage.height}` : 'N/A'}
             </div>
+          </div>
+
+          <div className="p-2 bg-slate-900/80 rounded border border-slate-800 text-[10px]">
+            <span className="text-slate-400 font-bold">Shelf Crop Norm:</span> x={shelfRowCrop.x}%, y={shelfRowCrop.y}%, w={shelfRowCrop.width}%, h={shelfRowCrop.height}% | <span className="text-amber-300 font-bold">Stage: {confirmDiagnostics.stageBefore} → {confirmDiagnostics.stageAfter}</span>
+            {confirmDiagnostics.lastError && (
+              <div className="text-rose-400 font-bold mt-1">Last Error: {confirmDiagnostics.lastError}</div>
+            )}
           </div>
 
           {cropDebugDetails.length > 0 && (
@@ -979,12 +1074,13 @@ export default function BookshelfScanPage() {
           <div className="max-w-md mx-auto space-y-2">
             <h2 className="text-lg font-bold text-slate-100">Scan Bookshelf Photograph</h2>
             <p className="text-xs text-slate-400 leading-relaxed">
-              Take or upload a clear photo of upright book spines. EXIF orientation and touch crop controls are fully supported.
+              Take or upload a clear photo of upright book spines. EXIF orientation and full rectangular touch crop controls are supported.
             </p>
           </div>
 
           <div className="flex flex-col sm:flex-row items-center justify-center gap-3 max-w-xs mx-auto">
             <button
+              type="button"
               onClick={() => fileInputRef.current?.click()}
               className="w-full px-5 py-3 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs rounded-xl shadow-lg transition-all flex items-center justify-center gap-2"
             >
@@ -1004,7 +1100,7 @@ export default function BookshelfScanPage() {
           </div>
         </div>
       ) : session.stage === 'cropping_shelf' && preparedImage ? (
-        /* Stage 2: Crop to Bookshelf Row with Pointer Events Touch Controls & Rotation Toolbar */
+        /* Stage 2: Full Rectangular Shelf-Row Crop Editor */
         <div className="bg-slate-900/80 border border-slate-800 rounded-2xl p-6 space-y-6 shadow-2xl">
           <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 border-b border-slate-800 pb-4">
             <div>
@@ -1013,13 +1109,14 @@ export default function BookshelfScanPage() {
                 <span>Crop to Bookshelf Row</span>
               </h2>
               <p className="text-xs text-slate-400">
-                Ensure books are upright, then drag top/bottom handles to select ONLY the shelf row.
+                Drag any edge, corner, or center to select ONLY upright books (exclude lantern, wall, and flat books).
               </p>
             </div>
 
             {/* Rotation Controls Toolbar */}
             <div className="flex items-center gap-2 flex-wrap">
               <button
+                type="button"
                 onClick={() => handleRotateImage('ccw')}
                 className="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-xs text-slate-300 rounded-xl border border-slate-700 flex items-center gap-1.5 transition-colors font-semibold"
               >
@@ -1027,6 +1124,7 @@ export default function BookshelfScanPage() {
                 <span>Rotate Left</span>
               </button>
               <button
+                type="button"
                 onClick={() => handleRotateImage('cw')}
                 className="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-xs text-slate-300 rounded-xl border border-slate-700 flex items-center gap-1.5 transition-colors font-semibold"
               >
@@ -1034,6 +1132,7 @@ export default function BookshelfScanPage() {
                 <span>Rotate Right</span>
               </button>
               <button
+                type="button"
                 onClick={handleResetRowCrop}
                 className="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-xs text-slate-300 rounded-xl border border-slate-700 flex items-center gap-1 transition-colors"
               >
@@ -1041,6 +1140,7 @@ export default function BookshelfScanPage() {
                 <span>Reset Row</span>
               </button>
               <button
+                type="button"
                 onClick={handleResetOrientation}
                 className="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-xs text-slate-400 hover:text-slate-200 rounded-xl border border-slate-700 flex items-center gap-1 transition-colors"
               >
@@ -1077,22 +1177,19 @@ export default function BookshelfScanPage() {
               className="w-full h-auto object-contain max-h-[550px] block pointer-events-none"
             />
             <svg
-              className="absolute inset-0 w-full h-full pointer-events-auto touch-none"
+              className="absolute inset-0 w-full h-full pointer-events-none touch-none"
               viewBox="0 0 100 100"
               preserveAspectRatio="none"
               style={{ touchAction: 'none' }}
             >
-              {/* Dimmed Areas Outside Shelf Row */}
-              <rect x="0" y="0" width="100" height={shelfRowCrop.y} fill="rgba(0,0,0,0.65)" />
-              <rect
-                x="0"
-                y={shelfRowCrop.y + shelfRowCrop.height}
-                width="100"
-                height={100 - (shelfRowCrop.y + shelfRowCrop.height)}
+              {/* Dimmed Outside Mask */}
+              <path
+                d={`M 0,0 L 100,0 L 100,100 L 0,100 Z M ${shelfRowCrop.x},${shelfRowCrop.y} L ${shelfRowCrop.x},${shelfRowCrop.y + shelfRowCrop.height} L ${shelfRowCrop.x + shelfRowCrop.width},${shelfRowCrop.y + shelfRowCrop.height} L ${shelfRowCrop.x + shelfRowCrop.width},${shelfRowCrop.y} Z`}
                 fill="rgba(0,0,0,0.65)"
+                fillRule="evenodd"
               />
 
-              {/* Active Row Selection Box */}
+              {/* Active Center Rectangle Move Target */}
               <rect
                 x={shelfRowCrop.x}
                 y={shelfRowCrop.y}
@@ -1102,52 +1199,145 @@ export default function BookshelfScanPage() {
                 stroke="#f59e0b"
                 strokeWidth="1.5"
                 strokeDasharray="2 1"
-                className="cursor-grab active:cursor-grabbing"
+                className="pointer-events-auto cursor-grab active:cursor-grabbing touch-none"
+                style={{ touchAction: 'none' }}
                 onPointerDown={(e) => handlePointerDownRowCrop('move', e)}
               />
 
-              {/* Top Handle Line with 44px Touch Target */}
+              {/* Top Handle Line */}
               <line
-                x1="0"
+                x1={shelfRowCrop.x}
                 y1={shelfRowCrop.y}
-                x2="100"
+                x2={shelfRowCrop.x + shelfRowCrop.width}
                 y2={shelfRowCrop.y}
                 stroke="#f59e0b"
                 strokeWidth="2.5"
-                className="cursor-ns-resize"
+                className="pointer-events-auto cursor-ns-resize touch-none"
+                style={{ touchAction: 'none' }}
                 onPointerDown={(e) => handlePointerDownRowCrop('top', e)}
               />
 
-              {/* Bottom Handle Line with 44px Touch Target */}
+              {/* Bottom Handle Line */}
               <line
-                x1="0"
+                x1={shelfRowCrop.x}
                 y1={shelfRowCrop.y + shelfRowCrop.height}
-                x2="100"
+                x2={shelfRowCrop.x + shelfRowCrop.width}
                 y2={shelfRowCrop.y + shelfRowCrop.height}
                 stroke="#f59e0b"
                 strokeWidth="2.5"
-                className="cursor-ns-resize"
+                className="pointer-events-auto cursor-ns-resize touch-none"
+                style={{ touchAction: 'none' }}
                 onPointerDown={(e) => handlePointerDownRowCrop('bottom', e)}
+              />
+
+              {/* Left Handle Line */}
+              <line
+                x1={shelfRowCrop.x}
+                y1={shelfRowCrop.y}
+                x2={shelfRowCrop.x}
+                y2={shelfRowCrop.y + shelfRowCrop.height}
+                stroke="#f59e0b"
+                strokeWidth="2.5"
+                className="pointer-events-auto cursor-ew-resize touch-none"
+                style={{ touchAction: 'none' }}
+                onPointerDown={(e) => handlePointerDownRowCrop('left', e)}
+              />
+
+              {/* Right Handle Line */}
+              <line
+                x1={shelfRowCrop.x + shelfRowCrop.width}
+                y1={shelfRowCrop.y}
+                x2={shelfRowCrop.x + shelfRowCrop.width}
+                y2={shelfRowCrop.y + shelfRowCrop.height}
+                stroke="#f59e0b"
+                strokeWidth="2.5"
+                className="pointer-events-auto cursor-ew-resize touch-none"
+                style={{ touchAction: 'none' }}
+                onPointerDown={(e) => handlePointerDownRowCrop('right', e)}
+              />
+
+              {/* Four Corner Handles (44px touch targets) */}
+              <circle
+                cx={shelfRowCrop.x}
+                cy={shelfRowCrop.y}
+                r="3.5"
+                fill="#f59e0b"
+                stroke="#0f172a"
+                strokeWidth="0.8"
+                className="pointer-events-auto cursor-nwse-resize touch-none"
+                style={{ touchAction: 'none' }}
+                onPointerDown={(e) => handlePointerDownRowCrop('top-left', e)}
+              />
+              <circle
+                cx={shelfRowCrop.x + shelfRowCrop.width}
+                cy={shelfRowCrop.y}
+                r="3.5"
+                fill="#f59e0b"
+                stroke="#0f172a"
+                strokeWidth="0.8"
+                className="pointer-events-auto cursor-nesw-resize touch-none"
+                style={{ touchAction: 'none' }}
+                onPointerDown={(e) => handlePointerDownRowCrop('top-right', e)}
+              />
+              <circle
+                cx={shelfRowCrop.x}
+                cy={shelfRowCrop.y + shelfRowCrop.height}
+                r="3.5"
+                fill="#f59e0b"
+                stroke="#0f172a"
+                strokeWidth="0.8"
+                className="pointer-events-auto cursor-nesw-resize touch-none"
+                style={{ touchAction: 'none' }}
+                onPointerDown={(e) => handlePointerDownRowCrop('bottom-left', e)}
+              />
+              <circle
+                cx={shelfRowCrop.x + shelfRowCrop.width}
+                cy={shelfRowCrop.y + shelfRowCrop.height}
+                r="3.5"
+                fill="#f59e0b"
+                stroke="#0f172a"
+                strokeWidth="0.8"
+                className="pointer-events-auto cursor-nwse-resize touch-none"
+                style={{ touchAction: 'none' }}
+                onPointerDown={(e) => handlePointerDownRowCrop('bottom-right', e)}
               />
             </svg>
           </div>
 
-          <div className="flex items-center justify-between gap-4 pt-2">
+          {batchNotice && (
+            <div className="p-4 bg-rose-500/10 border border-rose-500/20 rounded-xl text-xs text-rose-300 flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 flex-shrink-0 text-rose-400" />
+              <span>{batchNotice}</span>
+            </div>
+          )}
+
+          {/* Confirm Action Section Outside Image Bounds */}
+          <div className="relative z-20 flex flex-col sm:flex-row items-center justify-between gap-4 pt-2 pointer-events-auto">
             <button
+              type="button"
               onClick={handleStartNewSession}
-              className="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold rounded-xl border border-slate-700 transition-colors"
+              className="w-full sm:w-auto px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold rounded-xl border border-slate-700 transition-colors"
             >
               Retake Photo
             </button>
 
-            <button
-              onClick={handleConfirmShelfRowCrop}
-              disabled={preparedImage.width > preparedImage.height * 1.15}
-              className="px-6 py-2.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs rounded-xl shadow-lg transition-all flex items-center justify-center gap-2 disabled:opacity-40 disabled:pointer-events-none"
-            >
-              <CheckCircle2 className="w-4 h-4" />
-              <span>Confirm Bookshelf Row & Detect Spines</span>
-            </button>
+            <div className="w-full sm:w-auto flex flex-col items-end gap-1">
+              <button
+                type="button"
+                onClick={handleConfirmShelfRowCrop}
+                disabled={preparedImage.width > preparedImage.height * 1.15 || shelfRowCrop.width < 10 || shelfRowCrop.height < 10}
+                className="w-full sm:w-auto px-6 py-3 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs rounded-xl shadow-lg transition-all flex items-center justify-center gap-2 disabled:opacity-40 disabled:pointer-events-none"
+              >
+                <CheckCircle2 className="w-4 h-4" />
+                <span>Confirm Bookshelf Row & Detect Spines</span>
+              </button>
+
+              {preparedImage.width > preparedImage.height * 1.15 && (
+                <span className="text-[10px] text-amber-400 font-medium">
+                  ⚠️ Image is rotated sideways. Rotate before continuing.
+                </span>
+              )}
+            </div>
           </div>
         </div>
       ) : session.stage === 'adjusting_spines' && preparedImage ? (
@@ -1172,6 +1362,7 @@ export default function BookshelfScanPage() {
 
             <div className="flex items-center gap-2 flex-wrap">
               <button
+                type="button"
                 onClick={handleUndoRegionEdit}
                 disabled={boxHistory.length <= 1}
                 className="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 disabled:opacity-40 text-xs text-slate-300 rounded-xl border border-slate-700 flex items-center gap-1 transition-colors"
@@ -1180,6 +1371,7 @@ export default function BookshelfScanPage() {
                 <span>Undo</span>
               </button>
               <button
+                type="button"
                 onClick={handleResetDetectedRegions}
                 className="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-xs text-slate-300 rounded-xl border border-slate-700 flex items-center gap-1 transition-colors"
               >
@@ -1191,6 +1383,7 @@ export default function BookshelfScanPage() {
           {/* Clear Action Buttons */}
           <div className="flex items-center gap-2 flex-wrap bg-slate-950/60 p-2.5 rounded-xl border border-slate-800">
             <button
+              type="button"
               onClick={handleSplitSelectedBox}
               disabled={selectedBoxIndex === null}
               className="px-3 py-2 bg-amber-500/10 hover:bg-amber-500/20 disabled:opacity-40 text-xs font-semibold text-amber-400 rounded-xl border border-amber-500/30 transition-colors flex items-center gap-1.5"
@@ -1199,6 +1392,7 @@ export default function BookshelfScanPage() {
               <span>Split Selected</span>
             </button>
             <button
+              type="button"
               onClick={handleMergeWithNextBox}
               disabled={selectedBoxIndex === null || selectedBoxIndex >= adjustedBoxes.length - 1}
               className="px-3 py-2 bg-amber-500/10 hover:bg-amber-500/20 disabled:opacity-40 text-xs font-semibold text-amber-400 rounded-xl border border-amber-500/30 transition-colors flex items-center gap-1.5"
@@ -1207,6 +1401,7 @@ export default function BookshelfScanPage() {
               <span>Merge with Next</span>
             </button>
             <button
+              type="button"
               onClick={handleDeleteSelectedBox}
               disabled={selectedBoxIndex === null}
               className="px-3 py-2 bg-rose-500/10 hover:bg-rose-500/20 disabled:opacity-40 text-xs font-semibold text-rose-400 rounded-xl border border-rose-500/30 transition-colors flex items-center gap-1.5"
@@ -1215,6 +1410,7 @@ export default function BookshelfScanPage() {
               <span>Delete Selected</span>
             </button>
             <button
+              type="button"
               onClick={handleAddMissingBook}
               className="px-3 py-2 bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-200 rounded-xl border border-slate-700 transition-colors flex items-center gap-1.5 ml-auto"
             >
@@ -1223,7 +1419,7 @@ export default function BookshelfScanPage() {
             </button>
           </div>
 
-          {/* Interactive SVG Region Editor Canvas with Pointer Events Drag Handles */}
+          {/* Interactive SVG Region Editor Canvas */}
           <div
             ref={editorContainerRef}
             className="relative w-full rounded-2xl overflow-hidden border border-slate-800 bg-slate-950 select-none touch-none"
@@ -1249,7 +1445,6 @@ export default function BookshelfScanPage() {
 
                 return (
                   <g key={idx} onClick={() => setSelectedBoxIndex(idx)} className="cursor-pointer">
-                    {/* Region Bounding Rect */}
                     <rect
                       x={box.x}
                       y={box.y}
@@ -1261,7 +1456,6 @@ export default function BookshelfScanPage() {
                       rx="0.5"
                     />
 
-                    {/* Region Label Badge */}
                     <rect
                       x={box.x + 0.5}
                       y={box.y + 0.5}
@@ -1281,7 +1475,6 @@ export default function BookshelfScanPage() {
                       #{idx + 1}
                     </text>
 
-                    {/* Warning Indicator Badge on Bad Regions */}
                     {!val.isValid && (
                       <text
                         x={box.x + box.width / 2}
@@ -1296,10 +1489,8 @@ export default function BookshelfScanPage() {
                       </text>
                     )}
 
-                    {/* Touch Drag Handles on Selected Region */}
                     {isSelected && (
                       <g>
-                        {/* Center Move Target */}
                         <rect
                           x={box.x + box.width / 2 - 3}
                           y={box.y + box.height / 2 - 3}
@@ -1311,7 +1502,6 @@ export default function BookshelfScanPage() {
                           onPointerDown={(e) => handlePointerDownRegionHandle('region-move', idx, e)}
                         />
 
-                        {/* Left Edge Handle (44px touch target) */}
                         <line
                           x1={box.x}
                           y1={box.y}
@@ -1323,7 +1513,6 @@ export default function BookshelfScanPage() {
                           onPointerDown={(e) => handlePointerDownRegionHandle('region-left', idx, e)}
                         />
 
-                        {/* Right Edge Handle */}
                         <line
                           x1={box.x + box.width}
                           y1={box.y}
@@ -1335,7 +1524,6 @@ export default function BookshelfScanPage() {
                           onPointerDown={(e) => handlePointerDownRegionHandle('region-right', idx, e)}
                         />
 
-                        {/* Top Edge Handle */}
                         <line
                           x1={box.x}
                           y1={box.y}
@@ -1347,7 +1535,6 @@ export default function BookshelfScanPage() {
                           onPointerDown={(e) => handlePointerDownRegionHandle('region-top', idx, e)}
                         />
 
-                        {/* Bottom Edge Handle */}
                         <line
                           x1={box.x}
                           y1={box.y + box.height}
@@ -1402,6 +1589,7 @@ export default function BookshelfScanPage() {
                 return (
                   <button
                     key={idx}
+                    type="button"
                     onClick={() => setSelectedBoxIndex(idx)}
                     className={`p-2.5 rounded-xl border text-left flex items-center justify-between gap-2 transition-all ${
                       isSelected
@@ -1427,6 +1615,7 @@ export default function BookshelfScanPage() {
 
           <div className="flex flex-col sm:flex-row items-center justify-between gap-4 pt-2">
             <button
+              type="button"
               onClick={() => {
                 if (session) setSession({ ...session, stage: 'cropping_shelf' });
               }}
@@ -1436,6 +1625,7 @@ export default function BookshelfScanPage() {
             </button>
 
             <button
+              type="button"
               onClick={handleRunOcrOnConfirmedSpines}
               disabled={adjustedBoxes.length === 0 || invalidRegionsExist}
               className="w-full sm:w-auto px-6 py-2.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs rounded-xl shadow-lg transition-all flex items-center justify-center gap-2 disabled:opacity-50"
@@ -1472,6 +1662,7 @@ export default function BookshelfScanPage() {
 
             <div className="flex items-center gap-2">
               <button
+                type="button"
                 onClick={handleExecuteBatchAdd}
                 disabled={isBatchAdding || session.spines.filter((s) => s.isSelectedForBatch).length === 0}
                 className="px-5 py-2.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs rounded-xl shadow-lg transition-all flex items-center justify-center gap-2 disabled:opacity-50"
@@ -1540,6 +1731,7 @@ export default function BookshelfScanPage() {
                 <span>3 Quick Steps to Fit Book Regions</span>
               </h3>
               <button
+                type="button"
                 onClick={() => setShowOnboardingHelp(false)}
                 className="p-1 text-slate-400 hover:text-slate-200 rounded-lg transition-colors"
               >
@@ -1580,6 +1772,7 @@ export default function BookshelfScanPage() {
             </div>
 
             <button
+              type="button"
               onClick={() => setShowOnboardingHelp(false)}
               className="w-full py-3 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs rounded-xl shadow-lg transition-all flex items-center justify-center gap-2"
             >
