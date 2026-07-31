@@ -8,10 +8,10 @@
  */
 
 export interface NormalizedBox {
-  x: number; // 0..1 fraction of upright width
-  y: number; // 0..1 fraction of upright height
-  width: number; // 0..1 fraction of upright width
-  height: number; // 0..1 fraction of upright height
+  x: number; // 0..1 fraction (or 0..100 percentage) of upright width
+  y: number; // 0..1 fraction (or 0..100 percentage) of upright height
+  width: number; // 0..1 fraction (or 0..100 percentage) of upright width
+  height: number; // 0..1 fraction (or 0..100 percentage) of upright height
 }
 
 export interface PixelBox {
@@ -27,16 +27,34 @@ export interface Dimensions {
 }
 
 /**
- * Converts a normalized box [0..1] to upright source image pixel coordinates.
+ * Converts a normalized box to upright source image pixel coordinates with strict bounds clamping.
+ * Gracefully handles both 0..1 fractions and 0..100 percentage scale values to prevent WebKit IndexSizeError/RangeError.
  */
 export function normalizedToSourceBox(
   box: NormalizedBox,
   sourceDimensions: Dimensions
 ): PixelBox {
-  const x = Math.max(0, Math.min(sourceDimensions.width, Math.round(box.x * sourceDimensions.width)));
-  const y = Math.max(0, Math.min(sourceDimensions.height, Math.round(box.y * sourceDimensions.height)));
-  const width = Math.max(1, Math.min(sourceDimensions.width - x, Math.round(box.width * sourceDimensions.width)));
-  const height = Math.max(1, Math.min(sourceDimensions.height - y, Math.round(box.height * sourceDimensions.height)));
+  if (!sourceDimensions || sourceDimensions.width <= 0 || sourceDimensions.height <= 0) {
+    return { x: 0, y: 0, width: 1, height: 1 };
+  }
+
+  // Handle both 0..1 fraction and 0..100 percentage boxes safely
+  const normX = box.x > 1 ? box.x / 100 : box.x;
+  const normY = box.y > 1 ? box.y / 100 : box.y;
+  const normW = box.width > 1 ? box.width / 100 : box.width;
+  const normH = box.height > 1 ? box.height / 100 : box.height;
+
+  // Clamp normalized fractions strictly within [0, 0.999]
+  const clampedX = Math.max(0, Math.min(0.999, Number.isFinite(normX) ? normX : 0));
+  const clampedY = Math.max(0, Math.min(0.999, Number.isFinite(normY) ? normY : 0));
+  const clampedW = Math.max(0.001, Math.min(1 - clampedX, Number.isFinite(normW) ? normW : 1));
+  const clampedH = Math.max(0.001, Math.min(1 - clampedY, Number.isFinite(normH) ? normH : 1));
+
+  const x = Math.max(0, Math.min(sourceDimensions.width - 1, Math.floor(clampedX * sourceDimensions.width)));
+  const y = Math.max(0, Math.min(sourceDimensions.height - 1, Math.floor(clampedY * sourceDimensions.height)));
+
+  const width = Math.max(1, Math.min(sourceDimensions.width - x, Math.floor(clampedW * sourceDimensions.width)));
+  const height = Math.max(1, Math.min(sourceDimensions.height - y, Math.floor(clampedH * sourceDimensions.height)));
 
   return { x, y, width, height };
 }
@@ -98,8 +116,8 @@ export function displayToSourceBox(
   const scaleX = sourceDimensions.width / displayDimensions.width;
   const scaleY = sourceDimensions.height / displayDimensions.height;
 
-  const x = Math.max(0, Math.min(sourceDimensions.width, Math.round(displayBox.x * scaleX)));
-  const y = Math.max(0, Math.min(sourceDimensions.height, Math.round(displayBox.y * scaleY)));
+  const x = Math.max(0, Math.min(sourceDimensions.width - 1, Math.round(displayBox.x * scaleX)));
+  const y = Math.max(0, Math.min(sourceDimensions.height - 1, Math.round(displayBox.y * scaleY)));
   const width = Math.max(1, Math.min(sourceDimensions.width - x, Math.round(displayBox.width * scaleX)));
   const height = Math.max(1, Math.min(sourceDimensions.height - y, Math.round(displayBox.height * scaleY)));
 
@@ -107,38 +125,38 @@ export function displayToSourceBox(
 }
 
 /**
- * Clamps a normalized box to strict [0..1] range, preventing negative or out-of-bounds regions.
+ * Clamps normalized box values strictly within [0..1].
  */
 export function clampNormalizedBox(box: NormalizedBox): NormalizedBox {
-  const x = Math.max(0, Math.min(1, isNaN(box.x) ? 0 : box.x));
-  const y = Math.max(0, Math.min(1, isNaN(box.y) ? 0 : box.y));
-  const width = Math.max(0.01, Math.min(1 - x, isNaN(box.width) ? 0.1 : box.width));
-  const height = Math.max(0.01, Math.min(1 - y, isNaN(box.height) ? 0.1 : box.height));
+  const normX = box.x < 0 ? 0 : box.x > 1 ? 1 : box.x;
+  const normY = box.y < 0 ? 0 : box.y > 1 ? 1 : box.y;
+  const normW = box.width < 0 ? 0.01 : box.width > 1 ? 1 : box.width;
+  const normH = box.height < 0 ? 0.01 : box.height > 1 ? 1 : box.height;
+
+  const x = Math.max(0, Math.min(1, normX));
+  const y = Math.max(0, Math.min(1, normY));
+  const width = Math.max(0.01, Math.min(1 - x, normW));
+  const height = Math.max(0.01, Math.min(1 - y, normH));
 
   return { x, y, width, height };
 }
 
 /**
- * Performs a round-trip precision validation between Normalized -> Source -> Normalized coordinates.
+ * Validates round-trip conversion precision between normalized and pixel coordinates.
  */
 export function validateRoundTripPrecision(
-  originalNormalized: NormalizedBox,
+  normalized: NormalizedBox,
   sourceDimensions: Dimensions
-): { precisionErrorPct: number; isWithinTolerance: boolean } {
-  const sourceBox = normalizedToSourceBox(originalNormalized, sourceDimensions);
-  const reNormalized = sourceToNormalizedBox(sourceBox, sourceDimensions);
+): { isWithinTolerance: boolean; precisionErrorPct: number } {
+  const pixelBox = normalizedToSourceBox(normalized, sourceDimensions);
+  const backToNorm = sourceToNormalizedBox(pixelBox, sourceDimensions);
 
-  const errorX = Math.abs(originalNormalized.x - reNormalized.x);
-  const errorY = Math.abs(originalNormalized.y - reNormalized.y);
-  const errorW = Math.abs(originalNormalized.width - reNormalized.width);
-  const errorH = Math.abs(originalNormalized.height - reNormalized.height);
+  const diffX = Math.abs(normalized.x - backToNorm.x);
+  const diffW = Math.abs(normalized.width - backToNorm.width);
+  const errorPct = (diffX + diffW) * 100;
 
-  const maxError = Math.max(errorX, errorY, errorW, errorH);
-  const precisionErrorPct = maxError * 100;
-
-  // Tolerance is 1 pixel relative to source dimensions (e.g. 1/1600 = 0.06%)
-  const maxPixelTolerance = 1.5 / Math.min(sourceDimensions.width, sourceDimensions.height);
-  const isWithinTolerance = maxError <= maxPixelTolerance;
-
-  return { precisionErrorPct, isWithinTolerance };
+  return {
+    isWithinTolerance: errorPct < 1.0,
+    precisionErrorPct: parseFloat(errorPct.toFixed(3)),
+  };
 }

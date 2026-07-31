@@ -1,22 +1,25 @@
 import type { ProviderAdapter, ProviderDescriptor, VisionBookshelfResult, VisionSpineEvidence } from '../types';
 import { z } from 'zod';
 
-const openaiSpineSchema = z.object({
-  spineId: z.string(),
-  proposedTitle: z.string(),
-  proposedAuthor: z.string(),
-  proposedPublisher: z.string().nullable().optional(),
-  proposedSeries: z.string().nullable().optional(),
-  proposedVolume: z.string().nullable().optional(),
-  proposedLanguage: z.string().nullable().optional(),
-  visibleIsbn: z.string().nullable().optional(),
-  visibleText: z.string().nullable().optional(),
-  overallConfidence: z.number().min(0).max(100),
-  uncertainFields: z.array(z.string()).optional(),
+const openaiBookSchema = z.object({
+  title: z.string().nullable().optional(),
+  author: z.string().nullable().optional(),
+  visible_text: z.array(z.string()).optional().default([]),
+  bounding_box: z
+    .object({
+      x: z.number().default(0),
+      y: z.number().default(0),
+      width: z.number().default(0.1),
+      height: z.number().default(0.9),
+    })
+    .optional()
+    .nullable(),
+  confidence: z.number().min(0).max(100).default(80),
 });
 
 const openaiVisionResponseSchema = z.object({
-  spines: z.array(openaiSpineSchema),
+  books: z.array(openaiBookSchema).optional().default([]),
+  spines: z.array(z.any()).optional(), // fallback for legacy responses
 });
 
 export const OPENAI_DESCRIPTOR: ProviderDescriptor = {
@@ -81,17 +84,39 @@ export class OpenAIAdapter implements ProviderAdapter {
   async analyzeBookshelfVision(
     imageBlob: Blob | ArrayBuffer,
     apiKey: string,
-    options?: { endpointUrl?: string; modelId?: string; unresolvedSpines?: Array<{ id: string; ocrTitle?: string; ocrAuthor?: string }> }
+    options?: { endpointUrl?: string; modelId?: string }
   ): Promise<VisionBookshelfResult> {
     const startTime = Date.now();
     const model = options?.modelId || this.descriptor.defaultModel;
     const base64Image = Buffer.from(imageBlob instanceof Blob ? await imageBlob.arrayBuffer() : imageBlob).toString('base64');
 
-    const prompt = `Analyze this bookshelf photograph. For each visible book spine (or specified spine regions: ${JSON.stringify(
-      options?.unresolvedSpines || []
-    )}), return a JSON object with:
-    spines: [{ spineId: string, proposedTitle: string, proposedAuthor: string, proposedPublisher?: string, visibleIsbn?: string, visibleText?: string, overallConfidence: number (0-100) }].
-    Return ONLY JSON conforming to the schema. Do NOT invent edition-specific ISBNs if not clearly printed.`;
+    const prompt = `Analyze this bookshelf photograph containing a row of upright books.
+
+Return ONLY a JSON object conforming strictly to this schema:
+{
+  "books": [
+    {
+      "title": "string or null",
+      "author": "string or null",
+      "visible_text": ["string"],
+      "bounding_box": {
+        "x": 0.0,
+        "y": 0.0,
+        "width": 0.0,
+        "height": 0.0
+      },
+      "confidence": 0
+    }
+  ]
+}
+
+Rules:
+1. Identify ONLY physically visible upright books in the photo.
+2. Bounding boxes use normalized coordinates [0.0 to 1.0] relative to the submitted image (x, y, width, height).
+3. Do NOT invent hidden books.
+4. Do NOT invent ISBNs, publishers, publication years, or editions.
+5. Return null for title or author when uncertain.
+6. Preserve Turkish characters (e.g. ı, İ, ş, Ş, ğ, Ğ, ü, Ü, ö, Ö, ç, Ç) exactly as visible.`;
 
     try {
       const res = await fetch('https://api.openai.com/v1/chat/completions', {
@@ -115,8 +140,8 @@ export class OpenAIAdapter implements ProviderAdapter {
               ],
             },
           ],
-          temperature: 0.2,
-          max_tokens: 1500,
+          temperature: 0.1,
+          max_tokens: 2000,
         }),
       });
 
@@ -128,6 +153,7 @@ export class OpenAIAdapter implements ProviderAdapter {
           modelUsed: model,
           latencyMs: Date.now() - startTime,
           error: `OpenAI API error (${res.status}): ${errText.slice(0, 200)}`,
+          errorCategory: res.status === 401 ? 'auth_error' : res.status === 429 ? 'rate_limit' : 'api_error',
         };
       }
 
@@ -143,21 +169,42 @@ export class OpenAIAdapter implements ProviderAdapter {
           modelUsed: model,
           latencyMs: Date.now() - startTime,
           error: `Structured JSON validation failed: ${validated.error.issues[0]?.message}`,
+          errorCategory: 'invalid_response',
         };
       }
 
-      const spines: VisionSpineEvidence[] = validated.data.spines.map((s) => ({
-        spineId: s.spineId,
-        proposedTitle: s.proposedTitle,
-        proposedAuthor: s.proposedAuthor,
-        proposedPublisher: s.proposedPublisher || null,
-        proposedSeries: s.proposedSeries || null,
-        proposedVolume: s.proposedVolume || null,
-        proposedLanguage: s.proposedLanguage || null,
-        visibleIsbn: s.visibleIsbn || null,
-        visibleText: s.visibleText || null,
-        overallConfidence: Math.min(100, Math.max(0, s.overallConfidence)),
-        uncertainFields: s.uncertainFields || [],
+      const rawBooks: Array<{
+        title?: string | null;
+        author?: string | null;
+        visible_text?: string[];
+        bounding_box?: { x: number; y: number; width: number; height: number } | null;
+        confidence?: number;
+      }> = validated.data.books && validated.data.books.length > 0
+        ? validated.data.books
+        : (parsedJson.spines || []).map((s: Record<string, unknown>) => ({
+            title: String(s.proposedTitle || s.title || ''),
+            author: String(s.proposedAuthor || s.author || ''),
+            visible_text: s.visibleText ? [String(s.visibleText)] : [],
+            bounding_box: null,
+            confidence: Number(s.overallConfidence || 80),
+          }));
+
+      const spines: VisionSpineEvidence[] = rawBooks.map((b, idx: number) => ({
+        spineId: `spine-ai-${idx + 1}`,
+        proposedTitle: b.title || '',
+        proposedAuthor: b.author || '',
+        title: b.title || null,
+        author: b.author || null,
+        visibleText: b.visible_text || [],
+        boundingBox: b.bounding_box
+          ? {
+              x: Math.max(0, Math.min(1, b.bounding_box.x)),
+              y: Math.max(0, Math.min(1, b.bounding_box.y)),
+              width: Math.max(0.01, Math.min(1, b.bounding_box.width)),
+              height: Math.max(0.01, Math.min(1, b.bounding_box.height)),
+            }
+          : null,
+        overallConfidence: Math.min(100, Math.max(0, b.confidence || 80)),
       }));
 
       return {
@@ -175,6 +222,7 @@ export class OpenAIAdapter implements ProviderAdapter {
         modelUsed: model,
         latencyMs: Date.now() - startTime,
         error: `Exception in OpenAI Vision call: ${msg}`,
+        errorCategory: 'network_error',
       };
     }
   }

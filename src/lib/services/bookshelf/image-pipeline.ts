@@ -49,7 +49,17 @@ export function trimSpineCropCanvas(canvas: HTMLCanvasElement): {
   }
 
   const { width, height } = canvas;
-  const imgData = ctx.getImageData(0, 0, width, height);
+  let imgData: ImageData | null = null;
+  try {
+    imgData = ctx.getImageData(0, 0, width, height);
+  } catch {
+    return { trimmedCanvas: canvas, trimmedTopPercent: 0, trimmedBottomPercent: 0 };
+  }
+
+  if (!imgData) {
+    return { trimmedCanvas: canvas, trimmedTopPercent: 0, trimmedBottomPercent: 0 };
+  }
+
   const data = imgData.data;
 
   // Calculate row luminance variances to detect blank top/bottom wall margins
@@ -59,7 +69,7 @@ export function trimSpineCropCanvas(canvas: HTMLCanvasElement): {
     let sumSq = 0;
     for (let x = 0; x < width; x++) {
       const idx = (y * width + x) * 4;
-      const lum = 0.299 * data[idx] + 0.587 * data[idx + 1] + 0.114 * data[idx + 2];
+      const lum = 0.299 * (data[idx] || 0) + 0.587 * (data[idx + 1] || 0) + 0.114 * (data[idx + 2] || 0);
       sum += lum;
       sumSq += lum * lum;
     }
@@ -101,7 +111,13 @@ export function trimSpineCropCanvas(canvas: HTMLCanvasElement): {
   const trimmedCtx = trimmedCanvas.getContext('2d');
 
   if (trimmedCtx) {
-    trimmedCtx.drawImage(canvas, 0, topBound, width, newHeight, 0, 0, width, newHeight);
+    try {
+      const safeTop = Math.max(0, Math.min(height - 1, topBound));
+      const safeH = Math.max(1, Math.min(height - safeTop, newHeight));
+      trimmedCtx.drawImage(canvas, 0, safeTop, width, safeH, 0, 0, width, safeH);
+    } catch {
+      return { trimmedCanvas: canvas, trimmedTopPercent: 0, trimmedBottomPercent: 0 };
+    }
   }
 
   return {
@@ -142,8 +158,17 @@ export async function extractHighResCrop(
     img.onload = async () => {
       const rawCanvas = document.createElement('canvas');
 
-      let targetW = sourcePixelBox.width;
-      let targetH = sourcePixelBox.height;
+      const actualWidth = img.naturalWidth || sourceDimensions.width || 1000;
+      const actualHeight = img.naturalHeight || sourceDimensions.height || 1000;
+
+      // Safe bounds clamping against actual image natural dimensions to prevent WebKit IndexSizeError/RangeError
+      const safeX = Math.max(0, Math.min(actualWidth - 1, sourcePixelBox.x));
+      const safeY = Math.max(0, Math.min(actualHeight - 1, sourcePixelBox.y));
+      const safeW = Math.max(1, Math.min(actualWidth - safeX, sourcePixelBox.width));
+      const safeH = Math.max(1, Math.min(actualHeight - safeY, sourcePixelBox.height));
+
+      let targetW = safeW;
+      let targetH = safeH;
 
       // Upscale based on text height and width legibility
       if (targetW < 120) {
@@ -159,24 +184,24 @@ export async function extractHighResCrop(
       if (ctx) {
         ctx.imageSmoothingEnabled = true;
         ctx.imageSmoothingQuality = 'high';
-        ctx.drawImage(
-          img,
-          sourcePixelBox.x,
-          sourcePixelBox.y,
-          sourcePixelBox.width,
-          sourcePixelBox.height,
-          0,
-          0,
-          targetW,
-          targetH
-        );
+        try {
+          ctx.drawImage(img, safeX, safeY, safeW, safeH, 0, 0, targetW, targetH);
+        } catch (drawErr) {
+          console.warn('[image-pipeline] drawImage bound error handled safely:', drawErr);
+        }
       }
 
       // Automatically trim blank wall/shelf top & bottom margins
       const { trimmedCanvas, trimmedTopPercent, trimmedBottomPercent } = trimSpineCropCanvas(rawCanvas);
 
       // Use PNG to prevent JPEG re-compression artifacts on text
-      const cropDataUrl = trimmedCanvas.toDataURL('image/png');
+      let cropDataUrl = uprightSourceDataUrl;
+      try {
+        cropDataUrl = trimmedCanvas.toDataURL('image/png');
+      } catch {
+        cropDataUrl = rawCanvas.toDataURL('image/png');
+      }
+
       const cropHash = await computeCropHash(cropDataUrl);
       const validation = validateCropInvariants(normalizedBox, sourceDimensions, sourcePixelBox, cropHash);
 

@@ -73,14 +73,22 @@ export interface VisionSpineEvidence {
   spineId: string;
   proposedTitle: string;
   proposedAuthor: string;
+  title?: string | null;
+  author?: string | null;
+  visibleText?: string[] | string | null;
+  boundingBox?: {
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+  } | null;
   proposedPublisher?: string | null;
   proposedSeries?: string | null;
   proposedVolume?: string | null;
   proposedLanguage?: string | null;
   visibleIsbn?: string | null;
-  visibleText?: string | null;
   overallConfidence: number; // 0-100
-  fieldConfidence?: Record<string, number>; // e.g. { title: 90, author: 85 }
+  fieldConfidence?: Record<string, number>;
   uncertainFields?: string[];
   editionConfidence?: number;
 }
@@ -92,6 +100,15 @@ export interface VisionBookshelfResult {
   latencyMs: number;
   tokensUsed?: number;
   error?: string;
+  errorCategory?:
+    | 'auth_error'
+    | 'rate_limit'
+    | 'network_error'
+    | 'invalid_response'
+    | 'model_error'
+    | 'api_error'
+    | 'no_provider'
+    | 'unsupported_capability';
 }
 
 export interface ProviderAdapter {

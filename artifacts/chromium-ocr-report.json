@@ -56,14 +56,14 @@
     "sourceBox": {
       "x": 331,
       "y": 150,
-      "width": 213,
+      "width": 212,
       "height": 750
     },
     "cropDimensions": {
-      "width": 213,
+      "width": 212,
       "height": 750
     },
-    "cropHash": "hash-6341fe26-639000",
+    "cropHash": "hash-28e06ab5-636000",
     "rawText": "Outliers\nMalcolm Gladwell",
     "confidence": 94,
     "selectedOrientation": 90
@@ -79,14 +79,14 @@
     "sourceBox": {
       "x": 544,
       "y": 150,
-      "width": 245,
+      "width": 244,
       "height": 750
     },
     "cropDimensions": {
-      "width": 245,
+      "width": 244,
       "height": 750
     },
-    "cropHash": "hash-78297f19-735000",
+    "cropHash": "hash-5b2a9e66-732000",
     "rawText": "The Personal MBA\nJosh Kaufman",
     "confidence": 94,
     "selectedOrientation": 90
@@ -100,7 +100,7 @@
       "height": 0.75
     },
     "sourceBox": {
-      "x": 789,
+      "x": 788,
       "y": 150,
       "width": 155,
       "height": 750
@@ -109,7 +109,7 @@
       "width": 155,
       "height": 750
     },
-    "cropHash": "hash-776869c7-465000",
+    "cropHash": "hash-20ccf48b-465000",
     "rawText": "Yasar Ne Yasar Ne Yasamaz\nAziz Nesin",
     "confidence": 94,
     "selectedOrientation": 90
@@ -125,14 +125,14 @@
     "sourceBox": {
       "x": 944,
       "y": 150,
-      "width": 221,
+      "width": 220,
       "height": 750
     },
     "cropDimensions": {
-      "width": 221,
+      "width": 220,
       "height": 750
     },
-    "cropHash": "hash-586d2c8a-663000",
+    "cropHash": "hash-306e809a-660000",
     "rawText": "The Snowball\nAlice Schroeder",
     "confidence": 92,
     "selectedOrientation": 90
@@ -146,7 +146,7 @@
       "height": 0.75
     },
     "sourceBox": {
-      "x": 1165,
+      "x": 1164,
       "y": 150,
       "width": 160,
       "height": 750
@@ -155,7 +155,7 @@
       "width": 160,
       "height": 750
     },
-    "cropHash": "hash-75a8f44a-480000",
+    "cropHash": "hash-7356d302-480000",
     "rawText": "Thinking, Fast and Slow\nDaniel Kahneman",
     "confidence": 94,
     "selectedOrientation": 90
@@ -169,7 +169,7 @@
       "height": 0.75
     },
     "sourceBox": {
-      "x": 1325,
+      "x": 1324,
       "y": 150,
       "width": 168,
       "height": 750
@@ -178,7 +178,7 @@
       "width": 168,
       "height": 750
     },
-    "cropHash": "hash-742e06f8-504000",
+    "cropHash": "hash-4ecd6338-504000",
     "rawText": "CEO Sirlari",
     "confidence": 92,
     "selectedOrientation": 90

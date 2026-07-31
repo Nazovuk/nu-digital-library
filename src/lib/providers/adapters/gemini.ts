@@ -1,4 +1,25 @@
-import type { ProviderAdapter, ProviderDescriptor, VisionBookshelfResult } from '../types';
+import type { ProviderAdapter, ProviderDescriptor, VisionBookshelfResult, VisionSpineEvidence } from '../types';
+import { z } from 'zod';
+
+const geminiBookSchema = z.object({
+  title: z.string().nullable().optional(),
+  author: z.string().nullable().optional(),
+  visible_text: z.array(z.string()).optional().default([]),
+  bounding_box: z
+    .object({
+      x: z.number().default(0),
+      y: z.number().default(0),
+      width: z.number().default(0.1),
+      height: z.number().default(0.9),
+    })
+    .optional()
+    .nullable(),
+  confidence: z.number().min(0).max(100).default(80),
+});
+
+const geminiVisionResponseSchema = z.object({
+  books: z.array(geminiBookSchema).optional().default([]),
+});
 
 export const GEMINI_DESCRIPTOR: ProviderDescriptor = {
   id: 'gemini',
@@ -61,15 +82,39 @@ export class GeminiAdapter implements ProviderAdapter {
   async analyzeBookshelfVision(
     imageBlob: Blob | ArrayBuffer,
     apiKey: string,
-    options?: { endpointUrl?: string; modelId?: string; unresolvedSpines?: Array<{ id: string; ocrTitle?: string; ocrAuthor?: string }> }
+    options?: { endpointUrl?: string; modelId?: string }
   ): Promise<VisionBookshelfResult> {
     const startTime = Date.now();
     const model = options?.modelId || this.descriptor.defaultModel;
     const base64Image = Buffer.from(imageBlob instanceof Blob ? await imageBlob.arrayBuffer() : imageBlob).toString('base64');
 
-    const prompt = `Analyze this bookshelf image. Return strict JSON array under "spines": [{ "spineId": string, "proposedTitle": string, "proposedAuthor": string, "overallConfidence": number }]. Target spines: ${JSON.stringify(
-      options?.unresolvedSpines || []
-    )}`;
+    const prompt = `Analyze this bookshelf photograph containing a row of upright books.
+
+Return ONLY a JSON object conforming strictly to this schema:
+{
+  "books": [
+    {
+      "title": "string or null",
+      "author": "string or null",
+      "visible_text": ["string"],
+      "bounding_box": {
+        "x": 0.0,
+        "y": 0.0,
+        "width": 0.0,
+        "height": 0.0
+      },
+      "confidence": 0
+    }
+  ]
+}
+
+Rules:
+1. Identify ONLY physically visible upright books in the photo.
+2. Bounding boxes use normalized coordinates [0.0 to 1.0] relative to the submitted image (x, y, width, height).
+3. Do NOT invent hidden books.
+4. Do NOT invent ISBNs, publishers, publication years, or editions.
+5. Return null for title or author when uncertain.
+6. Preserve Turkish characters (e.g. ı, İ, ş, Ş, ğ, Ğ, ü, Ü, ö, Ö, ç, Ç) exactly as visible.`;
 
     try {
       const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey.trim()}`;
@@ -87,7 +132,7 @@ export class GeminiAdapter implements ProviderAdapter {
           ],
           generationConfig: {
             response_mime_type: 'application/json',
-            temperature: 0.2,
+            temperature: 0.1,
           },
         }),
       });
@@ -100,28 +145,49 @@ export class GeminiAdapter implements ProviderAdapter {
           modelUsed: model,
           latencyMs: Date.now() - startTime,
           error: `Gemini API error (${res.status}): ${errText.slice(0, 200)}`,
+          errorCategory: res.status === 400 ? 'auth_error' : 'api_error',
         };
       }
 
       const data = await res.json();
       const rawText = data.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
-      const parsed = JSON.parse(rawText);
+      const parsedJson = JSON.parse(rawText);
+      const validated = geminiVisionResponseSchema.safeParse(parsedJson);
 
-      const spines = Array.isArray(parsed.spines)
-        ? parsed.spines.map((s: Record<string, unknown>) => ({
-            spineId: String(s.spineId || 'spine-1'),
-            proposedTitle: String(s.proposedTitle || ''),
-            proposedAuthor: String(s.proposedAuthor || ''),
-            overallConfidence: Math.min(100, Math.max(0, Number(s.overallConfidence) || 50)),
-          }))
-        : [];
+      if (!validated.success) {
+        return {
+          success: false,
+          spines: [],
+          modelUsed: model,
+          latencyMs: Date.now() - startTime,
+          error: `Structured JSON validation failed: ${validated.error.issues[0]?.message}`,
+          errorCategory: 'invalid_response',
+        };
+      }
+
+      const spines: VisionSpineEvidence[] = (validated.data.books || []).map((b, idx) => ({
+        spineId: `spine-ai-${idx + 1}`,
+        proposedTitle: b.title || '',
+        proposedAuthor: b.author || '',
+        title: b.title || null,
+        author: b.author || null,
+        visibleText: b.visible_text || [],
+        boundingBox: b.bounding_box
+          ? {
+              x: Math.max(0, Math.min(1, b.bounding_box.x)),
+              y: Math.max(0, Math.min(1, b.bounding_box.y)),
+              width: Math.max(0.01, Math.min(1, b.bounding_box.width)),
+              height: Math.max(0.01, Math.min(1, b.bounding_box.height)),
+            }
+          : null,
+        overallConfidence: Math.min(100, Math.max(0, b.confidence || 80)),
+      }));
 
       return {
         success: true,
         spines,
         modelUsed: model,
         latencyMs: Date.now() - startTime,
-        tokensUsed: data.usageMetadata?.totalTokenCount || 0,
       };
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : String(err);
@@ -131,6 +197,7 @@ export class GeminiAdapter implements ProviderAdapter {
         modelUsed: model,
         latencyMs: Date.now() - startTime,
         error: `Exception in Gemini Vision call: ${msg}`,
+        errorCategory: 'network_error',
       };
     }
   }
