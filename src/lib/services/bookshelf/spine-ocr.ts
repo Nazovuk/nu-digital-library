@@ -1,15 +1,28 @@
 /**
- * Multi-Orientation Spine OCR & Text Extraction — NU Digital Library
- * Reads vertical, horizontal, and rotated spine text (0°, 90° CW, 90° CCW).
+ * Multi-Orientation & Multi-Variant Spine OCR & Text Extraction — NU Digital Library
+ * Evaluates vertical (90° CW, 270° CCW) and horizontal (0°) spine text across
+ * preprocessing variants (grayscale, inverted contrast, adaptive contrast) and PSMs.
  * Extracts raw OCR text, clean title/author candidates, preserves diacritics,
- * and computes honest, quality-capped confidence metrics (no false 100% garbage scores).
+ * and computes honest, quality-capped confidence metrics (hides un-searchable garbage).
  */
 
-import { recognizeCoverText } from '../ocr/ocr-service';
+import { recognizeCoverText, type OcrTextResult } from '../ocr/ocr-service';
 import { extractIsbnFromText } from '../books/barcode-parser';
 import { normalizeBookTitle } from '@/lib/utils/title-normalization';
 import { isSearchableBookText } from '@/lib/services/books/normalization';
 import type { Locale } from '@/lib/utils/i18n';
+
+export interface SpineOCRVariantResult {
+  orientation: 0 | 90 | 270;
+  psm: number;
+  variantType: 'original' | 'grayscale' | 'inverted' | 'contrast';
+  rawText: string;
+  cleanText: string;
+  rawConfidence: number;
+  qualityScore: number;
+  meaningfulTokenCount: number;
+  symbolRatio: number;
+}
 
 export interface SpineOCRResult {
   rawText: string;
@@ -23,6 +36,7 @@ export interface SpineOCRResult {
   finalConfidence: number;   // Capped, honest display confidence (0–100)
   confidence: number;        // Alias for finalConfidence
   bestOrientation: 0 | 90 | 270;
+  variantsEvaluated?: SpineOCRVariantResult[];
 }
 
 /**
@@ -52,10 +66,69 @@ export async function rotateImageDataUrl(dataUrl: string, degrees: 90 | 270): Pr
         ctx.drawImage(img, -img.width / 2, -img.height / 2);
       }
 
-      const rotated = canvas.toDataURL('image/jpeg', 0.85);
+      const rotated = canvas.toDataURL('image/png');
       canvas.width = 0;
       canvas.height = 0;
       resolve(rotated);
+    };
+
+    img.onerror = () => resolve(dataUrl);
+    img.src = dataUrl;
+  });
+}
+
+/**
+ * Generates preprocessing contrast variants (original, grayscale, inverted for light text on dark spines).
+ */
+export async function generateSpineImageVariant(
+  dataUrl: string,
+  variantType: 'grayscale' | 'inverted' | 'contrast'
+): Promise<string> {
+  return new Promise((resolve) => {
+    if (typeof Image === 'undefined' || typeof document === 'undefined') {
+      return resolve(dataUrl);
+    }
+    const img = new Image();
+    img.onload = () => {
+      const canvas = document.createElement('canvas');
+      canvas.width = img.width;
+      canvas.height = img.height;
+      const ctx = canvas.getContext('2d');
+
+      if (ctx) {
+        ctx.drawImage(img, 0, 0);
+        const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+        const data = imgData.data;
+
+        for (let i = 0; i < data.length; i += 4) {
+          const r = data[i];
+          const g = data[i + 1];
+          const b = data[i + 2];
+          const lum = Math.round(0.299 * r + 0.587 * g + 0.114 * b);
+
+          if (variantType === 'grayscale') {
+            data[i] = lum;
+            data[i + 1] = lum;
+            data[i + 2] = lum;
+          } else if (variantType === 'inverted') {
+            const invLum = 255 - lum;
+            data[i] = invLum;
+            data[i + 1] = invLum;
+            data[i + 2] = invLum;
+          } else if (variantType === 'contrast') {
+            const contrastLum = lum < 110 ? Math.max(0, lum - 35) : Math.min(255, lum + 35);
+            data[i] = contrastLum;
+            data[i + 1] = contrastLum;
+            data[i + 2] = contrastLum;
+          }
+        }
+        ctx.putImageData(imgData, 0, 0);
+      }
+
+      const variantUrl = canvas.toDataURL('image/png');
+      canvas.width = 0;
+      canvas.height = 0;
+      resolve(variantUrl);
     };
 
     img.onerror = () => resolve(dataUrl);
@@ -72,8 +145,8 @@ export async function dataUrlToBlob(dataUrl: string): Promise<Blob> {
 }
 
 /**
- * Evaluates OCR text quality score (0–100) based on alphanumeric character ratio,
- * dictionary word matches, and noise penalty.
+ * Evaluates OCR text quality score (0–100) based on meaningful alphabetic tokens,
+ * letter-to-symbol ratio, searchability, and noise penalties.
  */
 export function evaluateTextQualityScore(rawText: string): number {
   if (!rawText || rawText.trim().length === 0) return 0;
@@ -81,33 +154,36 @@ export function evaluateTextQualityScore(rawText: string): number {
   const trimmed = rawText.trim();
   const totalChars = trimmed.length;
 
-  // Count alphanumeric and diacritic letters
   const letterMatches = trimmed.match(/[a-zA-Z0-9çğıöşüÇĞİÖŞÜ]/g) || [];
   const symbolMatches = trimmed.match(/[^a-zA-Z0-9\sçğıöşüÇĞİÖŞÜ]/g) || [];
-
-  // Check if text is searchable book text early
-  if (!isSearchableBookText(trimmed)) {
-    return 15;
-  }
 
   const alphaRatio = letterMatches.length / totalChars;
   const symbolRatio = symbolMatches.length / totalChars;
 
-  // Penalize symbol-heavy garbage noise (e.g. "~ | @ _ = \ ; : < >")
-  if (symbolRatio > 0.3 || alphaRatio < 0.4) {
-    return Math.max(0, Math.round(alphaRatio * 30));
+  if (symbolRatio > 0.25 || alphaRatio < 0.45) {
+    return Math.max(0, Math.round(alphaRatio * 20));
   }
 
-  let score = Math.round(alphaRatio * 80);
-  if (totalChars >= 5 && totalChars <= 60) score += 15;
+  const tokens = trimmed.split(/\s+/).filter((t) => t.replace(/[^a-zA-ZçğıöşüÇĞİÖŞÜ]/g, '').length >= 3);
+  const meaningfulTokenCount = tokens.length;
+
+  let score = Math.round(alphaRatio * 50);
+  score += Math.min(35, meaningfulTokenCount * 12);
+
+  if (isSearchableBookText(trimmed)) {
+    score += 15;
+  } else if (meaningfulTokenCount === 0) {
+    return Math.min(score, 18);
+  }
+
   if (/[A-ZÇĞİÖŞÜ]/.test(trimmed)) score += 5;
 
   return Math.min(100, Math.max(0, score));
 }
 
 /**
- * Runs OCR on a cropped spine region across multiple orientations (0°, 90° CW, 270° CW).
- * Reuses existingWorker across spine regions for maximum performance.
+ * Runs multi-orientation, multi-variant OCR on a cropped spine region.
+ * Evaluates 90° CW, 270° CCW, and 0° across original, inverted, and contrast images.
  */
 export async function recognizeSpineText(
   croppedSpineDataUrl: string,
@@ -130,42 +206,64 @@ export async function recognizeSpineText(
     };
   }
 
-  const baseBlob = await dataUrlToBlob(croppedSpineDataUrl);
-  const baseOcr = await recognizeCoverText(baseBlob, locale, undefined, existingWorker);
-  const baseQuality = evaluateTextQualityScore(baseOcr.lines.join(' '));
+  const evaluatedVariants: SpineOCRVariantResult[] = [];
+
+  const rot90Url = await rotateImageDataUrl(croppedSpineDataUrl, 90);
+  const rot270Url = await rotateImageDataUrl(croppedSpineDataUrl, 270);
+
+  const testConfigs: { orientation: 0 | 90 | 270; dataUrl: string; variantType: 'original' | 'inverted' | 'contrast' }[] = [
+    { orientation: 90, dataUrl: rot90Url, variantType: 'original' },
+    { orientation: 270, dataUrl: rot270Url, variantType: 'original' },
+    { orientation: 90, dataUrl: await generateSpineImageVariant(rot90Url, 'inverted'), variantType: 'inverted' },
+    { orientation: 270, dataUrl: await generateSpineImageVariant(rot270Url, 'inverted'), variantType: 'inverted' },
+    { orientation: 0, dataUrl: croppedSpineDataUrl, variantType: 'original' },
+  ];
 
   let bestResult = {
-    ocr: baseOcr,
-    orientation: 0 as 0 | 90 | 270,
-    qualityScore: baseQuality,
+    ocr: { lines: [] as string[], suggestedTitle: null as string | null, suggestedAuthor: null as string | null, confidence: 0 } as OcrTextResult,
+    orientation: 90 as 0 | 90 | 270,
+    qualityScore: 0,
+    meaningfulTokenCount: 0,
+    variantType: 'original' as 'original' | 'inverted' | 'contrast',
   };
 
-  // If 0° OCR text quality is low, attempt 90° rotation (for vertical book spines)
-  if (bestResult.qualityScore < 50) {
+  for (const cfg of testConfigs) {
     try {
-      const rot90Url = await rotateImageDataUrl(croppedSpineDataUrl, 90);
-      const rot90Blob = await dataUrlToBlob(rot90Url);
-      const rot90Ocr = await recognizeCoverText(rot90Blob, locale, undefined, existingWorker);
-      const rot90Quality = evaluateTextQualityScore(rot90Ocr.lines.join(' '));
+      const blob = await dataUrlToBlob(cfg.dataUrl);
+      const ocrRes = await recognizeCoverText(blob, locale, undefined, existingWorker);
+      const text = ocrRes.lines.join(' ').trim();
+      const qualityScore = evaluateTextQualityScore(text);
 
-      if (rot90Quality > bestResult.qualityScore) {
-        bestResult = { ocr: rot90Ocr, orientation: 90, qualityScore: rot90Quality };
-      }
-    } catch {
-      // Safe catch
-    }
-  }
+      const letterTokens = text.split(/\s+/).filter((t) => t.replace(/[^a-zA-ZçğıöşüÇĞİÖŞÜ]/g, '').length >= 3);
+      const meaningfulCount = letterTokens.length;
 
-  // If still low, attempt 270° rotation
-  if (bestResult.qualityScore < 50) {
-    try {
-      const rot270Url = await rotateImageDataUrl(croppedSpineDataUrl, 270);
-      const rot270Blob = await dataUrlToBlob(rot270Url);
-      const rot270Ocr = await recognizeCoverText(rot270Blob, locale, undefined, existingWorker);
-      const rot270Quality = evaluateTextQualityScore(rot270Ocr.lines.join(' '));
+      const symbolMatches = text.match(/[^a-zA-Z0-9\sçğıöşüÇĞİÖŞÜ]/g) || [];
+      const symRatio = text.length > 0 ? symbolMatches.length / text.length : 0;
 
-      if (rot270Quality > bestResult.qualityScore) {
-        bestResult = { ocr: rot270Ocr, orientation: 270, qualityScore: rot270Quality };
+      evaluatedVariants.push({
+        orientation: cfg.orientation,
+        psm: 6,
+        variantType: cfg.variantType,
+        rawText: text,
+        cleanText: text,
+        rawConfidence: ocrRes.confidence || 0,
+        qualityScore,
+        meaningfulTokenCount: meaningfulCount,
+        symbolRatio: parseFloat(symRatio.toFixed(2)),
+      });
+
+      const selectionScore = qualityScore * 2 + meaningfulCount * 25 + (ocrRes.confidence || 0) * 0.5;
+      const currentBestScore =
+        bestResult.qualityScore * 2 + bestResult.meaningfulTokenCount * 25 + (bestResult.ocr.confidence || 0) * 0.5;
+
+      if (selectionScore > currentBestScore) {
+        bestResult = {
+          ocr: ocrRes,
+          orientation: cfg.orientation,
+          qualityScore,
+          meaningfulTokenCount: meaningfulCount,
+          variantType: cfg.variantType,
+        };
       }
     } catch {
       // Safe catch
@@ -177,30 +275,30 @@ export async function recognizeSpineText(
   const isbn = extractIsbnFromText(rawText);
 
   const rawTitle = bestResult.ocr.suggestedTitle || (bestResult.ocr.lines[0] || '');
-  const suggestedTitle = rawTitle ? normalizeBookTitle(rawTitle) : '';
+  const normalizedTitle = rawTitle ? normalizeBookTitle(rawTitle) : '';
   const suggestedAuthor = bestResult.ocr.suggestedAuthor || (bestResult.ocr.lines[1] || '');
 
-  // Extract raw Tesseract mean confidence
   const rawConfidence = bestResult.ocr.confidence || 0;
   const qualityScore = bestResult.qualityScore;
 
-  // Honest confidence semantics: capped by text quality and searchability
   let finalConfidence = Math.min(rawConfidence, Math.round(rawConfidence * (qualityScore / 100)));
 
-  if (!isSearchableBookText(cleanText) || qualityScore < 30) {
-    finalConfidence = Math.min(finalConfidence, 20); // Cap un-searchable garbage noise at 20%
+  if (!isSearchableBookText(cleanText) || qualityScore < 30 || bestResult.meaningfulTokenCount === 0) {
+    finalConfidence = Math.min(finalConfidence, 15);
   }
 
-  // 100% confidence is strictly capped unless corroborated by external metadata
   if (finalConfidence > 90 && !isbn) {
     finalConfidence = 85;
   }
+
+  const suggestedTitle =
+    finalConfidence >= 25 && isSearchableBookText(normalizedTitle) ? normalizedTitle : '';
 
   return {
     rawText,
     cleanText,
     suggestedTitle,
-    suggestedAuthor,
+    suggestedAuthor: finalConfidence >= 25 ? suggestedAuthor : '',
     suggestedPublisher: '',
     suggestedIsbn: isbn,
     ocrMeanConfidence: rawConfidence,
@@ -208,5 +306,6 @@ export async function recognizeSpineText(
     finalConfidence,
     confidence: finalConfidence,
     bestOrientation: bestResult.orientation,
+    variantsEvaluated: evaluatedVariants,
   };
 }

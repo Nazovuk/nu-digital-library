@@ -40,6 +40,7 @@ import {
   mergeSpineBoxes,
 } from '@/lib/services/bookshelf/spine-detection';
 import { recognizeSpineText } from '@/lib/services/bookshelf/spine-ocr';
+import { isSearchableBookText } from '@/lib/services/books/normalization';
 import { createReusableOcrWorker, terminateReusableWorker } from '@/lib/services/ocr/ocr-service';
 import { checkSpineDuplicates } from '@/lib/services/bookshelf/candidate-matching';
 import {
@@ -74,7 +75,6 @@ export function validateRegionUX(
   index: number,
   shelfRowCrop?: SpineBoundingBox | null
 ): RegionValidationStatus {
-  // 0. Horizontal aspect ratio check (upright book spines must be tall and narrow)
   if (box.height <= box.width * 1.1) {
     return {
       isValid: false,
@@ -84,7 +84,6 @@ export function validateRegionUX(
     };
   }
 
-  // 1. Outside shelf row
   if (shelfRowCrop) {
     if (box.y < shelfRowCrop.y - 4 || box.y + box.height > shelfRowCrop.y + shelfRowCrop.height + 4) {
       return {
@@ -96,7 +95,6 @@ export function validateRegionUX(
     }
   }
 
-  // 2. Far-right / background wall region detection (e.g. x > 84% with width > 10%)
   if (box.x > 84 && box.width > 10) {
     return {
       isValid: false,
@@ -106,7 +104,6 @@ export function validateRegionUX(
     };
   }
 
-  // 3. Too wide (may contain multiple books)
   if (box.width > 18.5) {
     return {
       isValid: false,
@@ -116,7 +113,6 @@ export function validateRegionUX(
     };
   }
 
-  // 4. Too narrow
   if (box.width < 3.2) {
     return {
       isValid: false,
@@ -126,7 +122,6 @@ export function validateRegionUX(
     };
   }
 
-  // 5. Overlapping check with other boxes
   for (let i = 0; i < allBoxes.length; i++) {
     if (i === index) continue;
     const other = allBoxes[i];
@@ -169,6 +164,7 @@ export default function BookshelfScanPage() {
   // Image Lifecycle State
   const [originalFile, setOriginalFile] = useState<File | null>(null);
   const [exifOrientation, setExifOrientation] = useState<number>(1);
+  const [rotationDegrees, setRotationDegrees] = useState<number>(0);
   const [preparedImage, setPreparedImage] = useState<{
     blob: Blob;
     previewUrl: string;
@@ -185,6 +181,13 @@ export default function BookshelfScanPage() {
   // Shelf-Row Selection State (Crop to Bookshelf Row)
   const defaultRowCrop: SpineBoundingBox = { x: 0, y: 15, width: 100, height: 70 };
   const [shelfRowCrop, setShelfRowCrop] = useState<SpineBoundingBox>(defaultRowCrop);
+
+  // Row Crop Modified Enablement State
+  const isRowCropModified =
+    Math.abs(shelfRowCrop.x - defaultRowCrop.x) > 0.5 ||
+    Math.abs(shelfRowCrop.y - defaultRowCrop.y) > 0.5 ||
+    Math.abs(shelfRowCrop.width - defaultRowCrop.width) > 0.5 ||
+    Math.abs(shelfRowCrop.height - defaultRowCrop.height) > 0.5;
 
   // Touch Pointer Drag State
   const [activeDragTarget, setActiveDragTarget] = useState<string | null>(null);
@@ -222,6 +225,7 @@ export default function BookshelfScanPage() {
       textQuality: number;
       finalConfidence: number;
       rawText: string;
+      bestOrientation: number;
     }[]
   >([]);
 
@@ -255,14 +259,12 @@ export default function BookshelfScanPage() {
         }
       }
 
-      // Check active connected vision AI provider
       try {
         await getConnectedProvidersMetadataAction();
       } catch {
         // Safe catch
       }
 
-      // Fetch user library for duplicate detection
       const supabase = createBrowserClient();
       const {
         data: { user },
@@ -297,7 +299,6 @@ export default function BookshelfScanPage() {
     }
   }, [session]);
 
-  // Update selected region zoomed crop preview
   useEffect(() => {
     async function updateZoomedPreview() {
       if (selectedBoxIndex === null || !adjustedBoxes[selectedBoxIndex] || !preparedImage) {
@@ -325,6 +326,7 @@ export default function BookshelfScanPage() {
     clearBookshelfSession();
     setPreparedImage(null);
     setInitialCanonicalImage(null);
+    setRotationDegrees(0);
     setAdjustedBoxes([]);
     setBoxHistory([]);
     setSelectedBoxIndex(0);
@@ -357,6 +359,7 @@ export default function BookshelfScanPage() {
     try {
       const normalized = await normalizeImageExif(file);
       setExifOrientation(normalized.exifOrientation);
+      setRotationDegrees(0);
       addDebugLog(
         `EXIF Tag: ${normalized.exifOrientation}, Upright Dimensions: ${normalized.uprightWidth}x${normalized.uprightHeight}`
       );
@@ -409,6 +412,7 @@ export default function BookshelfScanPage() {
         height: rotated.height,
       };
       setPreparedImage(updated);
+      setRotationDegrees((prev) => (direction === 'cw' ? (prev + 90) % 360 : (prev + 270) % 360));
       setShelfRowCrop(defaultRowCrop);
       addDebugLog(`Rotated image bitmap ${direction.toUpperCase()}: ${rotated.width}x${rotated.height}`);
 
@@ -425,6 +429,7 @@ export default function BookshelfScanPage() {
   const handleResetOrientation = () => {
     if (initialCanonicalImage) {
       setPreparedImage({ ...initialCanonicalImage });
+      setRotationDegrees(0);
       setShelfRowCrop(defaultRowCrop);
       addDebugLog(
         `Reset image orientation to canonical upright: ${initialCanonicalImage.width}x${initialCanonicalImage.height}`
@@ -435,7 +440,6 @@ export default function BookshelfScanPage() {
     }
   };
 
-  // Reset Shelf-Row Crop
   const handleResetRowCrop = () => {
     setShelfRowCrop(defaultRowCrop);
     addDebugLog(
@@ -819,6 +823,7 @@ export default function BookshelfScanPage() {
           textQuality: ocrRes.textQualityScore,
           finalConfidence: ocrRes.finalConfidence,
           rawText: ocrRes.rawText,
+          bestOrientation: ocrRes.bestOrientation,
         });
 
         setProcessingProgressText(`${dict.bookshelfScan.stageMatching} (${i + 1}/${adjustedBoxes.length})`);
@@ -1006,7 +1011,7 @@ export default function BookshelfScanPage() {
             <span className="font-bold text-amber-400 flex items-center gap-1.5">
               <Bug className="w-4 h-4" /> iOS Safari/PWA Diagnostic Audit
             </span>
-            <span className="text-[10px] text-slate-500">EXIF Tag: {exifOrientation}</span>
+            <span className="text-[10px] text-slate-500">EXIF Tag: {exifOrientation} | Rotation: {rotationDegrees}°</span>
           </div>
 
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px]">
@@ -1027,7 +1032,7 @@ export default function BookshelfScanPage() {
           </div>
 
           <div className="p-2 bg-slate-900/80 rounded border border-slate-800 text-[10px]">
-            <span className="text-slate-400 font-bold">Shelf Crop Norm:</span> x={shelfRowCrop.x}%, y={shelfRowCrop.y}%, w={shelfRowCrop.width}%, h={shelfRowCrop.height}% | <span className="text-amber-300 font-bold">Stage: {confirmDiagnostics.stageBefore} → {confirmDiagnostics.stageAfter}</span>
+            <span className="text-slate-400 font-bold">Shelf Crop Norm:</span> x={shelfRowCrop.x}%, y={shelfRowCrop.y}%, w={shelfRowCrop.width}%, h={shelfRowCrop.height}% | Modified: {isRowCropModified ? 'YES' : 'NO'} | <span className="text-amber-300 font-bold">Stage: {confirmDiagnostics.stageBefore} → {confirmDiagnostics.stageAfter}</span>
             {confirmDiagnostics.lastError && (
               <div className="text-rose-400 font-bold mt-1">Last Error: {confirmDiagnostics.lastError}</div>
             )}
@@ -1041,7 +1046,7 @@ export default function BookshelfScanPage() {
               <div className="max-h-40 overflow-y-auto space-y-1 text-[10px]">
                 {cropDebugDetails.map((c) => (
                   <div key={c.spineIndex} className="p-1.5 bg-slate-900/60 rounded border border-slate-800/80">
-                    <span className="text-amber-400 font-bold">Region #{c.spineIndex}</span> | Source W:{' '}
+                    <span className="text-amber-400 font-bold">Region #{c.spineIndex}</span> | Orientation: {c.bestOrientation}° | Source W:{' '}
                     {c.sourceWidth}px → Upscaled W: {c.upscaledWidth}px | Hash:{' '}
                     <span className="text-emerald-400">{c.cropHash.slice(0, 16)}...</span>
                     <div className="text-slate-300">
@@ -1134,7 +1139,8 @@ export default function BookshelfScanPage() {
               <button
                 type="button"
                 onClick={handleResetRowCrop}
-                className="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-xs text-slate-300 rounded-xl border border-slate-700 flex items-center gap-1 transition-colors"
+                disabled={!isRowCropModified}
+                className="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 disabled:opacity-40 disabled:pointer-events-none text-xs text-slate-300 rounded-xl border border-slate-700 flex items-center gap-1 transition-colors"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
                 <span>Reset Row</span>
@@ -1142,7 +1148,8 @@ export default function BookshelfScanPage() {
               <button
                 type="button"
                 onClick={handleResetOrientation}
-                className="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-xs text-slate-400 hover:text-slate-200 rounded-xl border border-slate-700 flex items-center gap-1 transition-colors"
+                disabled={rotationDegrees === 0}
+                className="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 disabled:opacity-40 disabled:pointer-events-none text-xs text-slate-400 hover:text-slate-200 rounded-xl border border-slate-700 flex items-center gap-1 transition-colors"
               >
                 <span>Reset Orientation</span>
               </button>
@@ -1706,7 +1713,15 @@ export default function BookshelfScanPage() {
                           Confidence: {spine.ocrConfidence}%
                         </span>
                       </div>
-                      <h3 className="text-sm font-bold text-slate-100">{spine.detectedTitle || 'Unrecognized Spine'}</h3>
+
+                      {spine.detectedTitle && isSearchableBookText(spine.detectedTitle) && spine.ocrConfidence >= 25 ? (
+                        <h3 className="text-sm font-bold text-slate-100">{spine.detectedTitle}</h3>
+                      ) : (
+                        <h3 className="text-sm font-semibold text-slate-400 italic flex items-center gap-1.5 mt-0.5">
+                          <span>No reliable text detected</span>
+                        </h3>
+                      )}
+
                       <p className="text-xs text-slate-400">{spine.detectedAuthor || 'Unknown Author'}</p>
                     </div>
                   </div>
