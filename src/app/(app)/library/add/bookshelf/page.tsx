@@ -5,7 +5,6 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
   ArrowLeft,
-  Library,
   Camera,
   Upload,
   Loader2,
@@ -14,7 +13,6 @@ import {
   Edit3,
   Trash2,
   Plus,
-  Info,
   Sparkles,
   RotateCcw,
   Maximize2,
@@ -23,16 +21,8 @@ import {
 import { getDictionary, type Locale } from '@/lib/utils/i18n';
 import { createBrowserClient } from '@/lib/supabase/client';
 import { normalizeImageExif } from '@/lib/services/bookshelf/exif';
-import {
-  normalizedToSourceBox,
-  sourceToDisplayBox,
-  displayToSourceBox,
-  clampNormalizedBox,
-  type NormalizedBox,
-  type PixelBox,
-} from '@/lib/services/bookshelf/coordinates';
+import { type NormalizedBox } from '@/lib/services/bookshelf/coordinates';
 import { extractHighResCrop } from '@/lib/services/bookshelf/image-pipeline';
-import { validateCropInvariants } from '@/lib/services/bookshelf/crop-validator';
 import {
   segmentSpinesFromPixels,
   splitSpineBox,
@@ -49,13 +39,11 @@ import {
 import {
   batchAddBookshelfBooksAction,
   findSpineCandidatesAction,
-  enhanceUnresolvedSpinesAction,
 } from '@/lib/actions/bookshelf';
 import { getConnectedProvidersMetadataAction } from '@/lib/actions/providers';
 import type {
   BookshelfScanSession,
   DetectedSpine,
-  BookStatus,
   ConfirmedBookshelfBook,
   BookshelfCandidate,
   SpineBoundingBox,
