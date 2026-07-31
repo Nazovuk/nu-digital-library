@@ -4,10 +4,12 @@
  * Provider & Credentials Management Server Actions — NU Digital Library
  * Encrypts API keys at rest using dedicated PROVIDER_ENCRYPTION_KEY.
  * Never returns ciphertext, IVs, tags, or unmasked secrets to the client browser.
+ * Uses service-role admin client exclusively for secret storage operations after verifying user auth.
  */
 
 import { revalidatePath } from 'next/cache';
 import { createServerClient } from '@/lib/supabase/server';
+import { createAdminClient } from '@/lib/supabase/admin';
 import { encryptProviderSecret, decryptProviderSecret, maskApiKey } from '@/lib/security/encryption';
 import { getProviderAdapter, getProviderDescriptor } from '@/lib/providers/registry';
 import type { ProviderId } from '@/lib/providers/types';
@@ -57,7 +59,8 @@ export async function getConnectedProvidersMetadataAction(): Promise<MaskedProvi
 
   if (!user) return [];
 
-  const { data, error } = await supabase
+  const adminSupabase = createAdminClient();
+  const { data, error } = await adminSupabase
     .from('user_provider_credentials')
     .select('id, provider_id, masked_key, endpoint_url, preferred_model, enabled_capabilities, is_active, last_used_at, last_health_status, created_at, updated_at')
     .eq('user_id', user.id);
@@ -81,6 +84,7 @@ export async function getConnectedProvidersMetadataAction(): Promise<MaskedProvi
 
 /**
  * Saves and encrypts a user's API key credentials.
+ * Authenticates via session cookie client, then performs database upsert via service_role admin client.
  */
 export async function saveProviderCredentialAction(
   formData: FormData
@@ -108,8 +112,10 @@ export async function saveProviderCredentialAction(
 
   if (!descriptor) return { success: false, error: 'Unknown provider' };
 
-  // Fetch existing credential row for this user & provider if any
-  const { data: existingRow } = await supabase
+  const adminSupabase = createAdminClient();
+
+  // Fetch existing credential row for this authenticated user & provider if any using service_role
+  const { data: existingRow } = await adminSupabase
     .from('user_provider_credentials')
     .select('encrypted_key, iv, auth_tag, key_version, masked_key')
     .eq('user_id', user.id)
@@ -170,7 +176,8 @@ export async function saveProviderCredentialAction(
     healthStatus = 'connected';
   }
 
-  const { error: upsertErr } = await supabase.from('user_provider_credentials').upsert(
+  // Upsert using service_role admin client with user.id forced from session
+  const { error: upsertErr } = await adminSupabase.from('user_provider_credentials').upsert(
     {
       user_id: user.id,
       provider_id: providerId,
@@ -207,7 +214,8 @@ export async function disconnectProviderAction(providerId: ProviderId): Promise<
 
   if (!user) return { success: false, error: 'Authentication required' };
 
-  const { error } = await supabase
+  const adminSupabase = createAdminClient();
+  const { error } = await adminSupabase
     .from('user_provider_credentials')
     .delete()
     .eq('user_id', user.id)
@@ -241,7 +249,8 @@ export async function testProviderConnectionAction(
   let keyToTest = apiKey ? apiKey.trim() : '';
 
   if (!keyToTest) {
-    const { data: existing } = await supabase
+    const adminSupabase = createAdminClient();
+    const { data: existing } = await adminSupabase
       .from('user_provider_credentials')
       .select('encrypted_key, iv, auth_tag, key_version')
       .eq('user_id', user.id)
