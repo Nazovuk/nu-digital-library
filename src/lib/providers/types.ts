@@ -105,6 +105,7 @@ export interface VisionBookshelfResult {
     | 'rate_limit'
     | 'network_error'
     | 'invalid_response'
+    | 'model_unavailable'
     | 'model_error'
     | 'api_error'
     | 'no_provider'

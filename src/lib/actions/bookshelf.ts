@@ -270,6 +270,16 @@ export async function analyzeBookshelfVisionAction(
     modelId: creds.preferred_model || adapter.descriptor.defaultModel,
   });
 
+  // Automatically persist model migration if Gemini adapter auto-migrated away from a 404 / retired model
+  if (visionRes.modelUsed && visionRes.modelUsed !== creds.preferred_model) {
+    console.log(`[Model Migration] Persisting updated model ${visionRes.modelUsed} to user_provider_credentials`);
+    await adminSupabase
+      .from('user_provider_credentials')
+      .update({ preferred_model: visionRes.modelUsed })
+      .eq('user_id', user.id)
+      .eq('provider_id', providerId);
+  }
+
   const latencyMs = Date.now() - startTime;
 
   await adminSupabase.from('user_provider_usage_logs').insert({

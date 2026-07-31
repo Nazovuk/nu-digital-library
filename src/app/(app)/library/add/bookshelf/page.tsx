@@ -662,6 +662,13 @@ function BookshelfScanPageContent() {
 
       const aiResult = await analyzeBookshelfVisionAction(highResRowCrop.cropDataUrl);
 
+      if (aiResult.modelUsed && activeVisionProvider && activeVisionProvider.preferredModel !== aiResult.modelUsed) {
+        setActiveVisionProvider({
+          ...activeVisionProvider,
+          preferredModel: aiResult.modelUsed,
+        });
+      }
+
       if (!aiResult.success) {
         setBatchNotice(`Vision AI error (${aiResult.errorCategory || 'api_error'}): ${aiResult.error}`);
         setIsProcessing(false);

@@ -40,7 +40,7 @@ describe('Provider Registry & Adapter Architecture', () => {
 
   it('validates model availability for capability at runtime', () => {
     expect(isModelAvailableForCapability('openai', 'gpt-4o-mini', 'vision.bookshelf')).toBe(true);
-    expect(isModelAvailableForCapability('gemini', 'gemini-1.5-flash', 'vision.bookshelf')).toBe(true);
+    expect(isModelAvailableForCapability('gemini', 'gemini-3.6-flash', 'vision.bookshelf')).toBe(true);
   });
 
   it('uses durable registry-driven descriptions for BYOP vision providers', () => {
