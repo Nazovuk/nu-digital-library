@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import crypto from 'node:crypto';
 
 test.describe('Real Mobile Safari & Chromium Production Bookshelf Pipeline Parity', () => {
-  test('executes real production EXIF normalization, full rectangular shelf-row cropping, touch region editing and WebAssembly OCR', async ({
+  test('executes candidate-first streamlined workflow: 1 shelf-row crop plus 1 Scan Books tap to candidate review', async ({
     page,
     browserName,
   }) => {
@@ -31,83 +31,31 @@ test.describe('Real Mobile Safari & Chromium Production Bookshelf Pipeline Parit
     // 4. Verify Stage 2: "Crop to Bookshelf Row" appears
     await expect(page.locator('text=Crop to Bookshelf Row')).toBeVisible({ timeout: 15000 });
 
-    // 5. Test full rectangular drag handles on Stage 2 SVG
-    const svgOverlay = page.locator('svg').first();
-    await expect(svgOverlay).toBeVisible();
-
-    // Drag left edge rightward
-    const leftLine = page.locator('line.cursor-ew-resize').first();
-    if (await leftLine.isVisible()) {
-      const box = await leftLine.boundingBox();
-      if (box) {
-        await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-        await page.mouse.down();
-        await page.mouse.move(box.x + 30, box.y + box.height / 2);
-        await page.mouse.up();
-      }
-    }
-
-    // Test Reset Row resets coordinates
+    // 5. Test Reset Row & rotation controls
     const resetRowBtn = page.locator('button:has-text("Reset Row")');
     await expect(resetRowBtn).toBeVisible();
-    await resetRowBtn.click();
 
-    // 6. Confirm Bookshelf Row
-    const confirmRowBtn = page.locator('button:has-text("Confirm Bookshelf Row & Detect Spines")');
-    await expect(confirmRowBtn).toBeVisible();
-    await expect(confirmRowBtn).toBeEnabled();
-    await confirmRowBtn.click();
-
-    // 7. Verify Stage 3: Region Editor Header appears
-    await expect(page.locator('text=Selected book region')).toBeVisible({ timeout: 15000 });
-
-    // Dismiss onboarding help modal if visible
-    const gotItBtn = page.locator('button:has-text("Got it, let\'s adjust!")');
-    if (await gotItBtn.isVisible()) {
-      await gotItBtn.click();
-    }
-
-    // 8. Test region checklist tapping selection
-    const bookChecklistItem = page.locator('button:has-text("Book 2")');
-    if (await bookChecklistItem.isVisible()) {
-      await bookChecklistItem.click();
-      await expect(page.locator('text=Selected book region 2')).toBeVisible();
-    }
-
-    // 9. Test Zoomed Crop Preview visibility
-    await expect(page.locator('text=This crop will be sent to OCR')).toBeVisible();
-
-    // 10. Test Split Selected
-    const splitBtn = page.locator('button:has-text("Split Selected")');
-    if (await splitBtn.isVisible()) {
-      await splitBtn.click();
-    }
-
-    // 11. Test Merge with Next
-    const mergeBtn = page.locator('button:has-text("Merge with Next")');
-    if (await mergeBtn.isVisible()) {
-      await mergeBtn.click();
-    }
-
-    // 12. Test Delete Selected (for background wall region)
-    const deleteBtn = page.locator('button:has-text("Delete Selected")');
-    if (await deleteBtn.isVisible()) {
-      await deleteBtn.click();
-    }
-
-    // 13. Verify Confirm Regions & Run OCR button
-    const confirmOcrBtn = page.locator('button:has-text("Confirm Regions & Run OCR")');
-    await expect(confirmOcrBtn).toBeVisible();
+    // 6. Direct Streamlined Action: Tap "Scan Books" (skips mandatory per-book region editor)
+    const scanBooksBtn = page.locator('button:has-text("Scan Books")');
+    await expect(scanBooksBtn).toBeVisible();
+    await expect(scanBooksBtn).toBeEnabled();
 
     const startTime = Date.now();
-    await confirmOcrBtn.click();
+    await scanBooksBtn.click();
 
-    // 14. Wait for Stage 7: Review Detected Books
+    // 7. Directly verify Stage 7: "Review Detected Books" appears without mandatory region editing
     await expect(page.locator('text=Review Detected Books')).toBeVisible({ timeout: 120000 });
     const totalDuration = Date.now() - startTime;
 
+    // 8. Verify candidate review cards rendered
+    await expect(page.locator('text=Book #1')).toBeVisible();
+
+    // 9. Verify optional fallback actions section
+    await expect(page.locator('text=Unresolved Books or Missing Spines?')).toBeVisible();
+    await expect(page.locator('button:has-text("Advanced Regions")')).toBeVisible();
+
     // Verify Debug Panel metadata
-    const debugPanel = page.locator('text=iOS Safari/PWA Diagnostic Audit');
+    const debugPanel = page.locator('text=Candidate-First Shelf Scan Forensic Audit');
     await expect(debugPanel).toBeVisible();
 
     const reportArtifact = {

@@ -23,6 +23,9 @@ import {
   Scissors,
   Layers,
   ChevronRight,
+  BookOpen,
+  Barcode,
+  SlidersHorizontal,
 } from 'lucide-react';
 import { getDictionary, type Locale } from '@/lib/utils/i18n';
 import { createBrowserClient } from '@/lib/supabase/client';
@@ -64,11 +67,15 @@ import { AppPageContainer } from '@/components/layout/app-page-container';
 
 export interface RegionValidationStatus {
   isValid: boolean;
-  status: 'ready' | 'too_wide' | 'too_narrow' | 'background' | 'overlapping' | 'outside_row';
+  status: 'ready' | 'background' | 'overlapping' | 'outside_row';
   label: string;
   badgeClass: string;
 }
 
+/**
+ * Validates region UX without width-only invalidation rules.
+ * Wide books (e.g. The Snowball) are valid single-spine regions.
+ */
 export function validateRegionUX(
   box: SpineBoundingBox,
   allBoxes: SpineBoundingBox[],
@@ -100,24 +107,6 @@ export function validateRegionUX(
       isValid: false,
       status: 'background',
       label: 'Background Wall',
-      badgeClass: 'bg-rose-500/20 text-rose-300 border-rose-500/30',
-    };
-  }
-
-  if (box.width > 18.5) {
-    return {
-      isValid: false,
-      status: 'too_wide',
-      label: 'Too wide — may contain multiple books',
-      badgeClass: 'bg-amber-500/20 text-amber-300 border-amber-500/30',
-    };
-  }
-
-  if (box.width < 3.2) {
-    return {
-      isValid: false,
-      status: 'too_narrow',
-      label: 'Too narrow',
       badgeClass: 'bg-rose-500/20 text-rose-300 border-rose-500/30',
     };
   }
@@ -194,7 +183,7 @@ export default function BookshelfScanPage() {
   const [dragStartPoint, setDragStartPoint] = useState<{ x: number; y: number } | null>(null);
   const [initialCropState, setInitialCropState] = useState<SpineBoundingBox | null>(null);
 
-  // Mobile Touch Region Editor State
+  // Mobile Touch Region Editor State (Optional Advanced Tool)
   const [adjustedBoxes, setAdjustedBoxes] = useState<SpineBoundingBox[]>([]);
   const [boxHistory, setBoxHistory] = useState<SpineBoundingBox[][]>([]);
   const [selectedBoxIndex, setSelectedBoxIndex] = useState<number | null>(0);
@@ -204,17 +193,6 @@ export default function BookshelfScanPage() {
   // Dev / Debug Mode State
   const [debugMode, setDebugMode] = useState(false);
   const [debugLogs, setDebugLogs] = useState<string[]>([]);
-  const [confirmDiagnostics, setConfirmDiagnostics] = useState<{
-    clickCount: number;
-    lastError: string | null;
-    stageBefore: string;
-    stageAfter: string;
-  }>({
-    clickCount: 0,
-    lastError: null,
-    stageBefore: 'cropping_shelf',
-    stageAfter: 'cropping_shelf',
-  });
   const [cropDebugDetails, setCropDebugDetails] = useState<
     {
       spineIndex: number;
@@ -237,6 +215,7 @@ export default function BookshelfScanPage() {
   const [processingProgressText, setProcessingProgressText] = useState('');
   const [isBatchAdding, setIsBatchAdding] = useState(false);
   const [batchNotice, setBatchNotice] = useState<string | null>(null);
+  const [editingSpineId, setEditingSpineId] = useState<string | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const editorContainerRef = useRef<HTMLDivElement | null>(null);
@@ -535,7 +514,7 @@ export default function BookshelfScanPage() {
     }
   };
 
-  // Pointer Event Handlers for Selected Region Dragging
+  // Pointer Event Handlers for Optional Region Editor
   const handlePointerDownRegionHandle = (
     target: 'region-left' | 'region-right' | 'region-top' | 'region-bottom' | 'region-move',
     index: number,
@@ -610,31 +589,14 @@ export default function BookshelfScanPage() {
     }
   };
 
-  // Confirm Shelf Row & Run Spine Segmentation
-  const handleConfirmShelfRowCrop = async (e?: React.MouseEvent) => {
-    if (e) {
-      e.preventDefault();
-      e.stopPropagation();
-    }
-
-    setConfirmDiagnostics((prev) => ({
-      ...prev,
-      clickCount: prev.clickCount + 1,
-      stageBefore: session?.stage || 'unknown',
-      lastError: null,
-    }));
-
-    if (!session || !preparedImage) {
-      const err = 'Cannot confirm: session or prepared image missing';
-      setBatchNotice(err);
-      setConfirmDiagnostics((prev) => ({ ...prev, lastError: err }));
-      return;
-    }
+  // Direct Default Flow: Scan Books from Whole Shelf-Row Crop
+  const handleScanBooksFromShelfRowCrop = async () => {
+    if (!session || !preparedImage) return;
 
     setIsProcessing(true);
-    setProcessingProgressText(dict.bookshelfScan.stageDetecting);
+    setProcessingProgressText(dict.bookshelfScan.stageDetecting || 'Analyzing whole bookshelf row...');
     addDebugLog(
-      `Confirming shelf-row crop: x=${shelfRowCrop.x}%, y=${shelfRowCrop.y}%, w=${shelfRowCrop.width}%, h=${shelfRowCrop.height}%`
+      `Scanning whole shelf-row crop directly: x=${shelfRowCrop.x}%, y=${shelfRowCrop.y}%, w=${shelfRowCrop.width}%, h=${shelfRowCrop.height}%`
     );
 
     try {
@@ -653,107 +615,69 @@ export default function BookshelfScanPage() {
       if (ctx) {
         ctx.drawImage(img, 0, 0);
         const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
-        const detected = segmentSpinesFromPixels(imgData, shelfRowCrop);
+        const detectedBoxes = segmentSpinesFromPixels(imgData, shelfRowCrop);
 
-        setAdjustedBoxes(detected);
-        setBoxHistory([detected]);
+        setAdjustedBoxes(detectedBoxes);
+        setBoxHistory([detectedBoxes]);
         setSelectedBoxIndex(0);
-        setShowOnboardingHelp(true);
-        addDebugLog(`Spines segmented: ${detected.length} regions within shelf row`);
 
-        const updatedSession: BookshelfScanSession = {
-          ...session,
-          shelfRowCrop,
-          stage: 'adjusting_spines',
-          totalSpinesDetected: detected.length,
-        };
+        addDebugLog(`Automatic segmentation detected ${detectedBoxes.length} spine candidate regions`);
 
-        setSession(updatedSession);
-        saveBookshelfSession(updatedSession);
-
-        setConfirmDiagnostics((prev) => ({
-          ...prev,
-          stageAfter: 'adjusting_spines',
-        }));
+        await runOcrOnSpines(detectedBoxes);
       }
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : String(err);
-      setBatchNotice(`Confirmation error: ${msg}`);
-      setConfirmDiagnostics((prev) => ({ ...prev, lastError: msg }));
-      addDebugLog(`Segmentation error: ${msg}`);
-    } finally {
+      setBatchNotice(`Scan error: ${msg}`);
+      addDebugLog(`Scan error: ${msg}`);
       setIsProcessing(false);
     }
   };
 
-  // Region Editor Handlers
-  const pushBoxHistory = (newBoxes: SpineBoundingBox[]) => {
-    setBoxHistory((prev) => [...prev, newBoxes]);
-    setAdjustedBoxes(newBoxes);
-  };
+  // Open Optional Advanced Region Editor
+  const handleOpenAdvancedRegionEditor = async () => {
+    if (!session || !preparedImage) return;
 
-  const handleUndoRegionEdit = () => {
-    if (boxHistory.length > 1) {
-      const prev = boxHistory[boxHistory.length - 2];
-      setBoxHistory((h) => h.slice(0, h.length - 1));
-      setAdjustedBoxes(prev);
+    if (adjustedBoxes.length === 0) {
+      const canvas = document.createElement('canvas');
+      canvas.width = preparedImage.width;
+      canvas.height = preparedImage.height;
+      const ctx = canvas.getContext('2d');
+
+      const img = new Image();
+      await new Promise((resolve) => {
+        img.onload = resolve;
+        img.src = preparedImage.previewUrl;
+      });
+
+      if (ctx) {
+        ctx.drawImage(img, 0, 0);
+        const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+        const detectedBoxes = segmentSpinesFromPixels(imgData, shelfRowCrop);
+        setAdjustedBoxes(detectedBoxes);
+        setBoxHistory([detectedBoxes]);
+        setSelectedBoxIndex(0);
+      }
     }
+
+    const updatedSession: BookshelfScanSession = {
+      ...session,
+      shelfRowCrop,
+      stage: 'adjusting_spines',
+    };
+    setSession(updatedSession);
+    saveBookshelfSession(updatedSession);
   };
 
-  const handleSplitSelectedBox = () => {
-    if (selectedBoxIndex === null || selectedBoxIndex < 0 || selectedBoxIndex >= adjustedBoxes.length) return;
-    const target = adjustedBoxes[selectedBoxIndex];
-    const [b1, b2] = splitSpineBox(target);
-    const updated = [...adjustedBoxes.slice(0, selectedBoxIndex), b1, b2, ...adjustedBoxes.slice(selectedBoxIndex + 1)];
-    pushBoxHistory(updated);
-    setSelectedBoxIndex(selectedBoxIndex);
-  };
-
-  const handleMergeWithNextBox = () => {
-    if (selectedBoxIndex === null || selectedBoxIndex < 0 || selectedBoxIndex >= adjustedBoxes.length - 1) return;
-    const merged = mergeSpineBoxes(adjustedBoxes[selectedBoxIndex], adjustedBoxes[selectedBoxIndex + 1]);
-    const updated = [...adjustedBoxes.slice(0, selectedBoxIndex), merged, ...adjustedBoxes.slice(selectedBoxIndex + 2)];
-    pushBoxHistory(updated);
-    setSelectedBoxIndex(Math.min(selectedBoxIndex, updated.length - 1));
-  };
-
-  const handleDeleteSelectedBox = () => {
-    if (selectedBoxIndex === null || selectedBoxIndex < 0 || selectedBoxIndex >= adjustedBoxes.length) return;
-    const updated = adjustedBoxes.filter((_, i) => i !== selectedBoxIndex);
-    pushBoxHistory(updated);
-    setSelectedBoxIndex(updated.length > 0 ? Math.min(selectedBoxIndex, updated.length - 1) : null);
-  };
-
-  const handleAddMissingBook = () => {
-    const yVal = shelfRowCrop ? shelfRowCrop.y : 15;
-    const hVal = shelfRowCrop ? shelfRowCrop.height : 70;
-    const newBox: SpineBoundingBox = { x: 40, y: yVal, width: 10, height: hVal };
-    const updated = [...adjustedBoxes, newBox];
-    pushBoxHistory(updated);
-    setSelectedBoxIndex(updated.length - 1);
-  };
-
-  const handleResetDetectedRegions = () => {
-    if (boxHistory.length > 0) {
-      setAdjustedBoxes(boxHistory[0]);
-      setSelectedBoxIndex(0);
+  // Core OCR Execution Function
+  const runOcrOnSpines = async (boxes: SpineBoundingBox[]) => {
+    if (!session || !preparedImage || boxes.length === 0) {
+      setIsProcessing(false);
+      return;
     }
-  };
 
-  const regionValidations = adjustedBoxes.map((box, idx) =>
-    validateRegionUX(box, adjustedBoxes, idx, shelfRowCrop)
-  );
-  const invalidRegionsExist = regionValidations.some((v) => !v.isValid);
-  const readyRegionCount = regionValidations.filter((v) => v.isValid).length;
-
-  // Run OCR on Confirmed Spines
-  const handleRunOcrOnConfirmedSpines = async () => {
-    if (!session || !preparedImage || adjustedBoxes.length === 0 || invalidRegionsExist) return;
-
-    setIsProcessing(true);
-    setProcessingProgressText(dict.bookshelfScan.stageReading || 'Initializing Tesseract OCR...');
+    setProcessingProgressText(dict.bookshelfScan.stageReading || 'Running Tesseract OCR...');
     setCropDebugDetails([]);
-    addDebugLog(`Running OCR on ${adjustedBoxes.length} confirmed regions...`);
+    addDebugLog(`Running OCR on ${boxes.length} spine regions...`);
 
     let ocrWorker: unknown = null;
 
@@ -765,11 +689,11 @@ export default function BookshelfScanPage() {
       const detectedSpines: DetectedSpine[] = [];
       const debugDetailsList = [];
 
-      for (let i = 0; i < adjustedBoxes.length; i++) {
-        const box = adjustedBoxes[i];
+      for (let i = 0; i < boxes.length; i++) {
+        const box = boxes[i];
         const spineId = `spine-${i + 1}`;
 
-        setProcessingProgressText(`${dict.bookshelfScan.stageReading} (${i + 1}/${adjustedBoxes.length})`);
+        setProcessingProgressText(`${dict.bookshelfScan.stageReading} (${i + 1}/${boxes.length})`);
 
         const norm: NormalizedBox = {
           x: box.x / 100,
@@ -826,7 +750,7 @@ export default function BookshelfScanPage() {
           bestOrientation: ocrRes.bestOrientation,
         });
 
-        setProcessingProgressText(`${dict.bookshelfScan.stageMatching} (${i + 1}/${adjustedBoxes.length})`);
+        setProcessingProgressText(`${dict.bookshelfScan.stageMatching} (${i + 1}/${boxes.length})`);
 
         let matchRes: {
           reviewStatus: SpineReviewStatus;
@@ -910,6 +834,66 @@ export default function BookshelfScanPage() {
     }
   };
 
+  // Region Editor History Handlers
+  const pushBoxHistory = (newBoxes: SpineBoundingBox[]) => {
+    setBoxHistory((prev) => [...prev, newBoxes]);
+    setAdjustedBoxes(newBoxes);
+  };
+
+  const handleUndoRegionEdit = () => {
+    if (boxHistory.length > 1) {
+      const prev = boxHistory[boxHistory.length - 2];
+      setBoxHistory((h) => h.slice(0, h.length - 1));
+      setAdjustedBoxes(prev);
+    }
+  };
+
+  const handleSplitSelectedBox = () => {
+    if (selectedBoxIndex === null || selectedBoxIndex < 0 || selectedBoxIndex >= adjustedBoxes.length) return;
+    const target = adjustedBoxes[selectedBoxIndex];
+    const [b1, b2] = splitSpineBox(target);
+    const updated = [...adjustedBoxes.slice(0, selectedBoxIndex), b1, b2, ...adjustedBoxes.slice(selectedBoxIndex + 1)];
+    pushBoxHistory(updated);
+    setSelectedBoxIndex(selectedBoxIndex);
+  };
+
+  const handleMergeWithNextBox = () => {
+    if (selectedBoxIndex === null || selectedBoxIndex < 0 || selectedBoxIndex >= adjustedBoxes.length - 1) return;
+    const merged = mergeSpineBoxes(adjustedBoxes[selectedBoxIndex], adjustedBoxes[selectedBoxIndex + 1]);
+    const updated = [...adjustedBoxes.slice(0, selectedBoxIndex), merged, ...adjustedBoxes.slice(selectedBoxIndex + 2)];
+    pushBoxHistory(updated);
+    setSelectedBoxIndex(Math.min(selectedBoxIndex, updated.length - 1));
+  };
+
+  const handleDeleteSelectedBox = () => {
+    if (selectedBoxIndex === null || selectedBoxIndex < 0 || selectedBoxIndex >= adjustedBoxes.length) return;
+    const updated = adjustedBoxes.filter((_, i) => i !== selectedBoxIndex);
+    pushBoxHistory(updated);
+    setSelectedBoxIndex(updated.length > 0 ? Math.min(selectedBoxIndex, updated.length - 1) : null);
+  };
+
+  const handleAddMissingBook = () => {
+    const yVal = shelfRowCrop ? shelfRowCrop.y : 15;
+    const hVal = shelfRowCrop ? shelfRowCrop.height : 70;
+    const newBox: SpineBoundingBox = { x: 40, y: yVal, width: 10, height: hVal };
+    const updated = [...adjustedBoxes, newBox];
+    pushBoxHistory(updated);
+    setSelectedBoxIndex(updated.length - 1);
+  };
+
+  const handleResetDetectedRegions = () => {
+    if (boxHistory.length > 0) {
+      setAdjustedBoxes(boxHistory[0]);
+      setSelectedBoxIndex(0);
+    }
+  };
+
+  const regionValidations = adjustedBoxes.map((box, idx) =>
+    validateRegionUX(box, adjustedBoxes, idx, shelfRowCrop)
+  );
+  const invalidRegionsExist = regionValidations.some((v) => !v.isValid);
+  const readyRegionCount = regionValidations.filter((v) => v.isValid).length;
+
   const handleExecuteBatchAdd = async () => {
     if (!session) return;
     const selectedSpines = session.spines.filter((s) => s.isSelectedForBatch);
@@ -962,6 +946,34 @@ export default function BookshelfScanPage() {
     }
   };
 
+  const handleToggleSpineSelection = (spineId: string) => {
+    if (!session) return;
+    const updated = session.spines.map((s) =>
+      s.id === spineId ? { ...s, isSelectedForBatch: !s.isSelectedForBatch } : s
+    );
+    setSession({ ...session, spines: updated });
+  };
+
+  const handleUpdateSpineText = (spineId: string, title: string, author: string) => {
+    if (!session) return;
+    const updated = session.spines.map((s) =>
+      s.id === spineId
+        ? {
+            ...s,
+            userCorrections: { ...s.userCorrections, title, author },
+            isSelectedForBatch: true,
+          }
+        : s
+    );
+    setSession({ ...session, spines: updated });
+  };
+
+  const handleRemoveSpineCandidate = (spineId: string) => {
+    if (!session) return;
+    const updated = session.spines.filter((s) => s.id !== spineId);
+    setSession({ ...session, spines: updated });
+  };
+
   return (
     <AppPageContainer>
       {/* Header Bar */}
@@ -1009,7 +1021,7 @@ export default function BookshelfScanPage() {
         <div className="mb-6 p-4 bg-slate-950/90 border border-amber-500/30 rounded-2xl text-xs font-mono text-slate-300 space-y-3 shadow-xl">
           <div className="flex items-center justify-between border-b border-slate-800 pb-2">
             <span className="font-bold text-amber-400 flex items-center gap-1.5">
-              <Bug className="w-4 h-4" /> iOS Safari/PWA Diagnostic Audit
+              <Bug className="w-4 h-4" /> Candidate-First Shelf Scan Forensic Audit
             </span>
             <span className="text-[10px] text-slate-500">EXIF Tag: {exifOrientation} | Rotation: {rotationDegrees}°</span>
           </div>
@@ -1023,19 +1035,12 @@ export default function BookshelfScanPage() {
               {originalFile ? `${Math.round(originalFile.size / 1024)} KB` : 'N/A'}
             </div>
             <div>
-              <span className="text-slate-500">Confirm Clicks:</span> {confirmDiagnostics.clickCount}
-            </div>
-            <div>
               <span className="text-slate-500">Upright WxH:</span>{' '}
               {preparedImage ? `${preparedImage.width}x${preparedImage.height}` : 'N/A'}
             </div>
-          </div>
-
-          <div className="p-2 bg-slate-900/80 rounded border border-slate-800 text-[10px]">
-            <span className="text-slate-400 font-bold">Shelf Crop Norm:</span> x={shelfRowCrop.x}%, y={shelfRowCrop.y}%, w={shelfRowCrop.width}%, h={shelfRowCrop.height}% | Modified: {isRowCropModified ? 'YES' : 'NO'} | <span className="text-amber-300 font-bold">Stage: {confirmDiagnostics.stageBefore} → {confirmDiagnostics.stageAfter}</span>
-            {confirmDiagnostics.lastError && (
-              <div className="text-rose-400 font-bold mt-1">Last Error: {confirmDiagnostics.lastError}</div>
-            )}
+            <div>
+              <span className="text-slate-500">Stage:</span> {session?.stage || 'N/A'}
+            </div>
           </div>
 
           {cropDebugDetails.length > 0 && (
@@ -1105,7 +1110,7 @@ export default function BookshelfScanPage() {
           </div>
         </div>
       ) : session.stage === 'cropping_shelf' && preparedImage ? (
-        /* Stage 2: Full Rectangular Shelf-Row Crop Editor */
+        /* Stage 2: Full Rectangular Shelf-Row Crop Editor (Default Direct Streamlined UX) */
         <div className="bg-slate-900/80 border border-slate-800 rounded-2xl p-6 space-y-6 shadow-2xl">
           <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 border-b border-slate-800 pb-4">
             <div>
@@ -1114,7 +1119,7 @@ export default function BookshelfScanPage() {
                 <span>Crop to Bookshelf Row</span>
               </h2>
               <p className="text-xs text-slate-400">
-                Drag any edge, corner, or center to select ONLY upright books (exclude lantern, wall, and flat books).
+                Drag any edge or corner to frame your row of upright books, then tap <span className="font-bold text-amber-400">Scan Books</span>.
               </p>
             </div>
 
@@ -1163,7 +1168,7 @@ export default function BookshelfScanPage() {
               <div>
                 <div className="font-bold text-slate-100 mb-0.5">The bookshelf photo appears rotated sideways.</div>
                 <div className="text-amber-300/80">
-                  Upright books must extend vertically from top to bottom before segmentation. Please use <span className="font-bold text-amber-400">Rotate Left</span> or <span className="font-bold text-amber-400">Rotate Right</span> until books are upright.
+                  Upright books must extend vertically from top to bottom before scanning. Please use <span className="font-bold text-amber-400">Rotate Left</span> or <span className="font-bold text-amber-400">Rotate Right</span> until books are upright.
                 </div>
               </div>
             </div>
@@ -1189,14 +1194,12 @@ export default function BookshelfScanPage() {
               preserveAspectRatio="none"
               style={{ touchAction: 'none' }}
             >
-              {/* Dimmed Outside Mask */}
               <path
                 d={`M 0,0 L 100,0 L 100,100 L 0,100 Z M ${shelfRowCrop.x},${shelfRowCrop.y} L ${shelfRowCrop.x},${shelfRowCrop.y + shelfRowCrop.height} L ${shelfRowCrop.x + shelfRowCrop.width},${shelfRowCrop.y + shelfRowCrop.height} L ${shelfRowCrop.x + shelfRowCrop.width},${shelfRowCrop.y} Z`}
                 fill="rgba(0,0,0,0.65)"
                 fillRule="evenodd"
               />
 
-              {/* Active Center Rectangle Move Target */}
               <rect
                 x={shelfRowCrop.x}
                 y={shelfRowCrop.y}
@@ -1211,7 +1214,6 @@ export default function BookshelfScanPage() {
                 onPointerDown={(e) => handlePointerDownRowCrop('move', e)}
               />
 
-              {/* Top Handle Line */}
               <line
                 x1={shelfRowCrop.x}
                 y1={shelfRowCrop.y}
@@ -1224,7 +1226,6 @@ export default function BookshelfScanPage() {
                 onPointerDown={(e) => handlePointerDownRowCrop('top', e)}
               />
 
-              {/* Bottom Handle Line */}
               <line
                 x1={shelfRowCrop.x}
                 y1={shelfRowCrop.y + shelfRowCrop.height}
@@ -1237,7 +1238,6 @@ export default function BookshelfScanPage() {
                 onPointerDown={(e) => handlePointerDownRowCrop('bottom', e)}
               />
 
-              {/* Left Handle Line */}
               <line
                 x1={shelfRowCrop.x}
                 y1={shelfRowCrop.y}
@@ -1250,7 +1250,6 @@ export default function BookshelfScanPage() {
                 onPointerDown={(e) => handlePointerDownRowCrop('left', e)}
               />
 
-              {/* Right Handle Line */}
               <line
                 x1={shelfRowCrop.x + shelfRowCrop.width}
                 y1={shelfRowCrop.y}
@@ -1263,7 +1262,6 @@ export default function BookshelfScanPage() {
                 onPointerDown={(e) => handlePointerDownRowCrop('right', e)}
               />
 
-              {/* Four Corner Handles (44px touch targets) */}
               <circle
                 cx={shelfRowCrop.x}
                 cy={shelfRowCrop.y}
@@ -1318,7 +1316,7 @@ export default function BookshelfScanPage() {
             </div>
           )}
 
-          {/* Confirm Action Section Outside Image Bounds */}
+          {/* Streamlined Primary Flow Actions */}
           <div className="relative z-20 flex flex-col sm:flex-row items-center justify-between gap-4 pt-2 pointer-events-auto">
             <button
               type="button"
@@ -1328,42 +1326,43 @@ export default function BookshelfScanPage() {
               Retake Photo
             </button>
 
-            <div className="w-full sm:w-auto flex flex-col items-end gap-1">
+            <div className="w-full sm:w-auto flex flex-col sm:flex-row items-center gap-3">
               <button
                 type="button"
-                onClick={handleConfirmShelfRowCrop}
-                disabled={preparedImage.width > preparedImage.height * 1.15 || shelfRowCrop.width < 10 || shelfRowCrop.height < 10}
-                className="w-full sm:w-auto px-6 py-3 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs rounded-xl shadow-lg transition-all flex items-center justify-center gap-2 disabled:opacity-40 disabled:pointer-events-none"
+                onClick={handleOpenAdvancedRegionEditor}
+                className="w-full sm:w-auto px-4 py-2.5 bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold rounded-xl border border-slate-700 transition-colors flex items-center justify-center gap-1.5"
               >
-                <CheckCircle2 className="w-4 h-4" />
-                <span>Confirm Bookshelf Row & Detect Spines</span>
+                <SlidersHorizontal className="w-3.5 h-3.5 text-slate-400" />
+                <span>Advanced: Adjust Regions Manually</span>
               </button>
 
-              {preparedImage.width > preparedImage.height * 1.15 && (
-                <span className="text-[10px] text-amber-400 font-medium">
-                  ⚠️ Image is rotated sideways. Rotate before continuing.
-                </span>
-              )}
+              <button
+                type="button"
+                onClick={handleScanBooksFromShelfRowCrop}
+                disabled={preparedImage.width > preparedImage.height * 1.15 || shelfRowCrop.width < 10 || shelfRowCrop.height < 10}
+                className="w-full sm:w-auto px-7 py-3 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs rounded-xl shadow-lg transition-all flex items-center justify-center gap-2 disabled:opacity-40 disabled:pointer-events-none"
+              >
+                <Sparkles className="w-4 h-4" />
+                <span>Scan Books</span>
+              </button>
             </div>
           </div>
         </div>
       ) : session.stage === 'adjusting_spines' && preparedImage ? (
-        /* Stage 3: Redesigned Mobile-First Region Editor */
+        /* Optional Advanced Region Editor (Only opened when user explicitly taps Advanced) */
         <div className="bg-slate-900/80 border border-slate-800 rounded-2xl p-6 space-y-6 shadow-2xl">
-          {/* Header Bar with Selection Counter & Guided Instructions */}
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-800 pb-4">
             <div>
               <div className="flex items-center gap-2">
-                <h2 className="text-sm font-bold text-slate-100 flex items-center gap-2">
-                  <Edit3 className="w-4 h-4 text-amber-400" />
-                  <span>
-                    Selected book region {selectedBoxIndex !== null ? selectedBoxIndex + 1 : 0} of {adjustedBoxes.length}
-                  </span>
+                <span className="px-2 py-0.5 rounded-md bg-amber-500/20 text-amber-300 text-[10px] font-bold uppercase tracking-wider">
+                  Advanced Tool
+                </span>
+                <h2 className="text-sm font-bold text-slate-100">
+                  Selected book region {selectedBoxIndex !== null ? selectedBoxIndex + 1 : 0} of {adjustedBoxes.length}
                 </h2>
-                <span className="text-xs text-amber-400/90 font-medium">· Tap another box to select it</span>
               </div>
               <p className="text-xs text-slate-400 mt-1">
-                Each blue box should contain exactly one upright book. Tap a box, then drag its edges to fit one book.
+                Drag edges to manually fine-tune book boxes if automatic detection missed or combined spines.
               </p>
             </div>
 
@@ -1387,7 +1386,6 @@ export default function BookshelfScanPage() {
             </div>
           </div>
 
-          {/* Clear Action Buttons */}
           <div className="flex items-center gap-2 flex-wrap bg-slate-950/60 p-2.5 rounded-xl border border-slate-800">
             <button
               type="button"
@@ -1426,7 +1424,6 @@ export default function BookshelfScanPage() {
             </button>
           </div>
 
-          {/* Interactive SVG Region Editor Canvas */}
           <div
             ref={editorContainerRef}
             className="relative w-full rounded-2xl overflow-hidden border border-slate-800 bg-slate-950 select-none touch-none"
@@ -1481,20 +1478,6 @@ export default function BookshelfScanPage() {
                     >
                       #{idx + 1}
                     </text>
-
-                    {!val.isValid && (
-                      <text
-                        x={box.x + box.width / 2}
-                        y={box.y + box.height - 2}
-                        fill="#f43f5e"
-                        fontSize="2.8"
-                        fontWeight="bold"
-                        textAnchor="middle"
-                        className="drop-shadow"
-                      >
-                        ⚠️ {val.status === 'background' ? 'Wall' : val.status === 'too_wide' ? 'Wide' : 'Bad'}
-                      </text>
-                    )}
 
                     {isSelected && (
                       <g>
@@ -1560,7 +1543,6 @@ export default function BookshelfScanPage() {
             </svg>
           </div>
 
-          {/* Clean Selected-Region Zoomed Crop Preview & Live Dimensions */}
           {selectedBoxIndex !== null && selectedCropPreviewUrl && adjustedBoxes[selectedBoxIndex] && (
             <div className="p-4 bg-slate-950/80 border border-amber-500/30 rounded-2xl flex flex-col sm:flex-row items-center gap-4 shadow-lg">
               <div className="w-20 h-28 bg-slate-900 border border-slate-800 rounded-xl overflow-hidden flex-shrink-0 shadow-inner">
@@ -1569,7 +1551,7 @@ export default function BookshelfScanPage() {
 
               <div className="space-y-1.5 text-xs text-slate-300 w-full">
                 <div className="flex items-center justify-between">
-                  <span className="font-bold text-amber-400 text-sm">This crop will be sent to OCR</span>
+                  <span className="font-bold text-amber-400 text-sm">Selected Region #{selectedBoxIndex + 1}</span>
                   <span className={`px-2.5 py-0.5 rounded-full border text-[11px] font-semibold ${regionValidations[selectedBoxIndex]?.badgeClass}`}>
                     {regionValidations[selectedBoxIndex]?.label}
                   </span>
@@ -1585,41 +1567,6 @@ export default function BookshelfScanPage() {
             </div>
           )}
 
-          {/* Simple Region Checklist */}
-          <div className="space-y-2 pt-2 border-t border-slate-800">
-            <h3 className="text-xs font-bold text-slate-300 uppercase tracking-wider">Book Region Validation Checklist</h3>
-            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2">
-              {adjustedBoxes.map((box, idx) => {
-                const val = regionValidations[idx];
-                const isSelected = selectedBoxIndex === idx;
-
-                return (
-                  <button
-                    key={idx}
-                    type="button"
-                    onClick={() => setSelectedBoxIndex(idx)}
-                    className={`p-2.5 rounded-xl border text-left flex items-center justify-between gap-2 transition-all ${
-                      isSelected
-                        ? 'bg-amber-500/10 border-amber-500/50 shadow-md ring-1 ring-amber-500/30'
-                        : 'bg-slate-950/60 border-slate-800 hover:border-slate-700'
-                    }`}
-                  >
-                    <div className="flex items-center gap-2">
-                      <span className="w-5 h-5 rounded-full bg-slate-900 border border-slate-800 text-[10px] font-bold text-amber-400 flex items-center justify-center flex-shrink-0">
-                        {idx + 1}
-                      </span>
-                      <span className="text-xs font-semibold text-slate-200">Book {idx + 1}</span>
-                    </div>
-
-                    <span className={`text-[10px] px-2 py-0.5 rounded-full border font-medium ${val.badgeClass}`}>
-                      {val.label}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
           <div className="flex flex-col sm:flex-row items-center justify-between gap-4 pt-2">
             <button
               type="button"
@@ -1633,12 +1580,12 @@ export default function BookshelfScanPage() {
 
             <button
               type="button"
-              onClick={handleRunOcrOnConfirmedSpines}
+              onClick={() => runOcrOnSpines(adjustedBoxes)}
               disabled={adjustedBoxes.length === 0 || invalidRegionsExist}
               className="w-full sm:w-auto px-6 py-2.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs rounded-xl shadow-lg transition-all flex items-center justify-center gap-2 disabled:opacity-50"
             >
               <CheckCircle2 className="w-4 h-4" />
-              <span>Confirm Regions & Run OCR ({readyRegionCount} ready)</span>
+              <span>Confirm Manual Regions & Run OCR ({readyRegionCount} ready)</span>
             </button>
           </div>
         </div>
@@ -1654,7 +1601,7 @@ export default function BookshelfScanPage() {
           </div>
         </div>
       ) : session && session.stage === 'ready_for_review' ? (
-        /* Stage 7: Review & Confirmation View */
+        /* Stage 7: Candidate-First Review UI */
         <div className="space-y-6">
           <div className="bg-slate-900/80 border border-slate-800 rounded-2xl p-6 shadow-2xl flex flex-col md:flex-row md:items-center justify-between gap-4">
             <div>
@@ -1663,7 +1610,7 @@ export default function BookshelfScanPage() {
                 <span>Review Detected Books ({session.spines.length})</span>
               </h2>
               <p className="text-xs text-slate-400">
-                Confirm candidate matches or edit title and author fields before adding to your library.
+                Confirm matches, edit title or author fields, or remove unneeded candidates.
               </p>
             </div>
 
@@ -1687,51 +1634,204 @@ export default function BookshelfScanPage() {
             </div>
           )}
 
-          {/* List of Detected Spine Cards */}
+          {/* Candidate Book Cards */}
           <div className="space-y-4">
-            {session.spines.map((spine, idx) => (
-              <div key={spine.id} className="bg-slate-900/80 border border-slate-800 rounded-2xl p-5 space-y-4 shadow-xl">
-                <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-                  <div className="flex items-center gap-3">
-                    {spine.croppedSpineDataUrl && (
-                      <div className="w-12 h-20 bg-slate-950 border border-slate-800 rounded-lg overflow-hidden flex-shrink-0">
-                        <img src={spine.croppedSpineDataUrl} alt="Spine crop" className="w-full h-full object-contain" />
-                      </div>
-                    )}
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <span className="text-xs font-bold text-amber-400">Book #{idx + 1}</span>
-                        <span
-                          className={`text-[10px] px-2 py-0.5 rounded-full border ${
-                            spine.ocrConfidence >= 75
-                              ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-400'
-                              : spine.ocrConfidence >= 40
-                              ? 'bg-amber-500/10 border-amber-500/30 text-amber-400'
-                              : 'bg-slate-800 border-slate-700 text-slate-400'
-                          }`}
-                        >
-                          Confidence: {spine.ocrConfidence}%
-                        </span>
-                      </div>
+            {session.spines.map((spine, idx) => {
+              const isEditing = editingSpineId === spine.id;
+              const hasValidTitle = Boolean(spine.detectedTitle && isSearchableBookText(spine.detectedTitle) && spine.ocrConfidence >= 25);
 
-                      {spine.detectedTitle && isSearchableBookText(spine.detectedTitle) && spine.ocrConfidence >= 25 ? (
-                        <h3 className="text-sm font-bold text-slate-100">{spine.detectedTitle}</h3>
-                      ) : (
-                        <h3 className="text-sm font-semibold text-slate-400 italic flex items-center gap-1.5 mt-0.5">
-                          <span>No reliable text detected</span>
-                        </h3>
+              const matchStatusLabel =
+                spine.ocrConfidence >= 75
+                  ? 'Confident match'
+                  : spine.ocrConfidence >= 40
+                  ? 'Possible match'
+                  : 'Needs review';
+
+              const matchStatusClass =
+                spine.ocrConfidence >= 75
+                  ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-400'
+                  : spine.ocrConfidence >= 40
+                  ? 'bg-amber-500/10 border-amber-500/30 text-amber-400'
+                  : 'bg-slate-800 border-slate-700 text-slate-400';
+
+              return (
+                <div
+                  key={spine.id}
+                  className={`bg-slate-900/80 border rounded-2xl p-5 space-y-4 shadow-xl transition-all ${
+                    spine.isSelectedForBatch
+                      ? 'border-amber-500/50 ring-1 ring-amber-500/20'
+                      : 'border-slate-800'
+                  }`}
+                >
+                  <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+                    <div className="flex items-start sm:items-center gap-3.5 w-full sm:w-auto">
+                      {spine.croppedSpineDataUrl && (
+                        <div className="w-12 h-20 bg-slate-950 border border-slate-800 rounded-lg overflow-hidden flex-shrink-0 shadow-inner">
+                          <img src={spine.croppedSpineDataUrl} alt="Spine crop" className="w-full h-full object-contain" />
+                        </div>
                       )}
+                      <div className="space-y-1 w-full">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="text-xs font-bold text-amber-400">Book #{idx + 1}</span>
+                          <span className={`text-[10px] px-2 py-0.5 rounded-full border font-semibold ${matchStatusClass}`}>
+                            {matchStatusLabel} ({spine.ocrConfidence}%)
+                          </span>
+                        </div>
 
-                      <p className="text-xs text-slate-400">{spine.detectedAuthor || 'Unknown Author'}</p>
+                        {isEditing ? (
+                          <div className="space-y-2 pt-1 max-w-sm">
+                            <input
+                              type="text"
+                              defaultValue={spine.userCorrections.title || spine.detectedTitle}
+                              placeholder="Book Title"
+                              className="w-full px-3 py-1.5 bg-slate-950 border border-slate-700 rounded-lg text-xs text-slate-100 focus:outline-none focus:border-amber-400"
+                              onBlur={(e) =>
+                                handleUpdateSpineText(
+                                  spine.id,
+                                  e.target.value,
+                                  spine.userCorrections.author || spine.detectedAuthor
+                                )
+                              }
+                            />
+                            <input
+                              type="text"
+                              defaultValue={spine.userCorrections.author || spine.detectedAuthor}
+                              placeholder="Author Name"
+                              className="w-full px-3 py-1.5 bg-slate-950 border border-slate-700 rounded-lg text-xs text-slate-100 focus:outline-none focus:border-amber-400"
+                              onBlur={(e) =>
+                                handleUpdateSpineText(
+                                  spine.id,
+                                  spine.userCorrections.title || spine.detectedTitle,
+                                  e.target.value
+                                )
+                              }
+                            />
+                            <button
+                              type="button"
+                              onClick={() => setEditingSpineId(null)}
+                              className="px-2.5 py-1 bg-amber-500 text-slate-950 text-[11px] font-bold rounded-md"
+                            >
+                              Done Editing
+                            </button>
+                          </div>
+                        ) : (
+                          <div>
+                            {hasValidTitle ? (
+                              <h3 className="text-sm font-bold text-slate-100">
+                                {spine.userCorrections.title || spine.detectedTitle}
+                              </h3>
+                            ) : (
+                              <h3 className="text-sm font-semibold text-slate-400 italic">
+                                No reliable text detected
+                              </h3>
+                            )}
+                            <p className="text-xs text-slate-400">
+                              {spine.userCorrections.author || spine.detectedAuthor || 'Unknown Author'}
+                            </p>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-2 w-full sm:w-auto justify-end pt-2 sm:pt-0 border-t sm:border-0 border-slate-800">
+                      <button
+                        type="button"
+                        onClick={() => setEditingSpineId(isEditing ? null : spine.id)}
+                        className="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-300 rounded-xl border border-slate-700 transition-colors flex items-center gap-1"
+                      >
+                        <Edit3 className="w-3.5 h-3.5 text-slate-400" />
+                        <span>Edit</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveSpineCandidate(spine.id)}
+                        className="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-rose-400 rounded-xl border border-slate-700 transition-colors flex items-center gap-1"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                        <span>Remove</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleToggleSpineSelection(spine.id)}
+                        className={`px-4 py-1.5 text-xs font-bold rounded-xl transition-all flex items-center gap-1.5 ${
+                          spine.isSelectedForBatch
+                            ? 'bg-amber-500 text-slate-950 shadow-md'
+                            : 'bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700'
+                        }`}
+                      >
+                        <CheckCircle2 className="w-3.5 h-3.5" />
+                        <span>{spine.isSelectedForBatch ? 'Confirmed' : 'Select'}</span>
+                      </button>
                     </div>
                   </div>
-
-                  <div className="text-xs text-slate-400 max-w-xs font-mono text-[10px] break-all">
-                    {spine.provenance}
-                  </div>
                 </div>
-              </div>
-            ))}
+              );
+            })}
+          </div>
+
+          {/* Honest Free-Baseline Fallback Section for Unresolved Items */}
+          <div className="p-5 bg-slate-950/80 border border-slate-800 rounded-2xl space-y-4 shadow-lg">
+            <div className="flex items-center justify-between">
+              <h3 className="text-xs font-bold text-slate-200 uppercase tracking-wider">
+                Unresolved Books or Missing Spines?
+              </h3>
+              <span className="text-[11px] text-slate-400">Choose an alternative scanner or manual tool</span>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-2.5">
+              <Link
+                href="/library/add/cover"
+                className="p-3 bg-slate-900 hover:bg-slate-800/80 border border-slate-800 rounded-xl text-left transition-all flex items-center gap-2.5 group"
+              >
+                <div className="p-2 rounded-lg bg-amber-500/10 text-amber-400 border border-amber-500/20 group-hover:border-amber-500/40">
+                  <BookOpen className="w-4 h-4" />
+                </div>
+                <div>
+                  <div className="text-xs font-bold text-slate-200">Scan Cover</div>
+                  <div className="text-[10px] text-slate-400">Single book cover photo</div>
+                </div>
+              </Link>
+
+              <Link
+                href="/library/add/barcode"
+                className="p-3 bg-slate-900 hover:bg-slate-800/80 border border-slate-800 rounded-xl text-left transition-all flex items-center gap-2.5 group"
+              >
+                <div className="p-2 rounded-lg bg-amber-500/10 text-amber-400 border border-amber-500/20 group-hover:border-amber-500/40">
+                  <Barcode className="w-4 h-4" />
+                </div>
+                <div>
+                  <div className="text-xs font-bold text-slate-200">Scan Barcode</div>
+                  <div className="text-[10px] text-slate-400">ISBN camera reader</div>
+                </div>
+              </Link>
+
+              <Link
+                href="/library/add/manual"
+                className="p-3 bg-slate-900 hover:bg-slate-800/80 border border-slate-800 rounded-xl text-left transition-all flex items-center gap-2.5 group"
+              >
+                <div className="p-2 rounded-lg bg-amber-500/10 text-amber-400 border border-amber-500/20 group-hover:border-amber-500/40">
+                  <Plus className="w-4 h-4" />
+                </div>
+                <div>
+                  <div className="text-xs font-bold text-slate-200">Add Manually</div>
+                  <div className="text-[10px] text-slate-400">Type title & author</div>
+                </div>
+              </Link>
+
+              <button
+                type="button"
+                onClick={handleOpenAdvancedRegionEditor}
+                className="p-3 bg-slate-900 hover:bg-slate-800/80 border border-slate-800 rounded-xl text-left transition-all flex items-center gap-2.5 group"
+              >
+                <div className="p-2 rounded-lg bg-amber-500/10 text-amber-400 border border-amber-500/20 group-hover:border-amber-500/40">
+                  <SlidersHorizontal className="w-4 h-4" />
+                </div>
+                <div>
+                  <div className="text-xs font-bold text-slate-200">Advanced Regions</div>
+                  <div className="text-[10px] text-slate-400">Adjust crop boxes</div>
+                </div>
+              </button>
+            </div>
           </div>
         </div>
       ) : null}
