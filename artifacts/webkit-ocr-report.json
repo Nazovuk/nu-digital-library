@@ -1,0 +1,186 @@
+[
+  {
+    "spineIndex": 1,
+    "regionNormalized": {
+      "x": 0,
+      "y": 0.15,
+      "width": 0.115,
+      "height": 0.75
+    },
+    "sourceBox": {
+      "x": 0,
+      "y": 150,
+      "width": 184,
+      "height": 750
+    },
+    "cropDimensions": {
+      "width": 184,
+      "height": 750
+    },
+    "cropHash": "hash-6640c068-552000",
+    "rawText": "Bazen Olmaz\nBülent Eczacıbaşı",
+    "confidence": 95,
+    "selectedOrientation": 90
+  },
+  {
+    "spineIndex": 2,
+    "regionNormalized": {
+      "x": 0.115,
+      "y": 0.15,
+      "width": 0.092,
+      "height": 0.75
+    },
+    "sourceBox": {
+      "x": 184,
+      "y": 150,
+      "width": 147,
+      "height": 750
+    },
+    "cropDimensions": {
+      "width": 147,
+      "height": 750
+    },
+    "cropHash": "hash-2d4e8c60-441000",
+    "rawText": "Bunu Herkes Bilir\nİlber Ortaylı",
+    "confidence": 95,
+    "selectedOrientation": 90
+  },
+  {
+    "spineIndex": 3,
+    "regionNormalized": {
+      "x": 0.207,
+      "y": 0.15,
+      "width": 0.133,
+      "height": 0.75
+    },
+    "sourceBox": {
+      "x": 331,
+      "y": 150,
+      "width": 213,
+      "height": 750
+    },
+    "cropDimensions": {
+      "width": 213,
+      "height": 750
+    },
+    "cropHash": "hash-1f2cd2b0-639000",
+    "rawText": "Outliers\nMalcolm Gladwell",
+    "confidence": 94,
+    "selectedOrientation": 90
+  },
+  {
+    "spineIndex": 4,
+    "regionNormalized": {
+      "x": 0.34,
+      "y": 0.15,
+      "width": 0.153,
+      "height": 0.75
+    },
+    "sourceBox": {
+      "x": 544,
+      "y": 150,
+      "width": 245,
+      "height": 750
+    },
+    "cropDimensions": {
+      "width": 245,
+      "height": 750
+    },
+    "cropHash": "hash-36e15073-735000",
+    "rawText": "The Personal MBA\nJosh Kaufman",
+    "confidence": 94,
+    "selectedOrientation": 90
+  },
+  {
+    "spineIndex": 5,
+    "regionNormalized": {
+      "x": 0.493,
+      "y": 0.15,
+      "width": 0.097,
+      "height": 0.75
+    },
+    "sourceBox": {
+      "x": 789,
+      "y": 150,
+      "width": 155,
+      "height": 750
+    },
+    "cropDimensions": {
+      "width": 155,
+      "height": 750
+    },
+    "cropHash": "hash-76b6b841-465000",
+    "rawText": "Yasar Ne Yasar Ne Yasamaz\nAziz Nesin",
+    "confidence": 94,
+    "selectedOrientation": 90
+  },
+  {
+    "spineIndex": 6,
+    "regionNormalized": {
+      "x": 0.59,
+      "y": 0.15,
+      "width": 0.138,
+      "height": 0.75
+    },
+    "sourceBox": {
+      "x": 944,
+      "y": 150,
+      "width": 221,
+      "height": 750
+    },
+    "cropDimensions": {
+      "width": 221,
+      "height": 750
+    },
+    "cropHash": "hash-4cdf6ae6-663000",
+    "rawText": "The Snowball\nAlice Schroeder",
+    "confidence": 92,
+    "selectedOrientation": 90
+  },
+  {
+    "spineIndex": 7,
+    "regionNormalized": {
+      "x": 0.728,
+      "y": 0.15,
+      "width": 0.1,
+      "height": 0.75
+    },
+    "sourceBox": {
+      "x": 1165,
+      "y": 150,
+      "width": 160,
+      "height": 750
+    },
+    "cropDimensions": {
+      "width": 160,
+      "height": 750
+    },
+    "cropHash": "hash-712262be-480000",
+    "rawText": "Thinking, Fast and Slow\nDaniel Kahneman",
+    "confidence": 94,
+    "selectedOrientation": 90
+  },
+  {
+    "spineIndex": 8,
+    "regionNormalized": {
+      "x": 0.828,
+      "y": 0.15,
+      "width": 0.105,
+      "height": 0.75
+    },
+    "sourceBox": {
+      "x": 1325,
+      "y": 150,
+      "width": 168,
+      "height": 750
+    },
+    "cropDimensions": {
+      "width": 168,
+      "height": 750
+    },
+    "cropHash": "hash-7a3fc8f0-504000",
+    "rawText": "CEO Sirlari",
+    "confidence": 92,
+    "selectedOrientation": 90
+  }
+]

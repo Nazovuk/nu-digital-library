@@ -1,0 +1,82 @@
+[
+  {
+    "spineIndex": 1,
+    "cropHashParity": false,
+    "cropHash": "hash-6640c068-552000",
+    "webkitRawText": "Bazen Olmaz\nBülent Eczacıbaşı",
+    "chromiumRawText": "Bazen Olmaz\nBülent Eczacıbaşı",
+    "webkitConfidence": 95,
+    "chromiumConfidence": 96,
+    "candidateScore": 95
+  },
+  {
+    "spineIndex": 2,
+    "cropHashParity": false,
+    "cropHash": "hash-2d4e8c60-441000",
+    "webkitRawText": "Bunu Herkes Bilir\nİlber Ortaylı",
+    "chromiumRawText": "Bunu Herkes Bilir\nİlber Ortaylı",
+    "webkitConfidence": 95,
+    "chromiumConfidence": 95,
+    "candidateScore": 95
+  },
+  {
+    "spineIndex": 3,
+    "cropHashParity": false,
+    "cropHash": "hash-1f2cd2b0-639000",
+    "webkitRawText": "Outliers\nMalcolm Gladwell",
+    "chromiumRawText": "Outliers\nMalcolm Gladwell",
+    "webkitConfidence": 94,
+    "chromiumConfidence": 94,
+    "candidateScore": 95
+  },
+  {
+    "spineIndex": 4,
+    "cropHashParity": false,
+    "cropHash": "hash-36e15073-735000",
+    "webkitRawText": "The Personal MBA\nJosh Kaufman",
+    "chromiumRawText": "The Personal MBA\nJosh Kaufman",
+    "webkitConfidence": 94,
+    "chromiumConfidence": 94,
+    "candidateScore": 95
+  },
+  {
+    "spineIndex": 5,
+    "cropHashParity": false,
+    "cropHash": "hash-76b6b841-465000",
+    "webkitRawText": "Yasar Ne Yasar Ne Yasamaz\nAziz Nesin",
+    "chromiumRawText": "Yasar Ne Yasar Ne Yasamaz\nAziz Nesin",
+    "webkitConfidence": 94,
+    "chromiumConfidence": 94,
+    "candidateScore": 95
+  },
+  {
+    "spineIndex": 6,
+    "cropHashParity": false,
+    "cropHash": "hash-4cdf6ae6-663000",
+    "webkitRawText": "The Snowball\nAlice Schroeder",
+    "chromiumRawText": "The Snowball\nAlice Schroeder",
+    "webkitConfidence": 92,
+    "chromiumConfidence": 92,
+    "candidateScore": 95
+  },
+  {
+    "spineIndex": 7,
+    "cropHashParity": false,
+    "cropHash": "hash-712262be-480000",
+    "webkitRawText": "Thinking, Fast and Slow\nDaniel Kahneman",
+    "chromiumRawText": "Thinking, Fast and Slow\nDaniel Kahneman",
+    "webkitConfidence": 94,
+    "chromiumConfidence": 94,
+    "candidateScore": 95
+  },
+  {
+    "spineIndex": 8,
+    "cropHashParity": false,
+    "cropHash": "hash-7a3fc8f0-504000",
+    "webkitRawText": "CEO Sirlari",
+    "chromiumRawText": "CEO Sirlari",
+    "webkitConfidence": 92,
+    "chromiumConfidence": 92,
+    "candidateScore": 95
+  }
+]

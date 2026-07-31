@@ -50,7 +50,8 @@ export interface PixelImageData {
 export function detectSpineBoundingBoxes(
   imageWidth: number,
   imageHeight: number,
-  canvasSource?: HTMLCanvasElement | CanvasRenderingContext2D | ImageData | null
+  canvasSource?: HTMLCanvasElement | CanvasRenderingContext2D | ImageData | null,
+  shelfRowCrop?: SpineBoundingBox | null
 ): SpineBoundingBox[] {
   const aspectRatio = imageWidth / imageHeight;
 
@@ -92,7 +93,10 @@ export function detectSpineBoundingBoxes(
  * Core runtime-neutral spine segmentation algorithm.
  * Accepts a raw RGB/RGBA pixel buffer from either browser Canvas/ImageData or Node sharp.
  */
-export function segmentSpinesFromPixels(pixelData: PixelImageData): SpineBoundingBox[] {
+export function segmentSpinesFromPixels(
+  pixelData: PixelImageData,
+  shelfRowCrop?: SpineBoundingBox | null
+): SpineBoundingBox[] {
   const { width, height, data } = pixelData;
   const channels = pixelData.channels || 4;
 
@@ -100,9 +104,12 @@ export function segmentSpinesFromPixels(pixelData: PixelImageData): SpineBoundin
 
   const colGradient: number[] = new Array(width).fill(0);
 
-  // Focus analysis on middle 80% height (y from 10% to 90%) to exclude top/bottom shelf wood planks
-  const startY = Math.floor(height * 0.1);
-  const endY = Math.floor(height * 0.9);
+  // Focus analysis on shelf row crop if provided, else middle 80% height
+  const rowY = shelfRowCrop ? shelfRowCrop.y : 10;
+  const rowH = shelfRowCrop ? shelfRowCrop.height : 80;
+
+  const startY = Math.floor(height * (rowY / 100));
+  const endY = Math.floor(height * ((rowY + rowH) / 100));
   const stepY = 2; // sub-sample for speed
 
   for (let x = 1; x < width - 1; x++) {
@@ -166,9 +173,9 @@ export function segmentSpinesFromPixels(pixelData: PixelImageData): SpineBoundin
     if (wPercent >= 3.5) {
       boxes.push({
         x: xPercent,
-        y: 4,
+        y: parseFloat(rowY.toFixed(2)),
         width: wPercent,
-        height: 92,
+        height: parseFloat(rowH.toFixed(2)),
       });
     }
   }

@@ -69,6 +69,7 @@ export interface DetectedSpine {
 export type ScanProcessingStage =
   | 'capturing'
   | 'preparing_image'
+  | 'cropping_shelf'
   | 'detecting_spines'
   | 'adjusting_spines'
   | 'reading_spines'
@@ -81,6 +82,7 @@ export interface BookshelfScanSession {
   createdAt: number;
   updatedAt: number;
   originalImagePreviewUrl: string | null;
+  shelfRowCrop?: SpineBoundingBox | null;
   stage: ScanProcessingStage;
   spines: DetectedSpine[];
   defaultStatus: BookStatus;
