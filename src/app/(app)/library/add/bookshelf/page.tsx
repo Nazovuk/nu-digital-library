@@ -15,6 +15,7 @@ import {
   Plus,
   Sparkles,
   RotateCcw,
+  RotateCw,
   Maximize2,
   Bug,
   HelpCircle,
@@ -25,7 +26,7 @@ import {
 } from 'lucide-react';
 import { getDictionary, type Locale } from '@/lib/utils/i18n';
 import { createBrowserClient } from '@/lib/supabase/client';
-import { normalizeImageExif } from '@/lib/services/bookshelf/exif';
+import { normalizeImageExif, rotateCanonicalImage } from '@/lib/services/bookshelf/exif';
 import {
   type NormalizedBox,
   type PixelBox,
@@ -73,6 +74,16 @@ export function validateRegionUX(
   index: number,
   shelfRowCrop?: SpineBoundingBox | null
 ): RegionValidationStatus {
+  // 0. Horizontal aspect ratio check (upright book spines must be tall and narrow)
+  if (box.height <= box.width * 1.1) {
+    return {
+      isValid: false,
+      status: 'background',
+      label: 'Sideways / Stacked',
+      badgeClass: 'bg-rose-500/20 text-rose-300 border-rose-500/30',
+    };
+  }
+
   // 1. Outside shelf row
   if (shelfRowCrop) {
     if (box.y < shelfRowCrop.y - 4 || box.y + box.height > shelfRowCrop.y + shelfRowCrop.height + 4) {
@@ -148,6 +159,12 @@ export default function BookshelfScanPage() {
   const [originalFile, setOriginalFile] = useState<File | null>(null);
   const [exifOrientation, setExifOrientation] = useState<number>(1);
   const [preparedImage, setPreparedImage] = useState<{
+    blob: Blob;
+    previewUrl: string;
+    width: number;
+    height: number;
+  } | null>(null);
+  const [initialCanonicalImage, setInitialCanonicalImage] = useState<{
     blob: Blob;
     previewUrl: string;
     width: number;
@@ -329,6 +346,7 @@ export default function BookshelfScanPage() {
         height: normalized.uprightHeight,
       };
       setPreparedImage(prepared);
+      setInitialCanonicalImage(prepared);
       setShelfRowCrop(defaultRowCrop);
 
       const newSession: BookshelfScanSession = {
@@ -352,6 +370,46 @@ export default function BookshelfScanPage() {
       addDebugLog(`Image prep error: ${msg}`);
     } finally {
       setIsProcessing(false);
+    }
+  };
+
+  // Step 2: Manual Bitmap Rotation Handlers
+  const handleRotateImage = async (direction: 'cw' | 'ccw') => {
+    if (!preparedImage) return;
+    setIsProcessing(true);
+    setProcessingProgressText(`Rotating image ${direction === 'cw' ? '90° Clockwise' : '90° Counter-Clockwise'}...`);
+    try {
+      const rotated = await rotateCanonicalImage(preparedImage.previewUrl, direction);
+      const updated = {
+        ...preparedImage,
+        previewUrl: rotated.uprightDataUrl,
+        width: rotated.width,
+        height: rotated.height,
+      };
+      setPreparedImage(updated);
+      setShelfRowCrop(defaultRowCrop);
+      addDebugLog(`Rotated image bitmap ${direction.toUpperCase()}: ${rotated.width}x${rotated.height}`);
+
+      if (session) {
+        setSession({ ...session, originalImagePreviewUrl: rotated.uprightDataUrl });
+      }
+    } catch (err: unknown) {
+      addDebugLog(`Rotation error: ${err instanceof Error ? err.message : String(err)}`);
+    } finally {
+      setIsProcessing(false);
+    }
+  };
+
+  const handleResetOrientation = () => {
+    if (initialCanonicalImage) {
+      setPreparedImage({ ...initialCanonicalImage });
+      setShelfRowCrop(defaultRowCrop);
+      addDebugLog(
+        `Reset image orientation to canonical upright: ${initialCanonicalImage.width}x${initialCanonicalImage.height}`
+      );
+      if (session) {
+        setSession({ ...session, originalImagePreviewUrl: initialCanonicalImage.previewUrl });
+      }
     }
   };
 
@@ -946,26 +1004,63 @@ export default function BookshelfScanPage() {
           </div>
         </div>
       ) : session.stage === 'cropping_shelf' && preparedImage ? (
-        /* Stage 2: Crop to Bookshelf Row with Pointer Events Touch Controls */
+        /* Stage 2: Crop to Bookshelf Row with Pointer Events Touch Controls & Rotation Toolbar */
         <div className="bg-slate-900/80 border border-slate-800 rounded-2xl p-6 space-y-6 shadow-2xl">
-          <div className="flex items-center justify-between border-b border-slate-800 pb-4">
+          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 border-b border-slate-800 pb-4">
             <div>
               <h2 className="text-sm font-bold text-slate-100 flex items-center gap-2">
                 <Maximize2 className="w-4 h-4 text-amber-400" />
                 <span>Crop to Bookshelf Row</span>
               </h2>
               <p className="text-xs text-slate-400">
-                Drag the top/bottom handles to select ONLY the row of upright books.
+                Ensure books are upright, then drag top/bottom handles to select ONLY the shelf row.
               </p>
             </div>
-            <button
-              onClick={handleResetRowCrop}
-              className="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-xs text-slate-300 rounded-xl border border-slate-700 flex items-center gap-1 transition-colors"
-            >
-              <RotateCcw className="w-3.5 h-3.5" />
-              <span>Reset Row</span>
-            </button>
+
+            {/* Rotation Controls Toolbar */}
+            <div className="flex items-center gap-2 flex-wrap">
+              <button
+                onClick={() => handleRotateImage('ccw')}
+                className="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-xs text-slate-300 rounded-xl border border-slate-700 flex items-center gap-1.5 transition-colors font-semibold"
+              >
+                <RotateCcw className="w-3.5 h-3.5 text-amber-400" />
+                <span>Rotate Left</span>
+              </button>
+              <button
+                onClick={() => handleRotateImage('cw')}
+                className="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-xs text-slate-300 rounded-xl border border-slate-700 flex items-center gap-1.5 transition-colors font-semibold"
+              >
+                <RotateCw className="w-3.5 h-3.5 text-amber-400" />
+                <span>Rotate Right</span>
+              </button>
+              <button
+                onClick={handleResetRowCrop}
+                className="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-xs text-slate-300 rounded-xl border border-slate-700 flex items-center gap-1 transition-colors"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                <span>Reset Row</span>
+              </button>
+              <button
+                onClick={handleResetOrientation}
+                className="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-xs text-slate-400 hover:text-slate-200 rounded-xl border border-slate-700 flex items-center gap-1 transition-colors"
+              >
+                <span>Reset Orientation</span>
+              </button>
+            </div>
           </div>
+
+          {/* Orientation Sideways Warning Banner */}
+          {preparedImage.width > preparedImage.height * 1.15 && (
+            <div className="p-4 bg-amber-500/10 border border-amber-500/30 rounded-xl text-xs text-amber-300 flex items-start gap-3 shadow-lg">
+              <AlertCircle className="w-5 h-5 text-amber-400 flex-shrink-0 mt-0.5" />
+              <div>
+                <div className="font-bold text-slate-100 mb-0.5">The bookshelf photo appears rotated sideways.</div>
+                <div className="text-amber-300/80">
+                  Upright books must extend vertically from top to bottom before segmentation. Please use <span className="font-bold text-amber-400">Rotate Left</span> or <span className="font-bold text-amber-400">Rotate Right</span> until books are upright.
+                </div>
+              </div>
+            </div>
+          )}
 
           {/* Upright Photo Preview & Touch Interactive Crop Box */}
           <div
@@ -1047,7 +1142,8 @@ export default function BookshelfScanPage() {
 
             <button
               onClick={handleConfirmShelfRowCrop}
-              className="px-6 py-2.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs rounded-xl shadow-lg transition-all flex items-center justify-center gap-2"
+              disabled={preparedImage.width > preparedImage.height * 1.15}
+              className="px-6 py-2.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs rounded-xl shadow-lg transition-all flex items-center justify-center gap-2 disabled:opacity-40 disabled:pointer-events-none"
             >
               <CheckCircle2 className="w-4 h-4" />
               <span>Confirm Bookshelf Row & Detect Spines</span>
