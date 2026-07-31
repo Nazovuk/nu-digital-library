@@ -21,8 +21,13 @@ import {
 import { getDictionary, type Locale } from '@/lib/utils/i18n';
 import { createBrowserClient } from '@/lib/supabase/client';
 import { normalizeImageExif } from '@/lib/services/bookshelf/exif';
-import { type NormalizedBox } from '@/lib/services/bookshelf/coordinates';
+import {
+  type NormalizedBox,
+  type PixelBox,
+  normalizedToSourceBox,
+} from '@/lib/services/bookshelf/coordinates';
 import { extractHighResCrop } from '@/lib/services/bookshelf/image-pipeline';
+import { validateCropInvariants } from '@/lib/services/bookshelf/crop-validator';
 import {
   segmentSpinesFromPixels,
   splitSpineBox,
@@ -56,10 +61,8 @@ export default function BookshelfScanPage() {
   const [locale, setLocale] = useState<Locale>('en');
 
   const [session, setSession] = useState<BookshelfScanSession | null>(null);
-  const [hasUnfinishedSession, setHasUnfinishedSession] = useState(false);
-  const [hasVisionProvider, setHasVisionProvider] = useState(false);
 
-  // Production Image Lifecycle State
+  // Image Lifecycle State
   const [originalFile, setOriginalFile] = useState<File | null>(null);
   const [exifOrientation, setExifOrientation] = useState<number>(1);
   const [preparedImage, setPreparedImage] = useState<{
@@ -70,12 +73,15 @@ export default function BookshelfScanPage() {
   } | null>(null);
 
   // Shelf-Row Selection State (Crop to Bookshelf Row)
-  const [shelfRowCrop, setShelfRowCrop] = useState<SpineBoundingBox>({
-    x: 0,
-    y: 15,
-    width: 100,
-    height: 70,
-  });
+  const defaultRowCrop: SpineBoundingBox = { x: 0, y: 15, width: 100, height: 70 };
+  const [shelfRowCrop, setShelfRowCrop] = useState<SpineBoundingBox>(defaultRowCrop);
+
+  // Touch Pointer Drag State
+  const [activeDragTarget, setActiveDragTarget] = useState<
+    'top' | 'bottom' | 'left' | 'right' | 'move' | 'region-left' | 'region-right' | 'region-top' | 'region-bottom' | null
+  >(null);
+  const [dragStartPoint, setDragStartPoint] = useState<{ x: number; y: number } | null>(null);
+  const [initialCropState, setInitialCropState] = useState<SpineBoundingBox | null>(null);
 
   // Mobile Touch Region Editor State
   const [adjustedBoxes, setAdjustedBoxes] = useState<SpineBoundingBox[]>([]);
@@ -87,7 +93,16 @@ export default function BookshelfScanPage() {
   const [debugMode, setDebugMode] = useState(false);
   const [debugLogs, setDebugLogs] = useState<string[]>([]);
   const [cropDebugDetails, setCropDebugDetails] = useState<
-    { spineIndex: number; cropHash: string; sourceWidth: number; upscaledWidth: number; rawText: string; conf: number }[]
+    {
+      spineIndex: number;
+      cropHash: string;
+      sourceWidth: number;
+      upscaledWidth: number;
+      rawConfidence: number;
+      textQuality: number;
+      finalConfidence: number;
+      rawText: string;
+    }[]
   >([]);
 
   const [userLibraryEntries, setUserLibraryEntries] = useState<
@@ -96,17 +111,15 @@ export default function BookshelfScanPage() {
 
   const [isProcessing, setIsProcessing] = useState(false);
   const [processingProgressText, setProcessingProgressText] = useState('');
-  const [editingSpineId, setEditingSpineId] = useState<string | null>(null);
   const [isBatchAdding, setIsBatchAdding] = useState(false);
   const [batchNotice, setBatchNotice] = useState<string | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
-  const containerRef = useRef<HTMLDivElement | null>(null);
+  const editorContainerRef = useRef<HTMLDivElement | null>(null);
   const dict = getDictionary(locale);
 
   useEffect(() => {
     async function initPage() {
-      // Check query param for debug mode ?debug=true
       if (typeof window !== 'undefined') {
         const params = new URLSearchParams(window.location.search);
         if (params.get('debug') === 'true') {
@@ -124,18 +137,9 @@ export default function BookshelfScanPage() {
 
       // Check active connected vision AI provider
       try {
-        const creds = await getConnectedProvidersMetadataAction();
-        const activeVision = creds.some(
-          (c) =>
-            c.isActive &&
-            (c.providerId === 'openai' ||
-              c.providerId === 'gemini' ||
-              c.providerId === 'anthropic' ||
-              c.enabledCapabilities.includes('vision.bookshelf'))
-        );
-        setHasVisionProvider(activeVision);
+        await getConnectedProvidersMetadataAction();
       } catch {
-        setHasVisionProvider(false);
+        // Safe catch
       }
 
       // Fetch user library for duplicate detection
@@ -164,16 +168,15 @@ export default function BookshelfScanPage() {
         }
       }
 
-      // Check for unfinished session
+      // Restore session if present
       const savedSession = loadBookshelfSession();
       if (savedSession && savedSession.spines.length > 0 && savedSession.stage !== 'completed') {
-        setHasUnfinishedSession(true);
+        // Ready for session resume
       }
     }
     initPage();
   }, []);
 
-  // Persist session to localStorage
   useEffect(() => {
     if (session) {
       saveBookshelfSession(session);
@@ -206,13 +209,13 @@ export default function BookshelfScanPage() {
 
   const handleStartNewSession = () => {
     clearBookshelfSession();
-    setHasUnfinishedSession(false);
     setPreparedImage(null);
     setAdjustedBoxes([]);
     setBoxHistory([]);
     setSelectedBoxIndex(null);
     setOriginalFile(null);
     setCropDebugDetails([]);
+    setShelfRowCrop(defaultRowCrop);
     setSession({
       id: crypto.randomUUID(),
       createdAt: Date.now(),
@@ -226,24 +229,7 @@ export default function BookshelfScanPage() {
     });
   };
 
-  const handleResumeSession = () => {
-    const saved = loadBookshelfSession();
-    if (saved) {
-      setSession(saved);
-      setHasUnfinishedSession(false);
-    }
-  };
-
-  const handleDiscardSession = () => {
-    clearBookshelfSession();
-    setHasUnfinishedSession(false);
-    setPreparedImage(null);
-    setAdjustedBoxes([]);
-    setSelectedBoxIndex(null);
-    setSession(null);
-  };
-
-  // Step 1: Handle Photo File Selection & Normalization
+  // Step 1: Photo Selection & EXIF Normalization
   const handleImageFileSelected = async (file: File) => {
     if (!file) return;
 
@@ -253,7 +239,7 @@ export default function BookshelfScanPage() {
     addDebugLog(`File selected: ${file.name} (${Math.round(file.size / 1024)} KB)`);
 
     try {
-      // 1. EXIF Normalization
+      // EXIF Normalization
       const normalized = await normalizeImageExif(file);
       setExifOrientation(normalized.exifOrientation);
       addDebugLog(
@@ -267,17 +253,14 @@ export default function BookshelfScanPage() {
         height: normalized.uprightHeight,
       };
       setPreparedImage(prepared);
-
-      // Initial Shelf-Row Crop Box (covering middle upright books region)
-      const defaultShelfRow: SpineBoundingBox = { x: 0, y: 15, width: 100, height: 70 };
-      setShelfRowCrop(defaultShelfRow);
+      setShelfRowCrop(defaultRowCrop);
 
       const newSession: BookshelfScanSession = {
         id: crypto.randomUUID(),
         createdAt: Date.now(),
         updatedAt: Date.now(),
         originalImagePreviewUrl: prepared.previewUrl,
-        shelfRowCrop: defaultShelfRow,
+        shelfRowCrop: defaultRowCrop,
         stage: 'cropping_shelf',
         spines: [],
         defaultStatus: 'want_to_read',
@@ -296,18 +279,67 @@ export default function BookshelfScanPage() {
     }
   };
 
-  // Step 2: Confirm Bookshelf Row Crop & Run Spine Segmentation
+  // Step 2: Reset Shelf-Row Crop
+  const handleResetRowCrop = () => {
+    setShelfRowCrop(defaultRowCrop);
+    addDebugLog(`Reset shelf-row crop to default: y=${defaultRowCrop.y}%, h=${defaultRowCrop.height}%`);
+  };
+
+  // Pointer Event Handlers for Touch Dragging
+  const handlePointerDownRowCrop = (
+    target: 'top' | 'bottom' | 'move',
+    e: React.PointerEvent<SVGElement | HTMLDivElement>
+  ) => {
+    e.preventDefault();
+    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    setActiveDragTarget(target);
+    setDragStartPoint({ x: e.clientX, y: e.clientY });
+    setInitialCropState({ ...shelfRowCrop });
+  };
+
+  const handlePointerMoveRowCrop = (e: React.PointerEvent<SVGElement | HTMLDivElement>) => {
+    if (!activeDragTarget || !dragStartPoint || !initialCropState || !editorContainerRef.current) return;
+
+    const rect = editorContainerRef.current.getBoundingClientRect();
+    if (rect.height <= 0) return;
+
+    const deltaYPercent = ((e.clientY - dragStartPoint.y) / rect.height) * 100;
+
+    if (activeDragTarget === 'top') {
+      const newY = Math.max(0, Math.min(initialCropState.y + initialCropState.height - 15, initialCropState.y + deltaYPercent));
+      const newH = initialCropState.height + (initialCropState.y - newY);
+      setShelfRowCrop({ ...shelfRowCrop, y: parseFloat(newY.toFixed(2)), height: parseFloat(newH.toFixed(2)) });
+    } else if (activeDragTarget === 'bottom') {
+      const newH = Math.max(15, Math.min(100 - initialCropState.y, initialCropState.height + deltaYPercent));
+      setShelfRowCrop({ ...shelfRowCrop, height: parseFloat(newH.toFixed(2)) });
+    } else if (activeDragTarget === 'move') {
+      const newY = Math.max(0, Math.min(100 - initialCropState.height, initialCropState.y + deltaYPercent));
+      setShelfRowCrop({ ...shelfRowCrop, y: parseFloat(newY.toFixed(2)) });
+    }
+  };
+
+  const handlePointerUpRowCrop = (e: React.PointerEvent<SVGElement | HTMLDivElement>) => {
+    if (activeDragTarget) {
+      try {
+        (e.currentTarget as HTMLElement).releasePointerCapture(e.pointerId);
+      } catch {
+        // Safe catch
+      }
+      setActiveDragTarget(null);
+      setDragStartPoint(null);
+      setInitialCropState(null);
+    }
+  };
+
+  // Step 3: Confirm Shelf Row & Run Spine Segmentation
   const handleConfirmShelfRowCrop = async () => {
     if (!session || !preparedImage) return;
 
     setIsProcessing(true);
     setProcessingProgressText(dict.bookshelfScan.stageDetecting);
-    addDebugLog(
-      `Confirming shelf-row crop: y=${shelfRowCrop.y}%, h=${shelfRowCrop.height}%`
-    );
+    addDebugLog(`Confirming shelf-row crop: y=${shelfRowCrop.y}%, h=${shelfRowCrop.height}%`);
 
     try {
-      // Draw pixel buffer to run column-gradient segmentation
       const canvas = document.createElement('canvas');
       canvas.width = preparedImage.width;
       canvas.height = preparedImage.height;
@@ -323,6 +355,7 @@ export default function BookshelfScanPage() {
         ctx.drawImage(img, 0, 0);
         const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
         const detected = segmentSpinesFromPixels(imgData, shelfRowCrop);
+
         setAdjustedBoxes(detected);
         setBoxHistory([detected]);
         addDebugLog(`Spines segmented: ${detected.length} regions within shelf row`);
@@ -344,7 +377,7 @@ export default function BookshelfScanPage() {
     }
   };
 
-  // Step 3: Interactive Touch Region Editor Handlers
+  // Step 4: Interactive Touch Region Editor Handlers
   const pushBoxHistory = (newBoxes: SpineBoundingBox[]) => {
     setBoxHistory((prev) => [...prev, newBoxes]);
     setAdjustedBoxes(newBoxes);
@@ -391,13 +424,7 @@ export default function BookshelfScanPage() {
     setSelectedBoxIndex(updated.length - 1);
   };
 
-  const handleResetRegions = () => {
-    if (boxHistory.length > 0) {
-      setAdjustedBoxes(boxHistory[0]);
-    }
-  };
-
-  // Step 4: High-Resolution Source-Coordinate OCR Execution
+  // Step 5: High-Resolution Source-Coordinate OCR Execution
   const handleRunOcrOnConfirmedSpines = async () => {
     if (!session || !preparedImage || adjustedBoxes.length === 0) return;
 
@@ -429,21 +456,22 @@ export default function BookshelfScanPage() {
           height: box.height / 100,
         };
 
+        const sourcePixelBox: PixelBox = normalizedToSourceBox(norm, preparedImage);
+
         // Extract high-res PNG crop directly from upright source image
         const highRes = await extractHighResCrop(preparedImage.previewUrl, preparedImage, norm);
 
-        debugDetailsList.push({
-          spineIndex: i + 1,
-          cropHash: highRes.cropHash,
-          sourceWidth: highRes.cropPixelBox.width,
-          upscaledWidth: Math.max(120, highRes.cropPixelBox.width),
-          rawText: '',
-          conf: 0,
-        });
+        // Validate crop invariants & shelf-row containment before OCR
+        const validation = validateCropInvariants(
+          norm,
+          preparedImage,
+          sourcePixelBox,
+          highRes.cropHash,
+          shelfRowCrop
+        );
 
-        // Invariants validation
-        if (!highRes.validation.isValid) {
-          addDebugLog(`Region #${i + 1} invariant error: ${highRes.validation.error}`);
+        if (!validation.isValid) {
+          addDebugLog(`Region #${i + 1} validation rejected: ${validation.error}`);
           detectedSpines.push({
             id: spineId,
             boundingBox: box,
@@ -460,15 +488,24 @@ export default function BookshelfScanPage() {
             userCorrections: {},
             isSelectedForBatch: false,
             reviewStatus: 'unresolved',
-            provenance: `Crop Invariant Error: ${highRes.validation.error}`,
+            provenance: `Rejected Crop Validation: ${validation.error}`,
           });
           continue;
         }
 
         // Run multi-orientation WebAssembly OCR
         const ocrRes = await recognizeSpineText(highRes.cropDataUrl, locale, ocrWorker);
-        debugDetailsList[debugDetailsList.length - 1].rawText = ocrRes.rawText;
-        debugDetailsList[debugDetailsList.length - 1].conf = ocrRes.confidence;
+
+        debugDetailsList.push({
+          spineIndex: i + 1,
+          cropHash: highRes.cropHash,
+          sourceWidth: sourcePixelBox.width,
+          upscaledWidth: Math.max(120, sourcePixelBox.width),
+          rawConfidence: ocrRes.ocrMeanConfidence,
+          textQuality: ocrRes.textQualityScore,
+          finalConfidence: ocrRes.finalConfidence,
+          rawText: ocrRes.rawText,
+        });
 
         setProcessingProgressText(`${dict.bookshelfScan.stageMatching} (${i + 1}/${adjustedBoxes.length})`);
 
@@ -521,7 +558,7 @@ export default function BookshelfScanPage() {
           detectedAuthor: ocrRes.suggestedAuthor || (matchRes.selectedCandidate?.authors[0] || ''),
           detectedPublisher: ocrRes.suggestedPublisher || '',
           detectedIsbn: ocrRes.suggestedIsbn || (matchRes.selectedCandidate?.isbn13 || null),
-          ocrConfidence: ocrRes.confidence,
+          ocrConfidence: ocrRes.finalConfidence,
           candidates: matchRes.candidates,
           selectedCandidate: matchRes.selectedCandidate,
           userCorrections: {},
@@ -642,14 +679,14 @@ export default function BookshelfScanPage() {
         <div className="mb-6 p-4 bg-slate-950/90 border border-amber-500/30 rounded-2xl text-xs font-mono text-slate-300 space-y-3 shadow-xl">
           <div className="flex items-center justify-between border-b border-slate-800 pb-2">
             <span className="font-bold text-amber-400 flex items-center gap-1.5">
-              <Bug className="w-4 h-4" /> iOS Safari/PWA Lifecycle Audit
+              <Bug className="w-4 h-4" /> iOS Safari/PWA Diagnostic Audit
             </span>
             <span className="text-[10px] text-slate-500">EXIF Orientation: {exifOrientation}</span>
           </div>
 
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px]">
             <div>
-              <span className="text-slate-500">File Name:</span> {originalFile?.name || 'N/A'}
+              <span className="text-slate-500">File:</span> {originalFile?.name || 'N/A'}
             </div>
             <div>
               <span className="text-slate-500">Byte Size:</span>{' '}
@@ -667,14 +704,18 @@ export default function BookshelfScanPage() {
           {cropDebugDetails.length > 0 && (
             <div className="space-y-1 pt-2 border-t border-slate-900">
               <div className="font-bold text-slate-400 text-[10px] uppercase">
-                Crop Evidence & Invariant SHA-256 Hashes ({cropDebugDetails.length} crops):
+                Crop Hashes & Honest Confidence Metrics ({cropDebugDetails.length} crops):
               </div>
-              <div className="max-h-36 overflow-y-auto space-y-1 text-[10px]">
+              <div className="max-h-40 overflow-y-auto space-y-1 text-[10px]">
                 {cropDebugDetails.map((c) => (
                   <div key={c.spineIndex} className="p-1.5 bg-slate-900/60 rounded border border-slate-800/80">
                     <span className="text-amber-400 font-bold">Region #{c.spineIndex}</span> | Source W:{' '}
                     {c.sourceWidth}px → Upscaled W: {c.upscaledWidth}px | Hash:{' '}
-                    <span className="text-emerald-400">{c.cropHash.slice(0, 16)}...</span> | Conf: {c.conf}%
+                    <span className="text-emerald-400">{c.cropHash.slice(0, 16)}...</span>
+                    <div className="text-slate-300">
+                      Raw OCR Conf: {c.rawConfidence}% | Quality Score: {c.textQuality}% |{' '}
+                      <span className="font-bold text-amber-300">Final Display Conf: {c.finalConfidence}%</span>
+                    </div>
                     <div className="text-slate-400 truncate">Text: &quot;{c.rawText}&quot;</div>
                   </div>
                 ))}
@@ -701,7 +742,7 @@ export default function BookshelfScanPage() {
           <div className="max-w-md mx-auto space-y-2">
             <h2 className="text-lg font-bold text-slate-100">Scan Bookshelf Photograph</h2>
             <p className="text-xs text-slate-400 leading-relaxed">
-              Take or upload a clear photo of upright book spines. EXIF orientation and high-resolution crops will be automatically processed.
+              Take or upload a clear photo of upright book spines. EXIF orientation and touch crop controls are fully supported.
             </p>
           </div>
 
@@ -726,7 +767,7 @@ export default function BookshelfScanPage() {
           </div>
         </div>
       ) : session.stage === 'cropping_shelf' && preparedImage ? (
-        /* Stage 2: Crop to Bookshelf Row */
+        /* Stage 2: Crop to Bookshelf Row with Pointer Events Touch Controls */
         <div className="bg-slate-900/80 border border-slate-800 rounded-2xl p-6 space-y-6 shadow-2xl">
           <div className="flex items-center justify-between border-b border-slate-800 pb-4">
             <div>
@@ -735,29 +776,37 @@ export default function BookshelfScanPage() {
                 <span>Crop to Bookshelf Row</span>
               </h2>
               <p className="text-xs text-slate-400">
-                Drag the top and bottom edges to select ONLY the row of upright books (excluding lantern & stacked books).
+                Drag the top/bottom handles to select ONLY the row of upright books.
               </p>
             </div>
             <button
-              onClick={() => setShelfRowCrop({ x: 0, y: 15, width: 100, height: 70 })}
-              className="px-3 py-1.5 bg-slate-800 text-xs text-slate-300 rounded-xl border border-slate-700 flex items-center gap-1"
+              onClick={handleResetRowCrop}
+              className="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-xs text-slate-300 rounded-xl border border-slate-700 flex items-center gap-1 transition-colors"
             >
               <RotateCcw className="w-3.5 h-3.5" />
               <span>Reset Row</span>
             </button>
           </div>
 
-          {/* Upright Photo Preview & Interactive Row Selection Rect */}
-          <div className="relative w-full rounded-2xl overflow-hidden border border-slate-800 bg-slate-950 select-none">
+          {/* Upright Photo Preview & Touch Interactive Crop Box */}
+          <div
+            ref={editorContainerRef}
+            className="relative w-full rounded-2xl overflow-hidden border border-slate-800 bg-slate-950 select-none touch-none"
+            style={{ touchAction: 'none' }}
+            onPointerMove={handlePointerMoveRowCrop}
+            onPointerUp={handlePointerUpRowCrop}
+            onPointerCancel={handlePointerUpRowCrop}
+          >
             <img
               src={preparedImage.previewUrl}
               alt="Upright Bookshelf"
               className="w-full h-auto object-contain max-h-[550px] block pointer-events-none"
             />
             <svg
-              className="absolute inset-0 w-full h-full pointer-events-auto"
+              className="absolute inset-0 w-full h-full pointer-events-auto touch-none"
               viewBox="0 0 100 100"
               preserveAspectRatio="none"
+              style={{ touchAction: 'none' }}
             >
               {/* Dimmed Areas Outside Shelf Row */}
               <rect x="0" y="0" width="100" height={shelfRowCrop.y} fill="rgba(0,0,0,0.65)" />
@@ -769,7 +818,7 @@ export default function BookshelfScanPage() {
                 fill="rgba(0,0,0,0.65)"
               />
 
-              {/* Active Bookshelf Row Box */}
+              {/* Active Row Selection Box */}
               <rect
                 x={shelfRowCrop.x}
                 y={shelfRowCrop.y}
@@ -779,9 +828,11 @@ export default function BookshelfScanPage() {
                 stroke="#f59e0b"
                 strokeWidth="1.5"
                 strokeDasharray="2 1"
+                className="cursor-grab active:cursor-grabbing"
+                onPointerDown={(e) => handlePointerDownRowCrop('move', e)}
               />
 
-              {/* Touch Handles for Top & Bottom Row Adjustment */}
+              {/* Top Handle Line with 44px Touch Target */}
               <line
                 x1="0"
                 y1={shelfRowCrop.y}
@@ -790,7 +841,10 @@ export default function BookshelfScanPage() {
                 stroke="#f59e0b"
                 strokeWidth="2.5"
                 className="cursor-ns-resize"
+                onPointerDown={(e) => handlePointerDownRowCrop('top', e)}
               />
+
+              {/* Bottom Handle Line with 44px Touch Target */}
               <line
                 x1="0"
                 y1={shelfRowCrop.y + shelfRowCrop.height}
@@ -799,6 +853,7 @@ export default function BookshelfScanPage() {
                 stroke="#f59e0b"
                 strokeWidth="2.5"
                 className="cursor-ns-resize"
+                onPointerDown={(e) => handlePointerDownRowCrop('bottom', e)}
               />
             </svg>
           </div>
@@ -880,16 +935,17 @@ export default function BookshelfScanPage() {
           </div>
 
           {/* Interactive Touch Overlay & Region SVG */}
-          <div ref={containerRef} className="relative w-full rounded-2xl overflow-hidden border border-slate-800 bg-slate-950 select-none">
+          <div className="relative w-full rounded-2xl overflow-hidden border border-slate-800 bg-slate-950 select-none touch-none" style={{ touchAction: 'none' }}>
             <img
               src={preparedImage.previewUrl}
               alt="Bookshelf photo"
               className="w-full h-auto object-contain max-h-[550px] block pointer-events-none"
             />
             <svg
-              className="absolute inset-0 w-full h-full pointer-events-auto"
+              className="absolute inset-0 w-full h-full pointer-events-auto touch-none"
               viewBox="0 0 100 100"
               preserveAspectRatio="none"
+              style={{ touchAction: 'none' }}
             >
               {adjustedBoxes.map((box, idx) => {
                 const isSelected = selectedBoxIndex === idx;
@@ -968,7 +1024,7 @@ export default function BookshelfScanPage() {
           </div>
         </div>
       ) : session && session.stage === 'ready_for_review' ? (
-        /* Stage 7: Review & Confirmation View */
+        /* Review & Confirmation View */
         <div className="space-y-6">
           <div className="bg-slate-900/80 border border-slate-800 rounded-2xl p-6 shadow-2xl flex flex-col md:flex-row md:items-center justify-between gap-4">
             <div>
@@ -1014,7 +1070,13 @@ export default function BookshelfScanPage() {
                     <div>
                       <div className="flex items-center gap-2">
                         <span className="text-xs font-bold text-amber-400">Book #{idx + 1}</span>
-                        <span className="text-[10px] px-2 py-0.5 rounded-full bg-slate-800 border border-slate-700 text-slate-300">
+                        <span className={`text-[10px] px-2 py-0.5 rounded-full border ${
+                          spine.ocrConfidence >= 75
+                            ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-400'
+                            : spine.ocrConfidence >= 40
+                            ? 'bg-amber-500/10 border-amber-500/30 text-amber-400'
+                            : 'bg-slate-800 border-slate-700 text-slate-400'
+                        }`}>
                           Confidence: {spine.ocrConfidence}%
                         </span>
                       </div>

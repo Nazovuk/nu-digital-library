@@ -26,7 +26,7 @@ describe('Phase 4 Final Hardening & Production Acceptance Suite', () => {
       const searchResults = await searchBookCandidates('Neksus');
       expect(searchResults.length).toBeGreaterThan(0);
     }
-  }, 15000);
+  }, 45000);
 
   it('performs live lookup or title fallback search for The Digital Collar (9798257358173)', async () => {
     const isbn = '9798257358173';

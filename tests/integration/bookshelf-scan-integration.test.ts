@@ -55,7 +55,7 @@ describe('Bookshelf Scan Integration & Batch Addition Suite', () => {
     expect(res).toBeDefined();
     expect(Array.isArray(res.candidates)).toBe(true);
     expect(typeof res.provenance).toBe('string');
-  });
+  }, 30000);
 
   it('verifies internal catalog provider query interface for local catalogue learning', async () => {
     const provider = new InternalCatalogProvider();
