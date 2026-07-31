@@ -8,7 +8,7 @@
 
 import { revalidatePath } from 'next/cache';
 import { createServerClient } from '@/lib/supabase/server';
-import { encryptProviderSecret, maskApiKey } from '@/lib/security/encryption';
+import { encryptProviderSecret, decryptProviderSecret, maskApiKey } from '@/lib/security/encryption';
 import { getProviderAdapter, getProviderDescriptor } from '@/lib/providers/registry';
 import type { ProviderId } from '@/lib/providers/types';
 import { z } from 'zod';
@@ -108,8 +108,54 @@ export async function saveProviderCredentialAction(
 
   if (!descriptor) return { success: false, error: 'Unknown provider' };
 
-  if (descriptor.requiresCredential && (!apiKey || apiKey.trim() === '')) {
+  // Fetch existing credential row for this user & provider if any
+  const { data: existingRow } = await supabase
+    .from('user_provider_credentials')
+    .select('encrypted_key, iv, auth_tag, key_version, masked_key')
+    .eq('user_id', user.id)
+    .eq('provider_id', providerId)
+    .maybeSingle();
+
+  const isNewKeyProvided = Boolean(apiKey && apiKey.trim() !== '');
+
+  // If no new key provided and no existing credential row exists -> fail validation
+  if (descriptor.requiresCredential && !isNewKeyProvided && !existingRow) {
     return { success: false, error: `${descriptor.name} requires an API key.` };
+  }
+
+  let finalEncryptedKey = existingRow?.encrypted_key || '';
+  let finalIv = existingRow?.iv || '';
+  let finalAuthTag = existingRow?.auth_tag || '';
+  let finalKeyVersion = existingRow?.key_version || 'v1';
+  let finalMaskedKey = existingRow?.masked_key || '••••••••';
+  let apiKeyToTest = '';
+
+  if (isNewKeyProvided) {
+    // Encrypt new secret with dedicated PROVIDER_ENCRYPTION_KEY
+    try {
+      const encryptedPayload = encryptProviderSecret(apiKey!.trim());
+      finalEncryptedKey = encryptedPayload.encryptedHex;
+      finalIv = encryptedPayload.ivHex;
+      finalAuthTag = encryptedPayload.tagHex;
+      finalKeyVersion = encryptedPayload.keyVersion;
+      finalMaskedKey = maskApiKey(apiKey!.trim());
+      apiKeyToTest = apiKey!.trim();
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : String(err);
+      return { success: false, error: `Encryption failed: ${msg}` };
+    }
+  } else if (existingRow?.encrypted_key && existingRow?.iv && existingRow?.auth_tag) {
+    // Decrypt existing secret to perform health check
+    try {
+      apiKeyToTest = decryptProviderSecret(
+        existingRow.encrypted_key,
+        existingRow.iv,
+        existingRow.auth_tag,
+        existingRow.key_version
+      );
+    } catch {
+      apiKeyToTest = '';
+    }
   }
 
   // Perform live connection test before saving
@@ -117,41 +163,22 @@ export async function saveProviderCredentialAction(
   let healthStatus = 'untested';
 
   if (adapter) {
-    const health = await adapter.healthCheck(apiKey, endpointUrl, preferredModel);
+    const health = await adapter.healthCheck(apiKeyToTest, endpointUrl, preferredModel);
     if (!health.ok) {
-      return { success: false, error: `Connection check failed: ${health.message}` };
+      return { success: false, error: `Connection failed: ${health.message}` };
     }
     healthStatus = 'connected';
   }
-
-  // Encrypt secret with dedicated PROVIDER_ENCRYPTION_KEY
-  let encryptedPayload = {
-    encryptedHex: '',
-    ivHex: '',
-    tagHex: '',
-    keyVersion: 'v1',
-  };
-
-  if (apiKey && apiKey.trim() !== '') {
-    try {
-      encryptedPayload = encryptProviderSecret(apiKey.trim());
-    } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : String(err);
-      return { success: false, error: `Encryption failed: ${msg}` };
-    }
-  }
-
-  const maskedKey = apiKey ? maskApiKey(apiKey.trim()) : '••••••••';
 
   const { error: upsertErr } = await supabase.from('user_provider_credentials').upsert(
     {
       user_id: user.id,
       provider_id: providerId,
-      encrypted_key: encryptedPayload.encryptedHex,
-      iv: encryptedPayload.ivHex,
-      auth_tag: encryptedPayload.tagHex,
-      key_version: encryptedPayload.keyVersion,
-      masked_key: maskedKey,
+      encrypted_key: finalEncryptedKey,
+      iv: finalIv,
+      auth_tag: finalAuthTag,
+      key_version: finalKeyVersion,
+      masked_key: finalMaskedKey,
       endpoint_url: endpointUrl || null,
       preferred_model: preferredModel || descriptor.defaultModel,
       enabled_capabilities: descriptor.capabilities,
@@ -162,11 +189,11 @@ export async function saveProviderCredentialAction(
   );
 
   if (upsertErr) {
-    return { success: false, error: `Database error: ${upsertErr.message}` };
+    return { success: false, error: `Failed to save credential: ${upsertErr.message}` };
   }
 
   revalidatePath('/profile');
-  return { success: true, message: `${descriptor.name} connected successfully.` };
+  return { success: true, message: `${descriptor.name} credentials saved & verified successfully.` };
 }
 
 /**
@@ -193,7 +220,7 @@ export async function disconnectProviderAction(providerId: ProviderId): Promise<
 }
 
 /**
- * Tests provider connection without persisting credentials.
+ * Tests provider connection without persisting changes.
  */
 export async function testProviderConnectionAction(
   providerId: ProviderId,
@@ -201,16 +228,41 @@ export async function testProviderConnectionAction(
   endpointUrl?: string,
   modelId?: string
 ): Promise<{ ok: boolean; message: string }> {
+  const supabase = await createServerClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) return { ok: false, message: 'Authentication required' };
+
   const adapter = getProviderAdapter(providerId);
-  if (!adapter) {
-    return { ok: false, message: 'Provider adapter not found.' };
+  if (!adapter) return { ok: false, message: 'Unknown provider adapter' };
+
+  let keyToTest = apiKey ? apiKey.trim() : '';
+
+  if (!keyToTest) {
+    const { data: existing } = await supabase
+      .from('user_provider_credentials')
+      .select('encrypted_key, iv, auth_tag, key_version')
+      .eq('user_id', user.id)
+      .eq('provider_id', providerId)
+      .maybeSingle();
+
+    if (existing?.encrypted_key && existing.iv && existing.auth_tag) {
+      try {
+        keyToTest = decryptProviderSecret(existing.encrypted_key, existing.iv, existing.auth_tag, existing.key_version);
+      } catch (err: unknown) {
+        const msg = err instanceof Error ? err.message : String(err);
+        return { ok: false, message: `Failed to decrypt stored credential: ${msg}` };
+      }
+    }
   }
 
-  return await adapter.healthCheck(apiKey, endpointUrl, modelId);
+  return adapter.healthCheck(keyToTest, endpointUrl, modelId);
 }
 
 /**
- * Retrieves the user's scan routing preferences.
+ * Gets user scan preferences.
  */
 export async function getUserScanPreferencesAction(): Promise<UserScanPreferences> {
   const supabase = await createServerClient();
@@ -244,7 +296,7 @@ export async function getUserScanPreferencesAction(): Promise<UserScanPreference
     preferredModel: data.preferred_model || null,
     fallbackModel: data.fallback_model || null,
     scanMode: (data.scan_mode as 'quick' | 'enhanced') || 'quick',
-    maxAiRequestsPerScan: data.max_ai_requests_per_scan || 2,
+    maxAiRequestsPerScan: data.max_ai_requests_per_scan ?? 2,
     askBeforeSend: data.ask_before_send ?? true,
     unresolvedOnly: data.unresolved_only ?? true,
     consentGivenAt: data.consent_given_at || null,
@@ -252,10 +304,10 @@ export async function getUserScanPreferencesAction(): Promise<UserScanPreference
 }
 
 /**
- * Saves the user's scan routing preferences.
+ * Saves user scan preferences.
  */
 export async function saveUserScanPreferencesAction(
-  prefs: Partial<UserScanPreferences>
+  prefs: UserScanPreferences
 ): Promise<{ success: boolean; error?: string }> {
   const supabase = await createServerClient();
   const {
@@ -264,17 +316,20 @@ export async function saveUserScanPreferencesAction(
 
   if (!user) return { success: false, error: 'Authentication required' };
 
-  const { error } = await supabase.from('user_scan_preferences').upsert({
-    user_id: user.id,
-    preferred_provider_id: prefs.preferredProviderId || null,
-    preferred_model: prefs.preferredModel || null,
-    fallback_model: prefs.fallbackModel || null,
-    scan_mode: prefs.scanMode || 'quick',
-    max_ai_requests_per_scan: prefs.maxAiRequestsPerScan ?? 2,
-    ask_before_send: prefs.askBeforeSend ?? true,
-    unresolved_only: prefs.unresolvedOnly ?? true,
-    consent_given_at: prefs.consentGivenAt || null,
-  });
+  const { error } = await supabase.from('user_scan_preferences').upsert(
+    {
+      user_id: user.id,
+      preferred_provider_id: prefs.preferredProviderId,
+      preferred_model: prefs.preferredModel,
+      fallback_model: prefs.fallbackModel,
+      scan_mode: prefs.scanMode,
+      max_ai_requests_per_scan: prefs.maxAiRequestsPerScan,
+      ask_before_send: prefs.askBeforeSend,
+      unresolved_only: prefs.unresolvedOnly,
+      consent_given_at: prefs.consentGivenAt,
+    },
+    { onConflict: 'user_id' }
+  );
 
   if (error) return { success: false, error: error.message };
 

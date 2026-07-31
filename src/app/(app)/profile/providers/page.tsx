@@ -31,6 +31,7 @@ import {
   Trash2,
   RefreshCw,
   Sparkles,
+  Info,
 } from 'lucide-react';
 import { AppPageContainer } from '@/components/layout/app-page-container';
 
@@ -57,7 +58,7 @@ export default function ProvidersSettingsPage() {
   const [modelInput, setModelInput] = useState('');
 
   const [actionLoading, setActionLoading] = useState<string | null>(null);
-  const [statusMsg, setStatusMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  const [statusMsg, setStatusMsg] = useState<{ type: 'info' | 'success' | 'error'; text: string } | null>(null);
 
   const dict = getDictionary(locale);
   const allDescriptors = getAllProviderDescriptors();
@@ -103,94 +104,115 @@ export default function ProvidersSettingsPage() {
 
   const handleSaveCredential = async (providerId: ProviderId) => {
     setActionLoading(`save-${providerId}`);
-    setStatusMsg(null);
+    setStatusMsg({ type: 'info', text: 'Saving credentials & testing connection...' });
 
-    const formData = new FormData();
-    formData.append('providerId', providerId);
-    formData.append('apiKey', apiKeyInput);
-    formData.append('endpointUrl', endpointInput);
-    formData.append('preferredModel', modelInput);
+    try {
+      const formData = new FormData();
+      formData.append('providerId', providerId);
+      formData.append('apiKey', apiKeyInput);
+      formData.append('endpointUrl', endpointInput);
+      formData.append('preferredModel', modelInput);
 
-    const res = await saveProviderCredentialAction(formData);
-    setActionLoading(null);
+      const res = await saveProviderCredentialAction(formData);
 
-    if (res.success) {
-      setStatusMsg({ type: 'success', text: res.message || 'Credential saved successfully.' });
-      setApiKeyInput('');
-      setActiveFormProvider(null);
-      const updatedMeta = await getConnectedProvidersMetadataAction();
-      setConnectedMetadata(updatedMeta);
-    } else {
-      setStatusMsg({ type: 'error', text: res.error || 'Failed to save credential.' });
+      if (res.success) {
+        setStatusMsg({ type: 'success', text: res.message || 'Saved successfully.' });
+        setApiKeyInput('');
+        setActiveFormProvider(null);
+        const updatedMeta = await getConnectedProvidersMetadataAction();
+        setConnectedMetadata(updatedMeta);
+      } else {
+        setStatusMsg({ type: 'error', text: res.error || 'Failed to save credential.' });
+      }
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : String(err);
+      setStatusMsg({ type: 'error', text: `Failed to save: ${msg}` });
+    } finally {
+      setActionLoading(null);
     }
   };
 
   const handleDisconnect = async (providerId: ProviderId) => {
     setActionLoading(`disconnect-${providerId}`);
-    setStatusMsg(null);
+    setStatusMsg({ type: 'info', text: 'Disconnecting provider...' });
 
-    const res = await disconnectProviderAction(providerId);
-    setActionLoading(null);
+    try {
+      const res = await disconnectProviderAction(providerId);
 
-    if (res.success) {
-      setStatusMsg({ type: 'success', text: 'Provider disconnected.' });
-      const updatedMeta = await getConnectedProvidersMetadataAction();
-      setConnectedMetadata(updatedMeta);
+      if (res.success) {
+        setStatusMsg({ type: 'success', text: 'Provider disconnected successfully.' });
+        const updatedMeta = await getConnectedProvidersMetadataAction();
+        setConnectedMetadata(updatedMeta);
 
-      // Force quick scan mode if no vision provider left
-      const remainingActiveVision = updatedMeta.some((m) => m.isActive && m.maskedKey);
-      if (!remainingActiveVision) {
-        const newPrefs = { ...scanPrefs, scanMode: 'quick' as const };
-        setScanPrefs(newPrefs);
-        await saveUserScanPreferencesAction(newPrefs);
+        const remainingActiveVision = updatedMeta.some((m) => m.isActive && m.maskedKey);
+        if (!remainingActiveVision) {
+          const newPrefs = { ...scanPrefs, scanMode: 'quick' as const };
+          setScanPrefs(newPrefs);
+          await saveUserScanPreferencesAction(newPrefs);
+        }
+      } else {
+        setStatusMsg({ type: 'error', text: res.error || 'Failed to disconnect provider.' });
       }
-    } else {
-      setStatusMsg({ type: 'error', text: res.error || 'Failed to disconnect provider.' });
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : String(err);
+      setStatusMsg({ type: 'error', text: `Failed to disconnect: ${msg}` });
+    } finally {
+      setActionLoading(null);
     }
   };
 
   const handleTestConnection = async (providerId: ProviderId) => {
     setActionLoading(`test-${providerId}`);
-    setStatusMsg(null);
+    setStatusMsg({ type: 'info', text: 'Testing provider connection...' });
 
-    const existingMeta = connectedMetadata.find((m) => m.providerId === providerId);
-    const keyToTest = apiKeyInput || undefined;
-    const urlToTest = endpointInput || existingMeta?.endpointUrl || undefined;
-    const modelToTest = modelInput || existingMeta?.preferredModel || undefined;
+    try {
+      const existingMeta = connectedMetadata.find((m) => m.providerId === providerId);
+      const keyToTest = apiKeyInput || undefined;
+      const urlToTest = endpointInput || existingMeta?.endpointUrl || undefined;
+      const modelToTest = modelInput || existingMeta?.preferredModel || undefined;
 
-    const res = await testProviderConnectionAction(providerId, keyToTest, urlToTest, modelToTest);
-    setActionLoading(null);
+      const res = await testProviderConnectionAction(providerId, keyToTest, urlToTest, modelToTest);
 
-    if (res.ok) {
-      setStatusMsg({ type: 'success', text: `Test connection successful: ${res.message}` });
-    } else {
-      setStatusMsg({ type: 'error', text: `Test connection failed: ${res.message}` });
+      if (res.ok) {
+        setStatusMsg({ type: 'success', text: `Connection test successful: ${res.message}` });
+      } else {
+        setStatusMsg({ type: 'error', text: `Connection failed: ${res.message}` });
+      }
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : String(err);
+      setStatusMsg({ type: 'error', text: `Connection failed: ${msg}` });
+    } finally {
+      setActionLoading(null);
     }
   };
 
   const handleSavePreferences = async (newPrefs: UserScanPreferences) => {
     setActionLoading('save-prefs');
-    setStatusMsg(null);
+    setStatusMsg({ type: 'info', text: 'Saving scan preferences...' });
 
-    // If trying to save enhanced scan mode without connected vision provider, revert to quick
-    if (newPrefs.scanMode === 'enhanced' && !hasConnectedVisionProvider) {
-      newPrefs.scanMode = 'quick';
-      setStatusMsg({
-        type: 'error',
-        text: dict.providersSettings.enhancedDisabledNotice,
-      });
+    try {
+      if (newPrefs.scanMode === 'enhanced' && !hasConnectedVisionProvider) {
+        newPrefs.scanMode = 'quick';
+        setStatusMsg({
+          type: 'error',
+          text: dict.providersSettings.enhancedDisabledNotice,
+        });
+        return;
+      }
+
+      const res = await saveUserScanPreferencesAction(newPrefs);
+
+      if (res.success) {
+        setScanPrefs(newPrefs);
+        setStatusMsg({ type: 'success', text: 'Scan preferences saved successfully.' });
+      } else {
+        setStatusMsg({ type: 'error', text: res.error || 'Failed to save preferences.' });
+      }
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : String(err);
+      setStatusMsg({ type: 'error', text: `Failed to save preferences: ${msg}` });
+    } finally {
       setActionLoading(null);
-      return;
-    }
-
-    const res = await saveUserScanPreferencesAction(newPrefs);
-    setActionLoading(null);
-
-    if (res.success) {
-      setScanPrefs(newPrefs);
-      setStatusMsg({ type: 'success', text: 'Scan preferences saved.' });
-    } else {
-      setStatusMsg({ type: 'error', text: res.error || 'Failed to save preferences.' });
     }
   };
 
@@ -220,18 +242,22 @@ export default function ProvidersSettingsPage() {
         {/* Global Status Banner */}
         {statusMsg && (
           <div
-            className={`p-4 rounded-xl border text-sm flex items-start gap-3 ${
+            className={`p-4 rounded-xl border text-sm flex items-start gap-3 transition-all ${
               statusMsg.type === 'success'
                 ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300'
+                : statusMsg.type === 'info'
+                ? 'bg-amber-500/10 border-amber-500/30 text-amber-300'
                 : 'bg-rose-500/10 border-rose-500/30 text-rose-300'
             }`}
           >
             {statusMsg.type === 'success' ? (
               <CheckCircle2 className="w-5 h-5 shrink-0 mt-0.5" />
+            ) : statusMsg.type === 'info' ? (
+              <Info className="w-5 h-5 shrink-0 mt-0.5" />
             ) : (
               <AlertCircle className="w-5 h-5 shrink-0 mt-0.5" />
             )}
-            <div>{statusMsg.text}</div>
+            <div className="leading-snug">{statusMsg.text}</div>
           </div>
         )}
 
@@ -319,10 +345,7 @@ export default function ProvidersSettingsPage() {
               const isConnected = Boolean(meta && meta.isActive && meta.maskedKey);
               const isFormOpen = activeFormProvider === provider.id;
 
-              const isTestable = Boolean(
-                isConnected ||
-                  (provider.requiresCredential ? apiKeyInput.trim().length > 0 : endpointInput.trim().length > 0)
-              );
+              const isTestable = isConnected || apiKeyInput.trim().length > 0 || endpointInput.trim().length > 0;
 
               return (
                 <div
@@ -363,6 +386,7 @@ export default function ProvidersSettingsPage() {
                               setActiveFormProvider(null);
                             } else {
                               setActiveFormProvider(provider.id);
+                              setApiKeyInput('');
                               setModelInput(meta?.preferredModel || provider.defaultModel);
                               setEndpointInput(meta?.endpointUrl || '');
                             }
@@ -381,6 +405,7 @@ export default function ProvidersSettingsPage() {
                                 setActiveFormProvider(null);
                               } else {
                                 setActiveFormProvider(provider.id);
+                                setApiKeyInput('');
                                 setModelInput(meta?.preferredModel || provider.defaultModel);
                                 setEndpointInput(meta?.endpointUrl || '');
                               }
@@ -394,9 +419,13 @@ export default function ProvidersSettingsPage() {
                             type="button"
                             onClick={() => handleDisconnect(provider.id)}
                             disabled={actionLoading === `disconnect-${provider.id}`}
-                            className="px-3 py-1.5 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 text-xs font-semibold flex items-center gap-1.5 transition-colors border border-rose-500/20 cursor-pointer"
+                            className="px-3 py-1.5 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 text-xs font-semibold flex items-center gap-1.5 transition-colors border border-rose-500/20 cursor-pointer disabled:opacity-40"
                           >
-                            <Trash2 className="w-3.5 h-3.5" />
+                            {actionLoading === `disconnect-${provider.id}` ? (
+                              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                            ) : (
+                              <Trash2 className="w-3.5 h-3.5" />
+                            )}
                             <span>{dict.providersSettings.disconnectButton}</span>
                           </button>
                         </div>
@@ -409,7 +438,7 @@ export default function ProvidersSettingsPage() {
                     <div className="p-3 rounded-xl bg-slate-950/60 border border-slate-800/80 text-xs text-slate-400 flex flex-wrap gap-x-6 gap-y-1.5">
                       <div>
                         <span className="text-slate-500">API Key:</span>{' '}
-                        <span className="font-mono text-slate-200">{meta.maskedKey}</span>
+                        <span className="font-mono text-slate-200 font-bold">{meta.maskedKey}</span>
                       </div>
                       <div>
                         <span className="text-slate-500">Model:</span>{' '}
@@ -430,13 +459,13 @@ export default function ProvidersSettingsPage() {
                       {provider.requiresCredential && (
                         <div>
                           <label className="block text-xs font-semibold text-slate-300 mb-1">
-                            API Key
+                            API Key {isConnected && <span className="text-slate-500 font-normal">(Leave blank to keep existing connected key: {meta?.maskedKey})</span>}
                           </label>
                           <input
                             type="password"
                             value={apiKeyInput}
                             onChange={(e) => setApiKeyInput(e.target.value)}
-                            placeholder="sk-..."
+                            placeholder={isConnected ? '••••••••••••••••' : 'Enter your API key...'}
                             className="w-full px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-800 text-slate-100 text-sm focus:outline-none focus:border-amber-500 font-mono"
                           />
                         </div>
@@ -479,12 +508,12 @@ export default function ProvidersSettingsPage() {
                           type="button"
                           onClick={() => handleSaveCredential(provider.id)}
                           disabled={actionLoading === `save-${provider.id}`}
-                          className="w-full sm:flex-1 py-2.5 px-4 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold rounded-xl transition-all text-xs flex items-center justify-center gap-2 cursor-pointer shadow"
+                          className="w-full sm:flex-1 py-2.5 px-4 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold rounded-xl transition-all text-xs flex items-center justify-center gap-2 cursor-pointer shadow disabled:opacity-50"
                         >
                           {actionLoading === `save-${provider.id}` ? (
                             <>
                               <Loader2 className="w-4 h-4 animate-spin" />
-                              <span>Saving & Testing...</span>
+                              <span>Saving...</span>
                             </>
                           ) : (
                             <span>{dict.providersSettings.connectButton}</span>
