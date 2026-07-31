@@ -45,7 +45,7 @@ export function extractTitleAuthorHeuristics(lines: string[]): {
     suggestedAuthor = cleanLines[authorLineIdx].replace(authorPrefixRegex, '').trim();
     const titleLines = cleanLines.filter((_, idx) => idx !== authorLineIdx);
     if (titleLines.length > 0) {
-      suggestedTitle = titleLines.join(' ');
+      suggestedTitle = titleLines[0];
     }
   } else if (cleanLines.length === 1) {
     // Single line: might contain both title and author or title only

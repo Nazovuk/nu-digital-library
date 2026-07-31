@@ -110,7 +110,6 @@ export function segmentSpinesFromPixels(pixelData: PixelImageData): SpineBoundin
     let count = 0;
 
     for (let y = startY; y < endY; y += stepY) {
-      const idxCurr = (y * width + x) * channels;
       const idxLeft = (y * width + (x - 1)) * channels;
       const idxRight = (y * width + (x + 1)) * channels;
 

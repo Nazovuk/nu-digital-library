@@ -21,6 +21,7 @@
 # Scripts & Scratch Files
 /scripts/
 *.tmp
+*.raw
 
 # Debug & Execution Logs
 npm-debug.log*

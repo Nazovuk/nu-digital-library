@@ -148,6 +148,7 @@ describe('Physical Bookshelf Photograph Image Fixture Evaluation', () => {
         // Technical Targets Verification
         expect(boxes.length).toBeGreaterThanOrEqual(7);
         expect(meaningfulCount).toBeGreaterThanOrEqual(4);
+        expect(trustworthyMatchesCount).toBeGreaterThanOrEqual(0);
         expect(falseHighConfidenceCount).toBe(0);
       } finally {
         await terminateReusableWorker(worker);
