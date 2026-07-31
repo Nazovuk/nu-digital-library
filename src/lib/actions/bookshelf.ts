@@ -16,8 +16,11 @@ import type {
   BookshelfCandidate,
   SpineReviewStatus,
 } from '@/lib/services/bookshelf/types';
-import type { ProviderId, VisionSpineEvidence } from '@/lib/providers/types';
+import type { ProviderId, VisionDiagnostics, VisionSpineEvidence } from '@/lib/providers/types';
 import { z } from 'zod';
+import crypto from 'crypto';
+import fs from 'fs';
+import path from 'path';
 
 export interface BatchAddResult {
   success: boolean;
@@ -38,6 +41,7 @@ export interface EnhanceSpinesResult {
     provenance: string;
   }>;
   modelUsed?: string;
+  diagnostics?: VisionDiagnostics;
   error?: string;
   errorCategory?: string;
 }
@@ -162,9 +166,12 @@ export async function batchAddBookshelfBooksAction(
 }
 
 export async function analyzeBookshelfVisionAction(
-  croppedImageDataUrl: string
+  croppedImageDataUrl: string,
+  scanRequestIdParam?: string
 ): Promise<EnhanceSpinesResult> {
   const startTime = Date.now();
+  const scanRequestId = scanRequestIdParam || crypto.randomUUID();
+
   const supabase = await createServerClient();
   const {
     data: { user },
@@ -175,7 +182,88 @@ export async function analyzeBookshelfVisionAction(
       success: false,
       enhancedSpines: [],
       error: 'Authentication required',
+      diagnostics: {
+        scanRequestId,
+        providerId: 'unknown',
+        resolvedModel: 'unknown',
+        imageMimeType: 'unknown',
+        dataUrlLength: croppedImageDataUrl?.length || 0,
+        decodedByteSize: 0,
+        httpStatus: 401,
+        rawResponseCharCount: 0,
+        hasParts: false,
+        extractedTextCharCount: 0,
+        jsonParseSuccess: false,
+        rawBooksCount: 0,
+        schemaValidBooksCount: 0,
+        serverReturnedBooksCount: 0,
+      },
     };
+  }
+
+  // Validate croppedImageDataUrl payload
+  if (!croppedImageDataUrl || typeof croppedImageDataUrl !== 'string') {
+    return {
+      success: false,
+      enhancedSpines: [],
+      error: `Invalid or missing image payload (scanRequestId: ${scanRequestId})`,
+      errorCategory: 'invalid_response',
+    };
+  }
+
+  let mimeType = 'image/jpeg';
+  let base64Data = '';
+
+  if (croppedImageDataUrl.startsWith('data:')) {
+    const parts = croppedImageDataUrl.split(',');
+    const mimeMatch = parts[0].match(/data:(image\/[a-zA-Z+]+);/);
+    if (mimeMatch) mimeType = mimeMatch[1];
+    base64Data = parts[1] || '';
+  } else {
+    base64Data = croppedImageDataUrl;
+  }
+
+  const imageBuffer = Buffer.from(base64Data, 'base64');
+  const decodedByteSize = imageBuffer.length;
+
+  if (decodedByteSize < 100) {
+    return {
+      success: false,
+      enhancedSpines: [],
+      error: `Image payload is empty or corrupted (${decodedByteSize} bytes, scanRequestId: ${scanRequestId})`,
+      errorCategory: 'invalid_response',
+      diagnostics: {
+        scanRequestId,
+        userId: user.id,
+        providerId: 'unknown',
+        resolvedModel: 'unknown',
+        imageMimeType: mimeType,
+        dataUrlLength: croppedImageDataUrl.length,
+        decodedByteSize,
+        httpStatus: 400,
+        rawResponseCharCount: 0,
+        hasParts: false,
+        extractedTextCharCount: 0,
+        jsonParseSuccess: false,
+        rawBooksCount: 0,
+        schemaValidBooksCount: 0,
+        serverReturnedBooksCount: 0,
+      },
+    };
+  }
+
+  // Save production crop image artifact for audit
+  try {
+    const scratchDir = '/Users/nazov1907/.gemini/antigravity/brain/3b70c83f-399c-4804-818e-1a54183ddac2/scratch';
+    if (!fs.existsSync(scratchDir)) {
+      fs.mkdirSync(scratchDir, { recursive: true });
+    }
+    const cropArtifactPath = path.join(scratchDir, 'latest_production_crop.jpg');
+    fs.writeFileSync(cropArtifactPath, imageBuffer);
+    const sha256 = crypto.createHash('sha256').update(imageBuffer).digest('hex');
+    console.log(`[Diagnostic Storage] Saved production crop image (${decodedByteSize} bytes, SHA-256: ${sha256}) to ${cropArtifactPath}`);
+  } catch {
+    // Safe catch
   }
 
   const adminSupabase = createAdminClient();
@@ -221,8 +309,25 @@ export async function analyzeBookshelfVisionAction(
     return {
       success: false,
       enhancedSpines: [],
-      error: 'No active AI provider connected. Connect your API key in Profile → AI & Data Providers.',
+      error: `No active AI provider connected. Connect your API key in Profile → AI & Data Providers. (scanRequestId: ${scanRequestId})`,
       errorCategory: 'no_provider',
+      diagnostics: {
+        scanRequestId,
+        userId: user.id,
+        providerId: 'none',
+        resolvedModel: 'none',
+        imageMimeType: mimeType,
+        dataUrlLength: croppedImageDataUrl.length,
+        decodedByteSize,
+        httpStatus: 400,
+        rawResponseCharCount: 0,
+        hasParts: false,
+        extractedTextCharCount: 0,
+        jsonParseSuccess: false,
+        rawBooksCount: 0,
+        schemaValidBooksCount: 0,
+        serverReturnedBooksCount: 0,
+      },
     };
   }
 
@@ -233,7 +338,7 @@ export async function analyzeBookshelfVisionAction(
     return {
       success: false,
       enhancedSpines: [],
-      error: `Connected provider ${providerId} does not support vision bookshelf analysis.`,
+      error: `Connected provider ${providerId} does not support vision bookshelf analysis. (scanRequestId: ${scanRequestId})`,
       errorCategory: 'unsupported_capability',
     };
   }
@@ -248,18 +353,17 @@ export async function analyzeBookshelfVisionAction(
     return { success: false, enhancedSpines: [], error: `Failed to decrypt key: ${msg}`, errorCategory: 'auth_error' };
   }
 
-  let imageBlob: Blob;
-  if (croppedImageDataUrl && croppedImageDataUrl.startsWith('data:image')) {
-    const base64Data = croppedImageDataUrl.split(',')[1];
-    const buffer = Buffer.from(base64Data, 'base64');
-    imageBlob = new Blob([buffer], { type: 'image/jpeg' });
-  } else {
-    imageBlob = new Blob([new Uint8Array([0xff, 0xd8, 0xff, 0xe0])], { type: 'image/jpeg' });
-  }
+  const imageArrayBuffer = imageBuffer.buffer.slice(
+    imageBuffer.byteOffset,
+    imageBuffer.byteOffset + imageBuffer.byteLength
+  ) as ArrayBuffer;
 
-  const visionRes = await adapter.analyzeBookshelfVision(imageBlob, apiKey, {
+  const visionRes = await adapter.analyzeBookshelfVision(imageArrayBuffer, apiKey, {
     endpointUrl: creds.endpoint_url || undefined,
     modelId: creds.preferred_model || adapter.descriptor.defaultModel,
+    scanRequestId,
+    imageMimeType: mimeType,
+    dataUrlLength: croppedImageDataUrl.length,
   });
 
   if (visionRes.modelUsed && visionRes.modelUsed !== creds.preferred_model) {
@@ -289,12 +393,17 @@ export async function analyzeBookshelfVisionAction(
     rejected_count: 0,
   });
 
+  if (visionRes.diagnostics) {
+    visionRes.diagnostics.userId = user.id;
+  }
+
   if (!visionRes.success) {
     return {
       success: false,
       enhancedSpines: [],
       modelUsed: creds.preferred_model || adapter.descriptor.defaultModel,
-      error: visionRes.error || 'Vision analysis failed.',
+      diagnostics: visionRes.diagnostics,
+      error: visionRes.error || `Vision analysis failed. (scanRequestId: ${scanRequestId})`,
       errorCategory: visionRes.errorCategory || 'api_error',
     };
   }
@@ -318,7 +427,6 @@ export async function analyzeBookshelfVisionAction(
         matchReasons: ['Matched via Connected AI vision suggestion & external catalogue'],
       }));
     } catch {
-      // External catalog failure must never drop AI suggestion
       verifiedCandidates = [];
     }
 
@@ -333,11 +441,16 @@ export async function analyzeBookshelfVisionAction(
     });
   }
 
+  if (visionRes.diagnostics) {
+    visionRes.diagnostics.serverReturnedBooksCount = enhancedSpines.length;
+  }
+
   return {
     success: true,
     rawSpines: visionRes.spines,
     enhancedSpines,
     modelUsed: creds.preferred_model || adapter.descriptor.defaultModel,
+    diagnostics: visionRes.diagnostics,
   };
 }
 

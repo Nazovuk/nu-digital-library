@@ -93,12 +93,36 @@ export interface VisionSpineEvidence {
   editionConfidence?: number;
 }
 
+export interface VisionDiagnostics {
+  scanRequestId: string;
+  userId?: string;
+  providerId: string;
+  resolvedModel: string;
+  imageMimeType: string;
+  dataUrlLength: number;
+  decodedByteSize: number;
+  imageWidth?: number;
+  imageHeight?: number;
+  httpStatus: number;
+  contentType?: string;
+  finishReason?: string;
+  rawResponseCharCount: number;
+  hasParts: boolean;
+  extractedTextCharCount: number;
+  jsonParseSuccess: boolean;
+  rawBooksCount: number;
+  schemaValidBooksCount: number;
+  serverReturnedBooksCount: number;
+  clientReceivedBooksCount?: number;
+}
+
 export interface VisionBookshelfResult {
   success: boolean;
   spines: VisionSpineEvidence[];
   modelUsed: string;
   latencyMs: number;
   tokensUsed?: number;
+  diagnostics?: VisionDiagnostics;
   error?: string;
   errorCategory?:
     | 'auth_error'
@@ -118,6 +142,6 @@ export interface ProviderAdapter {
   analyzeBookshelfVision?(
     imageBlob: Blob | ArrayBuffer,
     apiKey: string,
-    options?: { endpointUrl?: string; modelId?: string; unresolvedSpines?: Array<{ id: string; ocrTitle?: string; ocrAuthor?: string }> }
+    options?: { endpointUrl?: string; modelId?: string; scanRequestId?: string; imageMimeType?: string; dataUrlLength?: number }
   ): Promise<VisionBookshelfResult>;
 }

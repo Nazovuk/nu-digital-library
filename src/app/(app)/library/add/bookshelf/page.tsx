@@ -69,6 +69,7 @@ import type {
   SpineBoundingBox,
   SpineReviewStatus,
 } from '@/lib/services/bookshelf/types';
+import type { VisionDiagnostics } from '@/lib/providers/types';
 import { AppPageContainer } from '@/components/layout/app-page-container';
 
 // ============================================================
@@ -276,6 +277,7 @@ function BookshelfScanPageContent() {
   const [batchNotice, setBatchNotice] = useState<string | null>(null);
   const [editingSpineId, setEditingSpineId] = useState<string | null>(null);
   const [aiDiagnosticSummary, setAiDiagnosticSummary] = useState<string | null>(null);
+  const [visionDiagnostics, setVisionDiagnostics] = useState<VisionDiagnostics | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const editorContainerRef = useRef<HTMLDivElement | null>(null);
@@ -659,9 +661,14 @@ function BookshelfScanPageContent() {
         height: shelfRowCrop.height / 100,
       };
 
+      const scanRequestId = crypto.randomUUID();
       const highResRowCrop = await extractHighResCrop(preparedImage.previewUrl, preparedImage, normShelfCrop);
 
-      const aiResult = await analyzeBookshelfVisionAction(highResRowCrop.cropDataUrl);
+      const aiResult = await analyzeBookshelfVisionAction(highResRowCrop.cropDataUrl, scanRequestId);
+
+      if (aiResult.diagnostics) {
+        setVisionDiagnostics(aiResult.diagnostics);
+      }
 
       if (aiResult.modelUsed && activeVisionProvider && activeVisionProvider.preferredModel !== aiResult.modelUsed) {
         setActiveVisionProvider({
@@ -677,7 +684,7 @@ function BookshelfScanPageContent() {
       }
 
       if (!aiResult.enhancedSpines || aiResult.enhancedSpines.length === 0) {
-        setBatchNotice('Gemini completed the scan but did not return any usable books.');
+        setBatchNotice(aiResult.error || `Gemini completed the scan but did not return any usable books. (scanRequestId: ${scanRequestId})`);
         setIsProcessing(false);
         return;
       }
@@ -1206,6 +1213,22 @@ function BookshelfScanPageContent() {
               </div>
             )}
           </div>
+
+          {visionDiagnostics && (
+            <div className="pt-2 border-t border-slate-800 space-y-1.5 text-[11px] text-amber-200">
+              <div className="font-bold text-amber-400">Production Vision AI Request Diagnostics:</div>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                <div><span className="text-slate-500">Request ID:</span> {visionDiagnostics.scanRequestId}</div>
+                <div><span className="text-slate-500">Model:</span> {visionDiagnostics.resolvedModel}</div>
+                <div><span className="text-slate-500">Image Bytes:</span> {visionDiagnostics.decodedByteSize} bytes</div>
+                <div><span className="text-slate-500">Dimensions:</span> {preparedImage ? `${preparedImage.width}x${preparedImage.height}` : 'N/A'}</div>
+                <div><span className="text-slate-500">HTTP Status:</span> {visionDiagnostics.httpStatus} ({visionDiagnostics.finishReason || 'OK'})</div>
+                <div><span className="text-slate-500">Raw Chars:</span> {visionDiagnostics.rawResponseCharCount}</div>
+                <div><span className="text-slate-500">Raw Books:</span> {visionDiagnostics.rawBooksCount}</div>
+                <div><span className="text-slate-500">Parsed / Displayed:</span> {visionDiagnostics.schemaValidBooksCount} / {session?.spines?.length || 0}</div>
+              </div>
+            </div>
+          )}
         </div>
       )}
 
