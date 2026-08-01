@@ -36,15 +36,16 @@ describe('Bookshelf Evidence-Based Scoring & Physical Fixtures Test Suite', () =
   });
 
   it('3. enforces hard cap of max 35% on author conflict (e.g. GODS PARTICLE - Lederman vs Özer Uçuran Çiller)', () => {
-    const candidate: any = {
+    const candidate = {
+      id: 'cand-1',
       title: "The God Particle",
       authors: ["Leon Lederman"],
-      provider: 'google_books',
-      matchType: 'fuzzy_title',
+      provider: 'google_books' as const,
+      matchType: 'fuzzy_title' as const,
       coverUrl: 'http://example.com/god-particle.jpg',
-    };
+    } as unknown as BookCandidate;
 
-    const evidence = computeEvidenceScore("GOD'S PARTICLE", "Özer UÇURAN ÇİLLER", candidate as BookCandidate, 94);
+    const evidence = computeEvidenceScore("GOD'S PARTICLE", "Özer UÇURAN ÇİLLER", candidate, 94);
 
     expect(evidence.authorAgreementScore).toBeLessThanOrEqual(15);
     expect(evidence.finalConfidence).toBeLessThanOrEqual(35);
@@ -61,29 +62,31 @@ describe('Bookshelf Evidence-Based Scoring & Physical Fixtures Test Suite', () =
   });
 
   it('5. enforces hard cap of max 60% on missing author without ISBN', () => {
-    const candidate: any = {
+    const candidate = {
+      id: 'cand-2',
       title: "Bulanık Kısım 123",
       authors: [],
-      provider: 'open_library',
-      matchType: 'fuzzy_title',
-    };
+      provider: 'open_library' as const,
+      matchType: 'fuzzy_title' as const,
+    } as unknown as BookCandidate;
 
-    const evidence = computeEvidenceScore("Bulanık Kısım 123", "", candidate as BookCandidate, 85);
+    const evidence = computeEvidenceScore("Bulanık Kısım 123", "", candidate, 85);
 
     expect(evidence.finalConfidence).toBeLessThanOrEqual(60);
     expect(evidence.corroborationCategory).not.toBe('confident');
   });
 
   it('6. calculates confident match (>75%) for exact title and author match', () => {
-    const candidate: any = {
+    const candidate = {
+      id: 'cand-3',
       title: "The Personal MBA",
       authors: ["Josh Kaufman"],
-      provider: 'internal_catalog',
-      matchType: 'exact_isbn',
+      provider: 'internal_catalog' as const,
+      matchType: 'exact_isbn' as const,
       isbn13: '9780141971094',
-    };
+    } as unknown as BookCandidate;
 
-    const evidence = computeEvidenceScore("The Personal MBA", "Josh Kaufman", candidate as BookCandidate, 96);
+    const evidence = computeEvidenceScore("The Personal MBA", "Josh Kaufman", candidate, 96);
 
     expect(evidence.finalConfidence).toBeGreaterThanOrEqual(75);
     expect(evidence.corroborationCategory).toBe('confident');
@@ -91,14 +94,15 @@ describe('Bookshelf Evidence-Based Scoring & Physical Fixtures Test Suite', () =
   });
 
   it('7. handles title exact match with author surname abbreviation (THE PRISONER OF ZENDA - HOPE)', () => {
-    const candidate: any = {
+    const candidate = {
+      id: 'cand-4',
       title: "The Prisoner of Zenda",
       authors: ["Anthony Hope"],
-      provider: 'google_books',
-      matchType: 'fuzzy_title',
-    };
+      provider: 'google_books' as const,
+      matchType: 'fuzzy_title' as const,
+    } as unknown as BookCandidate;
 
-    const evidence = computeEvidenceScore("THE PRISONER OF ZENDA", "HOPE", candidate as BookCandidate, 92);
+    const evidence = computeEvidenceScore("THE PRISONER OF ZENDA", "HOPE", candidate, 92);
 
     expect(evidence.authorAgreementScore).toBeGreaterThanOrEqual(50);
     expect(evidence.finalConfidence).toBeGreaterThanOrEqual(65);
