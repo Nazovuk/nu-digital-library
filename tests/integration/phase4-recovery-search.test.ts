@@ -74,6 +74,7 @@ describe('Phase 4 Recovery, Coverage, Search & To Buy Acceptance Suite', () => {
     const testLibrary: import('@/lib/queries/library').LibraryEntryWithBook[] = [
       {
         id: 'entry-1',
+        work_id: 'w-1',
         status: 'read',
         read_at: '2024-01-01',
         added_at: '2024-01-01T00:00:00Z',
@@ -93,6 +94,7 @@ describe('Phase 4 Recovery, Coverage, Search & To Buy Acceptance Suite', () => {
       },
       {
         id: 'entry-2',
+        work_id: 'w-2',
         status: 'want_to_read',
         read_at: null,
         added_at: '2024-01-02T00:00:00Z',
@@ -112,6 +114,7 @@ describe('Phase 4 Recovery, Coverage, Search & To Buy Acceptance Suite', () => {
       },
       {
         id: 'entry-3',
+        work_id: 'w-3',
         status: 'to_buy',
         read_at: null,
         added_at: '2024-01-03T00:00:00Z',

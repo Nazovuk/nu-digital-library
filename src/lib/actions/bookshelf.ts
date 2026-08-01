@@ -6,6 +6,7 @@
  * Uses service-role admin client for secure provider credential lookups.
  */
 
+import { revalidatePath } from 'next/cache';
 import { createServerClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { getProviderAdapter } from '@/lib/providers/registry';
@@ -141,20 +142,30 @@ export async function batchAddBookshelfBooksAction(
       candidateCoverUrl,
     } = parsed.data;
 
-    const { data: entryId, error: rpcError } = await supabase.rpc('add_manual_book_to_library', {
-      p_title: title,
-      p_author_name: authorName,
-      p_status: status,
-      p_publication_year: publicationYear ?? undefined,
-      p_cover_url: candidateCoverUrl ?? undefined,
+    const candidatePayload = {
+      title,
+      authorName,
+      status: status || 'want_to_read',
+      publicationYear: publicationYear ?? undefined,
+      coverUrl: candidateCoverUrl ?? undefined,
+      metadataSource: 'manual',
+    };
+
+    const { data: rpcRes, error: rpcError } = await supabase.rpc('resolve_and_process_library_candidate', {
+      p_candidate: candidatePayload,
     });
 
     if (rpcError) {
       errors.push(`"${title}": ${rpcError.message}`);
-    } else if (entryId) {
-      addedEntryIds.push(entryId as string);
+    } else if (rpcRes && typeof rpcRes === 'object') {
+      const resObj = rpcRes as Record<string, unknown>;
+      if (resObj.entryId) {
+        addedEntryIds.push(String(resObj.entryId));
+      }
     }
   }
+
+  revalidatePath('/library');
 
   return {
     success: addedEntryIds.length > 0,

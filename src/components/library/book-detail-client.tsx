@@ -257,6 +257,33 @@ export function BookDetailClient({ entry, dict }: BookDetailClientProps) {
             )}
           </div>
 
+          {/* Linked Editions & Languages Section */}
+          {entry.editions && entry.editions.length > 0 && (
+            <div className="space-y-3 pt-4 border-t border-slate-800" data-testid="editions-languages-section">
+              <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                Editions & Languages ({entry.editions.length})
+              </h3>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {entry.editions.map((ed) => (
+                  <div key={ed.id} className="bg-slate-900/80 border border-slate-800 rounded-xl p-3 space-y-1">
+                    <div className="flex items-center justify-between text-xs font-semibold text-white">
+                      <span className="truncate">{ed.publisher || 'Publisher N/A'}</span>
+                      {ed.language && (
+                        <span className="px-1.5 py-0.5 rounded bg-slate-800 text-[10px] text-amber-400 font-mono">
+                          {ed.language.toUpperCase()}
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-[11px] text-slate-400">
+                      {ed.publication_year ? `Year: ${ed.publication_year}` : 'Year N/A'}
+                      {ed.primary_isbn ? ` • ISBN: ${ed.primary_isbn}` : ''}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
           {/* Description */}
           {book.description && (
             <div className="space-y-2">

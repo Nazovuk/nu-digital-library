@@ -2,10 +2,9 @@
 
 import React from 'react';
 import Link from 'next/link';
-import { BookCheck, ExternalLink, X } from 'lucide-react';
+import { BookCheck, ExternalLink, X, GitMerge, PlusCircle } from 'lucide-react';
 import type { Dictionary } from '@/lib/utils/i18n';
 import type { Database } from '@/types/database';
-
 import { normalizeBookTitle } from '@/lib/utils/title-normalization';
 
 type BookStatus = Database['public']['Enums']['book_status'];
@@ -19,6 +18,9 @@ interface DuplicateDialogProps {
   coverUrl?: string | null;
   currentStatus?: BookStatus | string | null;
   entryId?: string | null;
+  isAmbiguous?: boolean;
+  onSelectSameWork?: () => void;
+  onSelectDifferentWork?: () => void;
 }
 
 export function DuplicateDialog({
@@ -30,6 +32,9 @@ export function DuplicateDialog({
   coverUrl,
   currentStatus,
   entryId,
+  isAmbiguous,
+  onSelectSameWork,
+  onSelectDifferentWork,
 }: DuplicateDialogProps) {
   if (!isOpen) return null;
 
@@ -41,7 +46,7 @@ export function DuplicateDialog({
       : currentStatus === 'reading'
       ? dict.status.reading
       : currentStatus === 'to_buy'
-      ? dict.status.toBuy
+      ? (dict.status.toBuy || 'To Buy')
       : dict.status.wantToRead;
 
   return (
@@ -64,8 +69,14 @@ export function DuplicateDialog({
             <BookCheck className="w-6 h-6" />
           </div>
           <div className="space-y-1 pr-6">
-            <h3 className="text-lg font-bold text-white tracking-tight">{dict.duplicateModal.title}</h3>
-            <p className="text-xs text-slate-400">{dict.duplicateModal.message}</p>
+            <h3 className="text-lg font-bold text-white tracking-tight">
+              {isAmbiguous ? 'Possible Duplicate Work' : dict.duplicateModal.title}
+            </h3>
+            <p className="text-xs text-slate-400">
+              {isAmbiguous
+                ? 'Is this the same work in a different language or edition, or a completely different work?'
+                : dict.duplicateModal.message}
+            </p>
           </div>
         </div>
 
@@ -95,23 +106,42 @@ export function DuplicateDialog({
           </div>
         )}
 
-        <div className="flex items-center justify-end gap-3 pt-2">
-          <button
-            onClick={onClose}
-            className="px-4 py-2 text-xs font-semibold text-slate-400 hover:text-white transition-colors rounded-xl border border-slate-800 hover:bg-slate-800"
-          >
-            {dict.duplicateModal.closeButton}
-          </button>
-          {entryId && (
-            <Link
-              href={`/library`}
-              className="inline-flex items-center gap-2 px-4 py-2 bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold rounded-xl transition-all shadow-md shadow-amber-500/10"
+        {isAmbiguous ? (
+          <div className="flex flex-col gap-2 pt-2">
+            <button
+              onClick={onSelectSameWork}
+              className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold rounded-xl transition-all shadow-md shadow-amber-500/10"
             >
-              <span>{dict.duplicateModal.viewBookButton}</span>
-              <ExternalLink className="w-3.5 h-3.5" />
-            </Link>
-          )}
-        </div>
+              <GitMerge className="w-4 h-4" />
+              <span>Same Work (Link Edition/Language)</span>
+            </button>
+            <button
+              onClick={onSelectDifferentWork}
+              className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-slate-800 hover:bg-slate-700 text-white text-xs font-semibold rounded-xl border border-slate-700 transition-all"
+            >
+              <PlusCircle className="w-4 h-4 text-slate-400" />
+              <span>Different Work (Add as Distinct Entry)</span>
+            </button>
+          </div>
+        ) : (
+          <div className="flex items-center justify-end gap-3 pt-2">
+            <button
+              onClick={onClose}
+              className="px-4 py-2 text-xs font-semibold text-slate-400 hover:text-white transition-colors rounded-xl border border-slate-800 hover:bg-slate-800"
+            >
+              {dict.duplicateModal.closeButton}
+            </button>
+            {entryId && (
+              <Link
+                href={`/library`}
+                className="inline-flex items-center gap-2 px-4 py-2 bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold rounded-xl transition-all shadow-md shadow-amber-500/10"
+              >
+                <span>{dict.duplicateModal.viewBookButton}</span>
+                <ExternalLink className="w-3.5 h-3.5" />
+              </Link>
+            )}
+          </div>
+        )}
       </div>
     </div>
   );

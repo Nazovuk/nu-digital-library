@@ -135,61 +135,41 @@ export async function addBookToLibrary(formData: FormData): Promise<ManualBookAc
     const rawIsbn = formData.get('isbn') || formData.get('primaryIsbn');
     const primaryIsbn = rawIsbn && String(rawIsbn).trim() !== '' ? String(rawIsbn).trim() : null;
 
-    let entryId: string | null = null;
-    let rpcError: { message: string } | null = null;
+    const candidatePayload = {
+      title,
+      authorName,
+      status: status as BookStatus,
+      publicationYear: publicationYear ?? undefined,
+      coverUrl: dbCoverUrl ?? undefined,
+      primaryIsbn: primaryIsbn ?? undefined,
+      metadataSource: 'manual',
+    };
 
-    if (primaryIsbn) {
-      const { data: rpcRes, error } = await supabase.rpc('add_identified_book_to_library', {
-        p_title: title,
-        p_author_name: authorName,
-        p_status: status as BookStatus,
-        p_publication_year: publicationYear ? publicationYear : undefined,
-        p_cover_url: dbCoverUrl ?? undefined,
-        p_cover_storage_path: coverStoragePath ?? undefined,
-        p_cover_source: coverStoragePath ? 'user_upload' : 'none',
-        p_isbn_13: primaryIsbn,
-        p_metadata_source: 'manual',
-      });
+    const { data: rpcRes, error: rpcErr } = await supabase.rpc('resolve_and_process_library_candidate', {
+      p_candidate: candidatePayload,
+    });
 
-      if (error) {
-        rpcError = error;
-      } else if (rpcRes && typeof rpcRes === 'object') {
-        const resObj = rpcRes as Record<string, unknown>;
-        if (resObj.alreadyInLibrary) {
-          return {
-            ok: false,
-            code: 'DUPLICATE',
-            messageKey: 'duplicateModal.message',
-            existingEntryId: String(resObj.entryId || ''),
-            referenceId,
-          };
-        }
-        entryId = String(resObj.entryId || '');
+    if (rpcErr) {
+      if (coverStoragePath) {
+        await supabase.storage.from('book-covers').remove([coverStoragePath]);
       }
-    } else {
-      const { data: idData, error } = await supabase.rpc('add_manual_book_to_library', {
-        p_title: title,
-        p_author_name: authorName,
-        p_status: status as BookStatus,
-        p_publication_year: publicationYear ? publicationYear : undefined,
-        p_cover_url: dbCoverUrl ?? undefined,
-      });
-      if (error) rpcError = error;
-      else entryId = idData as string;
+      return { ok: false, code: 'DATABASE_ERROR', messageKey: rpcErr.message, referenceId };
     }
 
-    if (rpcError) {
-      if (coverUrl) {
-        await supabase.storage.from('book-covers').remove([coverUrl]);
-      }
-      console.error(`[ManualAdd:${referenceId}] RPC Error:`, rpcError.message);
+    const resObj = rpcRes as Record<string, unknown>;
+    if (resObj.alreadyInLibrary || resObj.outcome === 'already_in_library' || resObj.outcome === 'already_owned_edition') {
       return {
         ok: false,
-        code: 'DATABASE_ERROR',
-        messageKey: 'addBook.errorMessage',
+        code: 'DUPLICATE',
+        messageKey: 'duplicateModal.message',
+        existingEntryId: String(resObj.entryId || ''),
         referenceId,
       };
     }
+
+    const entryId = String(resObj.entryId || '');
+
+    revalidatePath('/library');
 
     revalidatePath('/library');
     return { ok: true, entryId: entryId as string };
@@ -484,28 +464,28 @@ export async function addIdentifiedBookAction(
     }
   }
 
-  const { data: rpcRes, error: rpcError } = await supabase.rpc('add_identified_book_to_library', {
-    p_title: normalizeBookTitle(finalCandidate.title),
-    p_author_name: finalCandidate.authors[0] || overrideAuthor || 'Unknown Author',
-    p_cover_url: finalPublicUrl ?? undefined,
-    p_cover_storage_path: finalStoragePath ?? undefined,
-    p_cover_source: finalStoragePath
-      ? (userCapturedCoverPath ? 'user_uploaded_cover' : 'provider_cover')
-      : (forceNoCover ? 'explicit_no_cover' : 'none'),
-    p_description: finalCandidate.description ?? undefined,
-    p_external_source_id: finalCandidate.providerId,
-    p_isbn_10: finalCandidate.isbn10 ?? undefined,
-    p_isbn_13: finalCandidate.isbn13 || (selectedIsbn && selectedIsbn.length === 13 ? selectedIsbn : undefined),
-    p_language: finalCandidate.language ?? undefined,
-    p_metadata_source: finalCandidate.provider,
-    p_publication_year: finalCandidate.publicationYear ?? undefined,
-    p_publisher: finalCandidate.publisher ?? undefined,
-    p_status: status as BookStatus,
+  const candidatePayload = {
+    title: finalCandidate.title,
+    authorName: finalCandidate.authors[0] || overrideAuthor || 'Unknown Author',
+    coverUrl: finalPublicUrl ?? undefined,
+    coverStoragePath: finalStoragePath ?? undefined,
+    description: finalCandidate.description ?? undefined,
+    externalSourceId: finalCandidate.providerId,
+    isbn10: finalCandidate.isbn10 ?? undefined,
+    isbn13: finalCandidate.isbn13 || (selectedIsbn && selectedIsbn.length === 13 ? selectedIsbn : undefined),
+    language: finalCandidate.language ?? undefined,
+    metadataSource: finalCandidate.provider,
+    publicationYear: finalCandidate.publicationYear ?? undefined,
+    publisher: finalCandidate.publisher ?? undefined,
+    status: status as BookStatus,
+  };
+
+  const { data: rpcRes, error: rpcError } = await supabase.rpc('resolve_and_process_library_candidate', {
+    p_candidate: candidatePayload,
   });
 
   if (rpcError) {
     console.error(`[AddIdentifiedBookAction] [${refId}] RPC error:`, rpcError.message);
-    // Cleanup newly mirrored storage file on RPC failure to prevent orphaned storage objects
     if (newlyMirroredStoragePath) {
       await supabase.storage.from('book-covers').remove([newlyMirroredStoragePath]);
     }
@@ -517,8 +497,8 @@ export async function addIdentifiedBookAction(
 
   return {
     success: true,
-    entryId: String(resObj.entry_id || ''),
-    alreadyInLibrary: Boolean(resObj.already_in_library),
+    entryId: String(resObj.entryId || resObj.entry_id || ''),
+    alreadyInLibrary: Boolean(resObj.alreadyInLibrary || resObj.already_in_library || resObj.outcome === 'already_in_library'),
   };
 }
 
@@ -537,7 +517,7 @@ export async function searchEnrichmentCandidatesAction(
     .from('user_library_entries')
     .select(`
       id,
-      book:books!inner (
+      book:books!user_library_entries_preferred_edition_id_fkey!inner (
         id,
         title,
         primary_isbn
@@ -584,7 +564,7 @@ export async function enrichBookMetadataAction(
     .from('user_library_entries')
     .select(`
       id,
-      book:books!inner (
+      book:books!user_library_entries_preferred_edition_id_fkey!inner (
         id,
         title,
         subtitle,

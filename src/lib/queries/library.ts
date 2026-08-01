@@ -3,8 +3,20 @@ import type { Database } from '@/types/database';
 
 type BookStatus = Database['public']['Enums']['book_status'];
 
+export type LinkedEdition = {
+  id: string;
+  title: string;
+  subtitle: string | null;
+  cover_url: string | null;
+  publication_year: number | null;
+  language: string | null;
+  publisher: string | null;
+  primary_isbn: string | null;
+};
+
 export type LibraryEntryWithBook = {
   id: string;
+  work_id: string;
   status: BookStatus;
   read_at: string | null;
   added_at: string;
@@ -21,6 +33,7 @@ export type LibraryEntryWithBook = {
     primary_isbn: string | null;
   };
   authors: { id: string; name: string }[];
+  editions?: LinkedEdition[];
 };
 
 export type LibraryQueryParams = {
@@ -29,34 +42,28 @@ export type LibraryQueryParams = {
   sort?: 'added_at' | 'title' | 'author' | 'publication_year' | null;
 };
 
-interface BookRow {
-  id: string;
-  title: string;
-  subtitle: string | null;
-  description: string | null;
-  cover_url: string | null;
-  publication_year: number | null;
-  language: string | null;
-  publisher: string | null;
-  primary_isbn: string | null;
-}
-
-interface RawEntryRow {
-  id: string;
-  status: BookStatus;
-  read_at: string | null;
-  added_at: string;
-  updated_at: string;
-  book: BookRow;
-}
-
-interface BookAuthorJoinRow {
-  book_id: string;
+interface RawWorkAuthorRow {
+  work_id: string;
   author_order: number;
   author: {
     id: string;
     name: string;
   };
+}
+
+interface RawEntryJoinRow {
+  id: string;
+  work_id: string;
+  status: BookStatus;
+  read_at: string | null;
+  added_at: string;
+  updated_at: string;
+  preferred_edition: LinkedEdition & { description: string | null } | null;
+  work: {
+    id: string;
+    canonical_title: string;
+    normalized_canonical_title: string;
+  } | null;
 }
 
 export async function getUserLibraryEntries(
@@ -69,11 +76,12 @@ export async function getUserLibraryEntries(
     .from('user_library_entries')
     .select(`
       id,
+      work_id,
       status,
       read_at,
       added_at,
       updated_at,
-      book:books!inner (
+      preferred_edition:books!user_library_entries_preferred_edition_id_fkey (
         id,
         title,
         subtitle,
@@ -83,6 +91,11 @@ export async function getUserLibraryEntries(
         language,
         publisher,
         primary_isbn
+      ),
+      work:works!inner (
+        id,
+        canonical_title,
+        normalized_canonical_title
       )
     `)
     .eq('user_id', userId);
@@ -91,12 +104,17 @@ export async function getUserLibraryEntries(
     query = query.eq('status', params.status);
   }
 
+  if (params.search && params.search.trim()) {
+    const searchLower = params.search.trim().toLowerCase();
+    query = query.or(`canonical_title.ilike.%${searchLower}%,title.ilike.%${searchLower}%`, { foreignTable: 'work' });
+  }
+
   switch (params.sort) {
     case 'title':
-      query = query.order('title', { referencedTable: 'books', ascending: true });
+      query = query.order('canonical_title', { referencedTable: 'work', ascending: true });
       break;
     case 'publication_year':
-      query = query.order('publication_year', { referencedTable: 'books', ascending: false, nullsFirst: false });
+      query = query.order('publication_year', { referencedTable: 'preferred_edition', ascending: false, nullsFirst: false });
       break;
     case 'added_at':
     default:
@@ -111,42 +129,56 @@ export async function getUserLibraryEntries(
     return [];
   }
 
-  const rawEntries = entries as unknown as RawEntryRow[];
-  const bookIds = rawEntries.map((e) => e.book.id);
-  if (bookIds.length === 0) return [];
+  const typedEntries = entries as unknown as RawEntryJoinRow[];
+  const workIds = typedEntries.map((e) => e.work_id).filter(Boolean);
+  if (workIds.length === 0) return [];
 
-  const { data: bookAuthors } = await supabase
-    .from('book_authors')
+  const { data: workAuthors } = await supabase
+    .from('work_authors')
     .select(`
-      book_id,
+      work_id,
       author_order,
       author:authors!inner (
         id,
         name
       )
     `)
-    .in('book_id', bookIds)
+    .in('work_id', workIds)
     .order('author_order', { ascending: true });
 
   const authorMap = new Map<string, { id: string; name: string }[]>();
-  if (bookAuthors) {
-    const typedBookAuthors = bookAuthors as unknown as BookAuthorJoinRow[];
-    for (const ba of typedBookAuthors) {
-      const existing = authorMap.get(ba.book_id) || [];
-      existing.push({ id: ba.author.id, name: ba.author.name });
-      authorMap.set(ba.book_id, existing);
+  if (workAuthors) {
+    for (const wa of workAuthors as unknown as RawWorkAuthorRow[]) {
+      const existing = authorMap.get(wa.work_id) || [];
+      existing.push({ id: wa.author.id, name: wa.author.name });
+      authorMap.set(wa.work_id, existing);
     }
   }
 
-  const result: LibraryEntryWithBook[] = rawEntries.map((entry) => ({
-    id: entry.id,
-    status: entry.status,
-    read_at: entry.read_at,
-    added_at: entry.added_at,
-    updated_at: entry.updated_at,
-    book: entry.book,
-    authors: authorMap.get(entry.book.id) || [],
-  }));
+  const result: LibraryEntryWithBook[] = typedEntries.map((entry) => {
+    const prefEd = entry.preferred_edition || {
+      id: entry.id,
+      title: entry.work?.canonical_title || 'Untitled',
+      subtitle: null,
+      description: null,
+      cover_url: null,
+      publication_year: null,
+      language: null,
+      publisher: null,
+      primary_isbn: null,
+    };
+
+    return {
+      id: entry.id,
+      work_id: entry.work_id,
+      status: entry.status,
+      read_at: entry.read_at,
+      added_at: entry.added_at,
+      updated_at: entry.updated_at,
+      book: prefEd,
+      authors: authorMap.get(entry.work_id) || [],
+    };
+  });
 
   if (params.sort === 'author') {
     result.sort((a, b) => {
@@ -160,66 +192,116 @@ export async function getUserLibraryEntries(
 }
 
 export async function getLibraryEntryDetail(
-  entryId: string,
+  id: string,
   userId: string
 ): Promise<LibraryEntryWithBook | null> {
   const supabase = await createServerClient();
 
-  const { data: entry, error } = await supabase
-    .from('user_library_entries')
-    .select(`
+  const selectQuery = `
+    id,
+    work_id,
+    status,
+    read_at,
+    added_at,
+    updated_at,
+    preferred_edition:books!user_library_entries_preferred_edition_id_fkey (
       id,
-      status,
-      read_at,
-      added_at,
-      updated_at,
-      book:books!inner (
-        id,
-        title,
-        subtitle,
-        description,
-        cover_url,
-        publication_year,
-        language,
-        publisher,
-        primary_isbn
-      )
-    `)
-    .eq('id', entryId)
+      title,
+      subtitle,
+      description,
+      cover_url,
+      publication_year,
+      language,
+      publisher,
+      primary_isbn
+    ),
+    work:works!inner (
+      id,
+      canonical_title,
+      normalized_canonical_title
+    )
+  `;
+
+  let { data: entryData } = await supabase
+    .from('user_library_entries')
+    .select(selectQuery)
+    .eq('id', id)
     .eq('user_id', userId)
-    .single();
+    .maybeSingle();
 
-  if (error || !entry) return null;
+  if (!entryData) {
+    const { data: workEntry } = await supabase
+      .from('user_library_entries')
+      .select(selectQuery)
+      .eq('work_id', id)
+      .eq('user_id', userId)
+      .maybeSingle();
+    entryData = workEntry;
+  }
 
-  const rawEntry = entry as unknown as RawEntryRow;
-  const bookId = rawEntry.book.id;
+  if (!entryData) {
+    const { data: bookRow } = await supabase.from('books').select('work_id').eq('id', id).maybeSingle();
+    if (bookRow?.work_id) {
+      const { data: legacyEntry } = await supabase
+        .from('user_library_entries')
+        .select(selectQuery)
+        .eq('work_id', bookRow.work_id)
+        .eq('user_id', userId)
+        .maybeSingle();
+      entryData = legacyEntry;
+    }
+  }
 
-  const { data: bookAuthors } = await supabase
-    .from('book_authors')
+  if (!entryData) return null;
+
+  const entry = entryData as unknown as RawEntryJoinRow;
+  const workId = entry.work_id;
+
+  const { data: workAuthors } = await supabase
+    .from('work_authors')
     .select(`
-      book_id,
+      work_id,
       author_order,
       author:authors!inner (
         id,
         name
       )
     `)
-    .eq('book_id', bookId)
+    .eq('work_id', workId)
     .order('author_order', { ascending: true });
 
-  const typedBookAuthors = (bookAuthors || []) as unknown as BookAuthorJoinRow[];
-  const authors = typedBookAuthors.map((ba) => ({
-    id: ba.author.id,
-    name: ba.author.name,
+  const typedWorkAuthors = (workAuthors || []) as unknown as RawWorkAuthorRow[];
+  const authors = typedWorkAuthors.map((wa) => ({
+    id: wa.author.id,
+    name: wa.author.name,
   }));
 
+  const { data: linkedEditions } = await supabase
+    .from('books')
+    .select('id, title, subtitle, cover_url, publication_year, language, publisher, primary_isbn')
+    .eq('work_id', workId);
+
+  const prefEd = entry.preferred_edition || {
+    id: entry.id,
+    title: entry.work?.canonical_title || 'Untitled',
+    subtitle: null,
+    description: null,
+    cover_url: null,
+    publication_year: null,
+    language: null,
+    publisher: null,
+    primary_isbn: null,
+  };
+
   return {
-    id: rawEntry.id,
-    status: rawEntry.status,
-    read_at: rawEntry.read_at,
-    added_at: rawEntry.added_at,
-    updated_at: rawEntry.updated_at,
-    book: rawEntry.book,
+    id: entry.id,
+    work_id: entry.work_id,
+    status: entry.status,
+    read_at: entry.read_at,
+    added_at: entry.added_at,
+    updated_at: entry.updated_at,
+    book: prefEd,
     authors,
+    editions: (linkedEditions || []) as LinkedEdition[],
   };
 }

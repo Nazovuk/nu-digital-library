@@ -39,6 +39,44 @@ export type Database = {
   }
   public: {
     Tables: {
+      author_aliases: {
+        Row: {
+          author_id: string
+          created_at: string
+          id: string
+          is_verified: boolean
+          name: string
+          normalized_name: string
+          source: string | null
+        }
+        Insert: {
+          author_id: string
+          created_at?: string
+          id?: string
+          is_verified?: boolean
+          name: string
+          normalized_name: string
+          source?: string | null
+        }
+        Update: {
+          author_id?: string
+          created_at?: string
+          id?: string
+          is_verified?: boolean
+          name?: string
+          normalized_name?: string
+          source?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "author_aliases_author_id_fkey"
+            columns: ["author_id"]
+            isOneToOne: false
+            referencedRelation: "authors"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       authors: {
         Row: {
           created_at: string
@@ -110,6 +148,7 @@ export type Database = {
           subtitle: string | null
           title: string
           updated_at: string
+          work_id: string
         }
         Insert: {
           cover_source?: string
@@ -127,6 +166,7 @@ export type Database = {
           subtitle?: string | null
           title: string
           updated_at?: string
+          work_id: string
         }
         Update: {
           cover_source?: string
@@ -144,8 +184,103 @@ export type Database = {
           subtitle?: string | null
           title?: string
           updated_at?: string
+          work_id?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "books_work_id_fkey"
+            columns: ["work_id"]
+            isOneToOne: false
+            referencedRelation: "works"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      edition_identifiers: {
+        Row: {
+          created_at: string
+          edition_id: string
+          id: string
+          identifier_type: string
+          identifier_value: string
+          source: string | null
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          edition_id: string
+          id?: string
+          identifier_type: string
+          identifier_value: string
+          source?: string | null
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          edition_id?: string
+          id?: string
+          identifier_type?: string
+          identifier_value?: string
+          source?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "edition_identifiers_edition_id_fkey"
+            columns: ["edition_id"]
+            isOneToOne: false
+            referencedRelation: "books"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      potential_work_duplicates: {
+        Row: {
+          confidence_score: number
+          created_at: string
+          id: string
+          match_reason: string
+          status: string
+          updated_at: string
+          work_id_1: string
+          work_id_2: string
+        }
+        Insert: {
+          confidence_score: number
+          created_at?: string
+          id?: string
+          match_reason: string
+          status?: string
+          updated_at?: string
+          work_id_1: string
+          work_id_2: string
+        }
+        Update: {
+          confidence_score?: number
+          created_at?: string
+          id?: string
+          match_reason?: string
+          status?: string
+          updated_at?: string
+          work_id_1?: string
+          work_id_2?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "potential_work_duplicates_work_id_1_fkey"
+            columns: ["work_id_1"]
+            isOneToOne: false
+            referencedRelation: "works"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "potential_work_duplicates_work_id_2_fkey"
+            columns: ["work_id_2"]
+            isOneToOne: false
+            referencedRelation: "works"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       profiles: {
         Row: {
@@ -185,33 +320,46 @@ export type Database = {
           added_at: string
           book_id: string
           id: string
+          preferred_edition_id: string | null
           read_at: string | null
           status: Database["public"]["Enums"]["book_status"]
           updated_at: string
           user_id: string
+          work_id: string
         }
         Insert: {
           added_at?: string
           book_id: string
           id?: string
+          preferred_edition_id?: string | null
           read_at?: string | null
           status?: Database["public"]["Enums"]["book_status"]
           updated_at?: string
           user_id: string
+          work_id: string
         }
         Update: {
           added_at?: string
           book_id?: string
           id?: string
+          preferred_edition_id?: string | null
           read_at?: string | null
           status?: Database["public"]["Enums"]["book_status"]
           updated_at?: string
           user_id?: string
+          work_id?: string
         }
         Relationships: [
           {
             foreignKeyName: "user_library_entries_book_id_fkey"
             columns: ["book_id"]
+            isOneToOne: false
+            referencedRelation: "books"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "user_library_entries_preferred_edition_id_fkey"
+            columns: ["preferred_edition_id"]
             isOneToOne: false
             referencedRelation: "books"
             referencedColumns: ["id"]
@@ -223,158 +371,466 @@ export type Database = {
             referencedRelation: "profiles"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "user_library_entries_work_id_fkey"
+            columns: ["work_id"]
+            isOneToOne: false
+            referencedRelation: "works"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      user_owned_editions: {
+        Row: {
+          acquisition_source: string | null
+          added_at: string
+          edition_id: string
+          id: string
+          quantity: number
+          user_library_entry_id: string
+        }
+        Insert: {
+          acquisition_source?: string | null
+          added_at?: string
+          edition_id: string
+          id?: string
+          quantity?: number
+          user_library_entry_id: string
+        }
+        Update: {
+          acquisition_source?: string | null
+          added_at?: string
+          edition_id?: string
+          id?: string
+          quantity?: number
+          user_library_entry_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "user_owned_editions_edition_id_fkey"
+            columns: ["edition_id"]
+            isOneToOne: false
+            referencedRelation: "books"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "user_owned_editions_user_library_entry_id_fkey"
+            columns: ["user_library_entry_id"]
+            isOneToOne: false
+            referencedRelation: "user_library_entries"
+            referencedColumns: ["id"]
+          },
         ]
       }
       user_provider_credentials: {
         Row: {
-          id: string
-          user_id: string
-          provider_id: string
-          encrypted_key: string
-          iv: string
           auth_tag: string
-          key_version: string
-          masked_key: string
-          endpoint_url: string | null
-          preferred_model: string | null
+          created_at: string
           enabled_capabilities: string[]
-          is_active: boolean
-          last_used_at: string | null
-          last_health_status: string | null
-          created_at: string
-          updated_at: string
-        }
-        Insert: {
-          id?: string
-          user_id: string
-          provider_id: string
           encrypted_key: string
+          endpoint_url: string | null
+          id: string
+          is_active: boolean
           iv: string
-          auth_tag: string
-          key_version?: string
+          key_version: string
+          last_health_status: string | null
+          last_used_at: string | null
           masked_key: string
-          endpoint_url?: string | null
-          preferred_model?: string | null
-          enabled_capabilities?: string[]
-          is_active?: boolean
-          last_used_at?: string | null
-          last_health_status?: string | null
-          created_at?: string
-          updated_at?: string
-        }
-        Update: {
-          id?: string
-          user_id?: string
-          provider_id?: string
-          encrypted_key?: string
-          iv?: string
-          auth_tag?: string
-          key_version?: string
-          masked_key?: string
-          endpoint_url?: string | null
-          preferred_model?: string | null
-          enabled_capabilities?: string[]
-          is_active?: boolean
-          last_used_at?: string | null
-          last_health_status?: string | null
-          created_at?: string
-          updated_at?: string
-        }
-        Relationships: []
-      }
-      user_scan_preferences: {
-        Row: {
-          user_id: string
-          preferred_provider_id: string | null
           preferred_model: string | null
-          fallback_model: string | null
-          scan_mode: 'quick' | 'enhanced'
-          max_ai_requests_per_scan: number
-          ask_before_send: boolean
-          unresolved_only: boolean
-          consent_given_at: string | null
-          created_at: string
+          provider_id: string
           updated_at: string
+          user_id: string
         }
         Insert: {
-          user_id: string
-          preferred_provider_id?: string | null
-          preferred_model?: string | null
-          fallback_model?: string | null
-          scan_mode?: 'quick' | 'enhanced'
-          max_ai_requests_per_scan?: number
-          ask_before_send?: boolean
-          unresolved_only?: boolean
-          consent_given_at?: string | null
+          auth_tag: string
           created_at?: string
+          enabled_capabilities?: string[]
+          encrypted_key: string
+          endpoint_url?: string | null
+          id?: string
+          is_active?: boolean
+          iv: string
+          key_version?: string
+          last_health_status?: string | null
+          last_used_at?: string | null
+          masked_key: string
+          preferred_model?: string | null
+          provider_id: string
           updated_at?: string
+          user_id: string
         }
         Update: {
-          user_id?: string
-          preferred_provider_id?: string | null
-          preferred_model?: string | null
-          fallback_model?: string | null
-          scan_mode?: 'quick' | 'enhanced'
-          max_ai_requests_per_scan?: number
-          ask_before_send?: boolean
-          unresolved_only?: boolean
-          consent_given_at?: string | null
+          auth_tag?: string
           created_at?: string
+          enabled_capabilities?: string[]
+          encrypted_key?: string
+          endpoint_url?: string | null
+          id?: string
+          is_active?: boolean
+          iv?: string
+          key_version?: string
+          last_health_status?: string | null
+          last_used_at?: string | null
+          masked_key?: string
+          preferred_model?: string | null
+          provider_id?: string
           updated_at?: string
+          user_id?: string
         }
         Relationships: []
       }
       user_provider_usage_logs: {
         Row: {
-          id: string
-          user_id: string
-          provider_id: string
-          model: string
-          capability: string
-          request_count: number
-          latency_ms: number
-          success: boolean
-          error_category: string | null
-          image_count: number
-          tokens_used: number | null
-          suggestions_count: number | null
           accepted_count: number | null
-          rejected_count: number | null
+          capability: string
           created_at: string
+          error_category: string | null
+          id: string
+          image_count: number
+          latency_ms: number
+          model: string
+          provider_id: string
+          rejected_count: number | null
+          request_count: number
+          success: boolean
+          suggestions_count: number | null
+          tokens_used: number | null
+          user_id: string
         }
         Insert: {
-          id?: string
-          user_id: string
-          provider_id: string
-          model: string
-          capability: string
-          request_count?: number
-          latency_ms: number
-          success: boolean
-          error_category?: string | null
-          image_count?: number
-          tokens_used?: number | null
-          suggestions_count?: number | null
           accepted_count?: number | null
-          rejected_count?: number | null
+          capability: string
           created_at?: string
+          error_category?: string | null
+          id?: string
+          image_count?: number
+          latency_ms: number
+          model: string
+          provider_id: string
+          rejected_count?: number | null
+          request_count?: number
+          success: boolean
+          suggestions_count?: number | null
+          tokens_used?: number | null
+          user_id: string
         }
         Update: {
-          id?: string
-          user_id?: string
-          provider_id?: string
-          model?: string
-          capability?: string
-          request_count?: number
-          latency_ms?: number
-          success?: boolean
-          error_category?: string | null
-          image_count?: number
-          tokens_used?: number | null
-          suggestions_count?: number | null
           accepted_count?: number | null
-          rejected_count?: number | null
+          capability?: string
           created_at?: string
+          error_category?: string | null
+          id?: string
+          image_count?: number
+          latency_ms?: number
+          model?: string
+          provider_id?: string
+          rejected_count?: number | null
+          request_count?: number
+          success?: boolean
+          suggestions_count?: number | null
+          tokens_used?: number | null
+          user_id?: string
+        }
+        Relationships: []
+      }
+      user_scan_preferences: {
+        Row: {
+          ask_before_send: boolean
+          consent_given_at: string | null
+          created_at: string
+          fallback_model: string | null
+          max_ai_requests_per_scan: number
+          preferred_model: string | null
+          preferred_provider_id: string | null
+          scan_mode: string
+          unresolved_only: boolean
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          ask_before_send?: boolean
+          consent_given_at?: string | null
+          created_at?: string
+          fallback_model?: string | null
+          max_ai_requests_per_scan?: number
+          preferred_model?: string | null
+          preferred_provider_id?: string | null
+          scan_mode?: string
+          unresolved_only?: boolean
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          ask_before_send?: boolean
+          consent_given_at?: string | null
+          created_at?: string
+          fallback_model?: string | null
+          max_ai_requests_per_scan?: number
+          preferred_model?: string | null
+          preferred_provider_id?: string | null
+          scan_mode?: string
+          unresolved_only?: boolean
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      user_work_match_decisions: {
+        Row: {
+          created_at: string
+          decision: string
+          id: string
+          source: string
+          user_id: string
+          work_id_1: string
+          work_id_2: string
+        }
+        Insert: {
+          created_at?: string
+          decision: string
+          id?: string
+          source?: string
+          user_id: string
+          work_id_1: string
+          work_id_2: string
+        }
+        Update: {
+          created_at?: string
+          decision?: string
+          id?: string
+          source?: string
+          user_id?: string
+          work_id_1?: string
+          work_id_2?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "user_work_match_decisions_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "user_work_match_decisions_work_id_1_fkey"
+            columns: ["work_id_1"]
+            isOneToOne: false
+            referencedRelation: "works"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "user_work_match_decisions_work_id_2_fkey"
+            columns: ["work_id_2"]
+            isOneToOne: false
+            referencedRelation: "works"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      work_authors: {
+        Row: {
+          author_id: string
+          author_order: number
+          role: string
+          work_id: string
+        }
+        Insert: {
+          author_id: string
+          author_order?: number
+          role?: string
+          work_id: string
+        }
+        Update: {
+          author_id?: string
+          author_order?: number
+          role?: string
+          work_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "work_authors_author_id_fkey"
+            columns: ["author_id"]
+            isOneToOne: false
+            referencedRelation: "authors"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "work_authors_work_id_fkey"
+            columns: ["work_id"]
+            isOneToOne: false
+            referencedRelation: "works"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      work_external_identifiers: {
+        Row: {
+          created_at: string
+          id: string
+          identifier_type: string
+          identifier_value: string
+          source: string
+          updated_at: string
+          work_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          identifier_type: string
+          identifier_value: string
+          source: string
+          updated_at?: string
+          work_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          identifier_type?: string
+          identifier_value?: string
+          source?: string
+          updated_at?: string
+          work_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "work_external_identifiers_work_id_fkey"
+            columns: ["work_id"]
+            isOneToOne: false
+            referencedRelation: "works"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      work_merge_audit: {
+        Row: {
+          affected_edition_ids: Json
+          affected_entry_ids: Json
+          created_at: string
+          destination_work_id: string
+          id: string
+          merge_evidence: string
+          performed_by: string
+          preserved_read_at: string | null
+          preserved_status: string | null
+          source_work_id: string
+        }
+        Insert: {
+          affected_edition_ids?: Json
+          affected_entry_ids?: Json
+          created_at?: string
+          destination_work_id: string
+          id?: string
+          merge_evidence: string
+          performed_by?: string
+          preserved_read_at?: string | null
+          preserved_status?: string | null
+          source_work_id: string
+        }
+        Update: {
+          affected_edition_ids?: Json
+          affected_entry_ids?: Json
+          created_at?: string
+          destination_work_id?: string
+          id?: string
+          merge_evidence?: string
+          performed_by?: string
+          preserved_read_at?: string | null
+          preserved_status?: string | null
+          source_work_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "work_merge_audit_destination_work_id_fkey"
+            columns: ["destination_work_id"]
+            isOneToOne: false
+            referencedRelation: "works"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      work_titles: {
+        Row: {
+          created_at: string
+          external_source_id: string | null
+          id: string
+          is_verified: boolean
+          language: string | null
+          normalized_title: string
+          source: string | null
+          title: string
+          title_type: string
+          updated_at: string
+          work_id: string
+        }
+        Insert: {
+          created_at?: string
+          external_source_id?: string | null
+          id?: string
+          is_verified?: boolean
+          language?: string | null
+          normalized_title: string
+          source?: string | null
+          title: string
+          title_type?: string
+          updated_at?: string
+          work_id: string
+        }
+        Update: {
+          created_at?: string
+          external_source_id?: string | null
+          id?: string
+          is_verified?: boolean
+          language?: string | null
+          normalized_title?: string
+          source?: string | null
+          title?: string
+          title_type?: string
+          updated_at?: string
+          work_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "work_titles_work_id_fkey"
+            columns: ["work_id"]
+            isOneToOne: false
+            referencedRelation: "works"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      works: {
+        Row: {
+          canonical_description: string | null
+          canonical_title: string
+          created_at: string
+          first_publication_year: number | null
+          id: string
+          normalized_canonical_title: string
+          original_language: string | null
+          original_title: string | null
+          updated_at: string
+        }
+        Insert: {
+          canonical_description?: string | null
+          canonical_title: string
+          created_at?: string
+          first_publication_year?: number | null
+          id?: string
+          normalized_canonical_title: string
+          original_language?: string | null
+          original_title?: string | null
+          updated_at?: string
+        }
+        Update: {
+          canonical_description?: string | null
+          canonical_title?: string
+          created_at?: string
+          first_publication_year?: number | null
+          id?: string
+          normalized_canonical_title?: string
+          original_language?: string | null
+          original_title?: string | null
+          updated_at?: string
         }
         Relationships: []
       }
@@ -414,6 +870,17 @@ export type Database = {
         }
         Returns: string
       }
+      clean_isbn: { Args: { p_isbn: string }; Returns: string }
+      get_canonical_isbn13: { Args: { p_isbn: string }; Returns: string }
+      isbn10_to_isbn13: { Args: { p_isbn10: string }; Returns: string }
+      normalize_author_name: { Args: { p_text: string }; Returns: string }
+      normalize_title_text: { Args: { p_text: string }; Returns: string }
+      resolve_and_process_library_candidate: {
+        Args: { p_candidate: Json }
+        Returns: Json
+      }
+      show_limit: { Args: never; Returns: number }
+      show_trgm: { Args: { "": string }; Returns: string[] }
     }
     Enums: {
       book_status: "read" | "reading" | "want_to_read" | "to_buy"

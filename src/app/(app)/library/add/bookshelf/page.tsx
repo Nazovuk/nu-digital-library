@@ -1839,7 +1839,7 @@ function BookshelfScanPageContent() {
                 className="px-5 py-2.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs rounded-xl shadow-lg transition-all flex items-center justify-center gap-2 disabled:opacity-50"
               >
                 {isBatchAdding ? <Loader2 className="w-4 h-4 animate-spin" /> : <Plus className="w-4 h-4" />}
-                <span>Add Selected Books ({session.spines.filter((s) => s.isSelectedForBatch).length})</span>
+                <span>Process Selected Books ({session.spines.filter((s) => s.isSelectedForBatch).length})</span>
               </button>
             </div>
           </div>
