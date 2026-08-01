@@ -142,6 +142,7 @@ export async function batchAddBookshelfBooksAction(
       candidateCoverUrl,
     } = parsed.data;
 
+    const requestId = `req_${crypto.randomUUID().slice(0, 8)}`;
     const userConfirmationToken = `CONFIRM_PROCESS_BOOKSHELF_${crypto.randomUUID()}`;
 
     const candidatePayload = {
@@ -153,19 +154,26 @@ export async function batchAddBookshelfBooksAction(
       metadataSource: 'manual',
       ingestionSource: 'bookshelf_scan',
       userConfirmationToken,
+      requestId,
     };
 
-    const { data: rpcRes, error: rpcError } = await supabase.rpc('resolve_and_process_library_candidate', {
-      p_candidate: candidatePayload,
-    });
+    try {
+      const { data: rpcRes, error: rpcError } = await supabase.rpc('resolve_and_process_library_candidate', {
+        p_candidate: candidatePayload,
+      });
 
-    if (rpcError) {
-      errors.push(`"${title}": ${rpcError.message}`);
-    } else if (rpcRes && typeof rpcRes === 'object') {
-      const resObj = rpcRes as Record<string, unknown>;
-      if (resObj.entryId) {
-        addedEntryIds.push(String(resObj.entryId));
+      if (rpcError) {
+        errors.push(`"${title}": Unable to process book (Request ID: ${requestId})`);
+      } else if (rpcRes && typeof rpcRes === 'object') {
+        const resObj = rpcRes as Record<string, unknown>;
+        if (resObj.success === false) {
+          errors.push(`"${title}": ${resObj.error || 'Failed to add book'} (Request ID: ${resObj.requestId || requestId})`);
+        } else if (resObj.entryId) {
+          addedEntryIds.push(String(resObj.entryId));
+        }
       }
+    } catch {
+      errors.push(`"${title}": Processing error occurred (Request ID: ${requestId})`);
     }
   }
 
