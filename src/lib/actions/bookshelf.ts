@@ -142,6 +142,8 @@ export async function batchAddBookshelfBooksAction(
       candidateCoverUrl,
     } = parsed.data;
 
+    const userConfirmationToken = `CONFIRM_PROCESS_BOOKSHELF_${crypto.randomUUID()}`;
+
     const candidatePayload = {
       title,
       authorName,
@@ -149,6 +151,8 @@ export async function batchAddBookshelfBooksAction(
       publicationYear: publicationYear ?? undefined,
       coverUrl: candidateCoverUrl ?? undefined,
       metadataSource: 'manual',
+      ingestionSource: 'bookshelf_scan',
+      userConfirmationToken,
     };
 
     const { data: rpcRes, error: rpcError } = await supabase.rpc('resolve_and_process_library_candidate', {

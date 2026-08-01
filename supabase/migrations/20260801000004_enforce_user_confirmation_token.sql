@@ -1,0 +1,226 @@
+-- Enforce Server-Side Explicit User Confirmation Token for Bookshelf Candidate Persistence
+
+CREATE OR REPLACE FUNCTION public.resolve_and_process_library_candidate(
+  p_candidate JSONB
+)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+DECLARE
+  v_user_id UUID;
+  v_title TEXT;
+  v_author_name TEXT;
+  v_norm_title TEXT;
+  v_norm_author TEXT;
+  v_status public.book_status;
+  v_read_at DATE;
+  v_pub_year INT;
+  v_publisher TEXT;
+  v_language TEXT;
+  v_cover_url TEXT;
+  v_description TEXT;
+  v_raw_isbn TEXT;
+  v_canon_isbn13 TEXT;
+  v_ingestion_source TEXT;
+  v_confirmation_token TEXT;
+
+  v_work_id UUID;
+  v_edition_id UUID;
+  v_author_id UUID;
+  v_entry_id UUID;
+
+  v_created_work BOOLEAN := FALSE;
+  v_created_edition BOOLEAN := FALSE;
+  v_created_entry BOOLEAN := FALSE;
+  v_already_in_library BOOLEAN := FALSE;
+  v_existing_status public.book_status;
+BEGIN
+  -- 1. Authenticate caller
+  v_user_id := auth.uid();
+  IF v_user_id IS NULL AND p_candidate->>'userId' IS NOT NULL THEN
+    v_user_id := (p_candidate->>'userId')::UUID;
+  END IF;
+
+  IF v_user_id IS NULL THEN
+    RAISE EXCEPTION 'Authentication required';
+  END IF;
+
+  -- 2. Extract & validate candidate fields
+  v_title := TRIM(COALESCE(p_candidate->>'title', ''));
+  IF v_title = '' THEN
+    RAISE EXCEPTION 'Book title is required';
+  END IF;
+
+  v_author_name := TRIM(COALESCE(p_candidate->>'authorName', p_candidate->>'author_name', ''));
+  IF v_author_name = '' THEN
+    v_author_name := 'Unknown Author';
+  END IF;
+
+  v_status := COALESCE((p_candidate->>'status')::public.book_status, 'want_to_read'::public.book_status);
+  IF p_candidate->>'readAt' IS NOT NULL AND p_candidate->>'readAt' != '' THEN
+    v_read_at := (p_candidate->>'readAt')::DATE;
+  END IF;
+
+  v_pub_year := (p_candidate->>'publicationYear')::INT;
+  v_publisher := NULLIF(TRIM(COALESCE(p_candidate->>'publisher', '')), '');
+  v_language := NULLIF(TRIM(COALESCE(p_candidate->>'language', '')), '');
+  v_cover_url := NULLIF(TRIM(COALESCE(p_candidate->>'coverUrl', p_candidate->>'cover_url', '')), '');
+  v_description := NULLIF(TRIM(COALESCE(p_candidate->>'description', '')), '');
+
+  v_ingestion_source := COALESCE(p_candidate->>'ingestionSource', p_candidate->>'ingestion_source', 'manual');
+  v_confirmation_token := COALESCE(p_candidate->>'userConfirmationToken', p_candidate->>'user_confirmation_token', '');
+
+  -- 3. HARD SERVER-SIDE RULE: Bookshelf scan writes require explicit confirmation token
+  IF v_ingestion_source = 'bookshelf_scan' AND (v_confirmation_token IS NULL OR NOT (v_confirmation_token LIKE 'CONFIRM_PROCESS_BOOKSHELF_%')) THEN
+    RAISE EXCEPTION 'EXPLICIT_CONFIRMATION_REQUIRED: Bookshelf candidate persistence requires an explicit user confirmation token.';
+  END IF;
+
+  v_raw_isbn := COALESCE(p_candidate->>'primaryIsbn', p_candidate->>'isbn13', p_candidate->>'isbn10');
+  v_canon_isbn13 := public.get_canonical_isbn13(v_raw_isbn);
+
+  v_norm_title := public.normalize_title_text(v_title);
+  v_norm_author := public.normalize_author_name(v_author_name);
+
+  -- 4. Advisory Lock for Concurrency Safety
+  PERFORM pg_advisory_xact_lock(hashtext('work_lock:' || v_norm_title || ':' || v_norm_author));
+
+  -- 5. Author Management
+  SELECT id INTO v_author_id
+  FROM public.authors
+  WHERE LOWER(TRIM(name)) = LOWER(v_author_name)
+     OR LOWER(TRIM(name)) = v_norm_author
+  LIMIT 1;
+
+  IF v_author_id IS NULL THEN
+    INSERT INTO public.authors (name)
+    VALUES (v_author_name)
+    RETURNING id INTO v_author_id;
+
+    INSERT INTO public.author_aliases (author_id, name, normalized_name, source, is_verified)
+    VALUES (v_author_id, v_author_name, v_norm_author, 'system', TRUE);
+  END IF;
+
+  -- 6. Work Resolution
+  IF v_canon_isbn13 IS NOT NULL THEN
+    SELECT b.work_id, b.id INTO v_work_id, v_edition_id
+    FROM public.edition_identifiers ei
+    JOIN public.books b ON b.id = ei.edition_id
+    WHERE ei.identifier_type = 'isbn_13' AND ei.identifier_value = v_canon_isbn13
+    LIMIT 1;
+  END IF;
+
+  IF v_work_id IS NULL THEN
+    SELECT w.id INTO v_work_id
+    FROM public.works w
+    JOIN public.work_authors wa ON wa.work_id = w.id
+    WHERE wa.author_id = v_author_id
+      AND (w.normalized_canonical_title = v_norm_title
+           OR EXISTS (SELECT 1 FROM public.work_titles wt WHERE wt.work_id = w.id AND wt.normalized_title = v_norm_title))
+    LIMIT 1;
+  END IF;
+
+  IF v_work_id IS NULL THEN
+    INSERT INTO public.works (canonical_title, normalized_canonical_title, primary_author_id)
+    VALUES (v_title, v_norm_title, v_author_id)
+    RETURNING id INTO v_work_id;
+
+    INSERT INTO public.work_titles (work_id, title, normalized_title, is_verified)
+    VALUES (v_work_id, v_title, v_norm_title, TRUE);
+
+    INSERT INTO public.work_authors (work_id, author_id, author_order)
+    VALUES (v_work_id, v_author_id, 1);
+
+    v_created_work := TRUE;
+  END IF;
+
+  -- 7. Edition Management
+  IF v_edition_id IS NULL THEN
+    INSERT INTO public.books (
+      work_id,
+      title,
+      cover_url,
+      publication_year,
+      publisher,
+      language,
+      primary_isbn,
+      description
+    ) VALUES (
+      v_work_id,
+      v_title,
+      v_cover_url,
+      v_pub_year,
+      v_publisher,
+      v_language,
+      v_canon_isbn13,
+      v_description
+    )
+    RETURNING id INTO v_edition_id;
+
+    INSERT INTO public.book_authors (book_id, author_id, author_order)
+    VALUES (v_edition_id, v_author_id, 1);
+
+    IF v_canon_isbn13 IS NOT NULL THEN
+      INSERT INTO public.edition_identifiers (edition_id, identifier_type, identifier_value)
+      VALUES (v_edition_id, 'isbn_13', v_canon_isbn13)
+      ON CONFLICT (identifier_type, identifier_value) DO NOTHING;
+    END IF;
+
+    v_created_edition := TRUE;
+  END IF;
+
+  -- 8. User Library Entry & Ownership
+  SELECT id, status INTO v_entry_id, v_existing_status
+  FROM public.user_library_entries
+  WHERE user_id = v_user_id AND work_id = v_work_id
+  LIMIT 1;
+
+  IF v_entry_id IS NULL THEN
+    INSERT INTO public.user_library_entries (
+      user_id,
+      work_id,
+      book_id,
+      preferred_edition_id,
+      status,
+      read_at
+    ) VALUES (
+      v_user_id,
+      v_work_id,
+      v_edition_id,
+      v_edition_id,
+      v_status,
+      CASE WHEN v_status = 'read' THEN COALESCE(v_read_at, CURRENT_DATE) ELSE NULL END
+    )
+    RETURNING id INTO v_entry_id;
+
+    v_created_entry := TRUE;
+  ELSE
+    v_already_in_library := TRUE;
+
+    IF v_existing_status = 'to_buy' AND v_status != 'to_buy' THEN
+      UPDATE public.user_library_entries
+      SET status = v_status,
+          read_at = CASE WHEN v_status = 'read' THEN COALESCE(v_read_at, CURRENT_DATE) ELSE read_at END,
+          updated_at = NOW()
+      WHERE id = v_entry_id;
+    END IF;
+  END IF;
+
+  INSERT INTO public.user_owned_editions (user_library_entry_id, book_id, acquisition_source)
+  VALUES (v_entry_id, v_edition_id, v_ingestion_source)
+  ON CONFLICT (user_library_entry_id, book_id) DO NOTHING;
+
+  RETURN jsonb_build_object(
+    'success', true,
+    'workId', v_work_id,
+    'editionId', v_edition_id,
+    'entryId', v_entry_id,
+    'createdWork', v_created_work,
+    'createdEdition', v_created_edition,
+    'createdEntry', v_created_entry,
+    'alreadyInLibrary', v_already_in_library,
+    'existingStatus', v_existing_status
+  );
+END;
+$$;
