@@ -1,0 +1,95 @@
+{
+  "fixtureId": "shelf-side-1-successful-8-books",
+  "description": "Physical bookshelf photograph scan fixture — Side 1 (8 books)",
+  "totalSpines": 8,
+  "books": [
+    {
+      "spineId": "spine-1-1",
+      "detectedTitle": "Bazen Olmaz",
+      "detectedAuthor": "Bülent Eczacıbaşı",
+      "boundingBox": { "x": 5.0, "y": 15.0, "width": 10.5, "height": 70.0 },
+      "ocrRawText": "Bazen Olmaz Bülent Eczacıbaşı",
+      "ocrConfidence": 95,
+      "groundTruthTitle": "Bazen Olmaz",
+      "groundTruthAuthor": "Bülent Eczacıbaşı",
+      "expectedCorroboration": "confident"
+    },
+    {
+      "spineId": "spine-1-2",
+      "detectedTitle": "Bunu Herkes Bilir",
+      "detectedAuthor": "İlber Ortaylı",
+      "boundingBox": { "x": 16.5, "y": 15.0, "width": 11.0, "height": 70.0 },
+      "ocrRawText": "Bunu Herkes Bilir İlber Ortaylı",
+      "ocrConfidence": 92,
+      "groundTruthTitle": "Bunu Herkes Bilir",
+      "groundTruthAuthor": "İlber Ortaylı",
+      "expectedCorroboration": "confident"
+    },
+    {
+      "spineId": "spine-1-3",
+      "detectedTitle": "Outliers",
+      "detectedAuthor": "Malcolm Gladwell",
+      "boundingBox": { "x": 28.5, "y": 15.0, "width": 10.0, "height": 70.0 },
+      "ocrRawText": "Outliers Malcolm Gladwell",
+      "ocrConfidence": 94,
+      "groundTruthTitle": "Outliers",
+      "groundTruthAuthor": "Malcolm Gladwell",
+      "expectedCorroboration": "confident"
+    },
+    {
+      "spineId": "spine-1-4",
+      "detectedTitle": "The Personal MBA",
+      "detectedAuthor": "Josh Kaufman",
+      "boundingBox": { "x": 39.5, "y": 15.0, "width": 11.5, "height": 70.0 },
+      "ocrRawText": "The Personal MBA Josh Kaufman",
+      "ocrConfidence": 96,
+      "groundTruthTitle": "The Personal MBA",
+      "groundTruthAuthor": "Josh Kaufman",
+      "expectedCorroboration": "confident"
+    },
+    {
+      "spineId": "spine-1-5",
+      "detectedTitle": "Yaşar Ne Yaşar Ne Yaşamaz",
+      "detectedAuthor": "Aziz Nesin",
+      "boundingBox": { "x": 52.0, "y": 15.0, "width": 11.0, "height": 70.0 },
+      "ocrRawText": "Yaşar Ne Yaşar Ne Yaşamaz Aziz Nesin",
+      "ocrConfidence": 93,
+      "groundTruthTitle": "Yaşar Ne Yaşar Ne Yaşamaz",
+      "groundTruthAuthor": "Aziz Nesin",
+      "expectedCorroboration": "confident"
+    },
+    {
+      "spineId": "spine-1-6",
+      "detectedTitle": "The Snowball",
+      "detectedAuthor": "Alice Schroeder",
+      "boundingBox": { "x": 64.0, "y": 15.0, "width": 10.5, "height": 70.0 },
+      "ocrRawText": "The Snowball Alice Schroeder",
+      "ocrConfidence": 90,
+      "groundTruthTitle": "The Snowball",
+      "groundTruthAuthor": "Alice Schroeder",
+      "expectedCorroboration": "confident"
+    },
+    {
+      "spineId": "spine-1-7",
+      "detectedTitle": "Thinking, Fast and Slow",
+      "detectedAuthor": "Daniel Kahneman",
+      "boundingBox": { "x": 75.5, "y": 15.0, "width": 11.0, "height": 70.0 },
+      "ocrRawText": "Thinking, Fast and Slow Daniel Kahneman",
+      "ocrConfidence": 96,
+      "groundTruthTitle": "Thinking, Fast and Slow",
+      "groundTruthAuthor": "Daniel Kahneman",
+      "expectedCorroboration": "confident"
+    },
+    {
+      "spineId": "spine-1-8",
+      "detectedTitle": "CEO Sırları",
+      "detectedAuthor": "Ram Charan",
+      "boundingBox": { "x": 87.5, "y": 15.0, "width": 9.5, "height": 70.0 },
+      "ocrRawText": "CEO Sırları Ram Charan",
+      "ocrConfidence": 91,
+      "groundTruthTitle": "CEO Sırları",
+      "groundTruthAuthor": "Ram Charan",
+      "expectedCorroboration": "confident"
+    }
+  ]
+}

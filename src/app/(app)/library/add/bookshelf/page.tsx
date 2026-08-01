@@ -48,6 +48,7 @@ import { recognizeSpineText } from '@/lib/services/bookshelf/spine-ocr';
 import { isSearchableBookText } from '@/lib/services/books/normalization';
 import { createReusableOcrWorker, terminateReusableWorker } from '@/lib/services/ocr/ocr-service';
 import { checkSpineDuplicates } from '@/lib/services/bookshelf/candidate-matching';
+import { computeEvidenceScore } from '@/lib/services/bookshelf/evidence-scoring';
 import {
   saveBookshelfSession,
   clearBookshelfSession,
@@ -760,31 +761,42 @@ function BookshelfScanPageContent() {
           }))
         );
 
-        let reviewStatus: SpineReviewStatus = topCand && topCand.score >= 75 ? 'ready_to_add' : 'needs_review';
-        if (dupRes.isDuplicate && dupRes.existingEntryId) {
-          reviewStatus = 'already_in_library';
-        }
+        const isAlreadyInLib = Boolean(dupRes.isDuplicate && dupRes.existingEntryId);
+        const evidence = computeEvidenceScore(
+          item.proposedTitle,
+          item.proposedAuthor,
+          topCand,
+          item.confidence || 80,
+          isAlreadyInLib
+        );
 
-        const provenanceLabel = topCand
-          ? item.provenance
-          : `AI suggestion — verify (${aiResult.modelUsed || 'gemini'})`;
+        // Prevent wrong cover substitution: keep actual spine crop thumbnail unless candidate is confident!
+        const displayCoverUrl =
+          evidence.corroborationCategory === 'confident' && topCand?.coverUrl
+            ? topCand.coverUrl
+            : highResRowCrop.cropDataUrl;
+
+        const provenanceLabel =
+          evidence.corroborationCategory === 'confident' && topCand
+            ? item.provenance
+            : `AI suggestion — verify (${aiResult.modelUsed || 'gemini'})`;
 
         detectedSpines.push({
           id: spineId,
           boundingBox: box,
-          croppedSpineDataUrl: topCand?.coverUrl || highResRowCrop.cropDataUrl,
+          croppedSpineDataUrl: displayCoverUrl,
           ocrRawText: item.proposedTitle,
           ocrCleanText: `${item.proposedTitle} ${item.proposedAuthor}`,
           detectedTitle: item.proposedTitle,
           detectedAuthor: item.proposedAuthor,
           detectedPublisher: topCand?.publisher || '',
           detectedIsbn: topCand?.isbn13 || null,
-          ocrConfidence: item.confidence || (topCand ? topCand.score : 80),
+          ocrConfidence: evidence.finalConfidence,
           candidates: item.candidates || [],
-          selectedCandidate: topCand,
+          selectedCandidate: evidence.corroborationCategory === 'confident' ? topCand : null,
           userCorrections: {},
-          isSelectedForBatch: reviewStatus === 'ready_to_add',
-          reviewStatus,
+          isSelectedForBatch: evidence.reviewStatus === 'ready_to_add',
+          reviewStatus: evidence.reviewStatus,
           duplicateWarning: dupRes.warning,
           alreadyInLibraryEntryId: dupRes.existingEntryId,
           provenance: provenanceLabel,
@@ -973,10 +985,14 @@ function BookshelfScanPageContent() {
           );
         }
 
+        const detTitle = ocrRes.suggestedTitle || (matchRes.selectedCandidate?.title || '');
+        const detAuthor = ocrRes.suggestedAuthor || (matchRes.selectedCandidate?.authors[0] || '');
+        const detIsbn = ocrRes.suggestedIsbn || (matchRes.selectedCandidate?.isbn13 || null);
+
         const dupRes = checkSpineDuplicates(
-          ocrRes.suggestedTitle || (matchRes.selectedCandidate?.title || ''),
-          ocrRes.suggestedAuthor || (matchRes.selectedCandidate?.authors[0] || ''),
-          ocrRes.suggestedIsbn || (matchRes.selectedCandidate?.isbn13 || null),
+          detTitle,
+          detAuthor,
+          detIsbn,
           userLibraryEntries,
           detectedSpines.map((s) => ({
             id: s.id,
@@ -986,10 +1002,14 @@ function BookshelfScanPageContent() {
           }))
         );
 
-        let reviewStatus = matchRes.reviewStatus;
-        if (dupRes.isDuplicate && dupRes.existingEntryId) {
-          reviewStatus = 'already_in_library';
-        }
+        const isAlreadyInLib = Boolean(dupRes.isDuplicate && dupRes.existingEntryId);
+        const evidence = computeEvidenceScore(
+          detTitle,
+          detAuthor,
+          matchRes.selectedCandidate,
+          ocrRes.finalConfidence,
+          isAlreadyInLib
+        );
 
         detectedSpines.push({
           id: spineId,
@@ -997,16 +1017,16 @@ function BookshelfScanPageContent() {
           croppedSpineDataUrl: highRes.cropDataUrl,
           ocrRawText: ocrRes.rawText,
           ocrCleanText: ocrRes.cleanText,
-          detectedTitle: ocrRes.suggestedTitle || (matchRes.selectedCandidate?.title || ''),
-          detectedAuthor: ocrRes.suggestedAuthor || (matchRes.selectedCandidate?.authors[0] || ''),
+          detectedTitle: detTitle,
+          detectedAuthor: detAuthor,
           detectedPublisher: ocrRes.suggestedPublisher || '',
-          detectedIsbn: ocrRes.suggestedIsbn || (matchRes.selectedCandidate?.isbn13 || null),
-          ocrConfidence: ocrRes.finalConfidence,
+          detectedIsbn: detIsbn,
+          ocrConfidence: evidence.finalConfidence,
           candidates: matchRes.candidates,
-          selectedCandidate: matchRes.selectedCandidate,
+          selectedCandidate: evidence.corroborationCategory === 'confident' ? matchRes.selectedCandidate : null,
           userCorrections: {},
-          isSelectedForBatch: reviewStatus === 'ready_to_add',
-          reviewStatus,
+          isSelectedForBatch: evidence.reviewStatus === 'ready_to_add',
+          reviewStatus: evidence.reviewStatus,
           duplicateWarning: dupRes.warning,
           alreadyInLibraryEntryId: dupRes.existingEntryId,
           provenance: `Quick Scan best-effort OCR | ${matchRes.provenance}`,
@@ -1158,6 +1178,20 @@ function BookshelfScanPageContent() {
         ? {
             ...s,
             userCorrections: { ...s.userCorrections, title, author },
+            isSelectedForBatch: true,
+          }
+        : s
+    );
+    setSession({ ...session, spines: updated });
+  };
+
+  const handleUpdateSpineStatusOverride = (spineId: string, status: BookStatus) => {
+    if (!session) return;
+    const updated = session.spines.map((s) =>
+      s.id === spineId
+        ? {
+            ...s,
+            userCorrections: { ...s.userCorrections, status },
             isSelectedForBatch: true,
           }
         : s
@@ -1926,10 +1960,30 @@ function BookshelfScanPageContent() {
                         </div>
                       )}
                       <div className="space-y-1 w-full">
+                        {/* Badges: Match Quality + Preflight Classification */}
                         <div className="flex items-center gap-2 flex-wrap">
                           <span className="text-xs font-bold text-amber-400">Book #{idx + 1}</span>
                           <span className={`text-[10px] px-2 py-0.5 rounded-full border font-semibold ${matchStatusClass}`}>
                             {matchStatusLabel} ({spine.ocrConfidence}%)
+                          </span>
+                          <span
+                            className={`text-[10px] px-2 py-0.5 rounded-full border font-semibold ${
+                              spine.reviewStatus === 'already_in_library'
+                                ? 'bg-sky-500/10 border-sky-500/30 text-sky-400'
+                                : spine.selectedCandidate?.provider === 'internal_catalog'
+                                ? 'bg-amber-500/10 border-amber-500/30 text-amber-400'
+                                : spine.reviewStatus === 'needs_review'
+                                ? 'bg-orange-500/10 border-orange-500/30 text-orange-400'
+                                : 'bg-emerald-500/10 border-emerald-500/30 text-emerald-400'
+                            }`}
+                          >
+                            {spine.reviewStatus === 'already_in_library'
+                              ? 'Already in library'
+                              : spine.selectedCandidate?.provider === 'internal_catalog'
+                              ? 'New edition of existing work'
+                              : spine.reviewStatus === 'needs_review'
+                              ? 'Needs same-work decision'
+                              : 'New work'}
                           </span>
                           <span className="text-[10px] text-slate-500 font-mono">{spine.provenance}</span>
                         </div>
@@ -1984,6 +2038,32 @@ function BookshelfScanPageContent() {
                             <p className="text-xs text-slate-400">
                               {spine.userCorrections.author || spine.detectedAuthor || 'Unknown Author'}
                             </p>
+
+                            {/* Direct Card-Level Reading Status Selector */}
+                            <div className="flex items-center gap-2 mt-2 pt-2 border-t border-slate-800/80">
+                              <label htmlFor={`card-status-select-${spine.id}`} className="text-xs font-semibold text-slate-300">
+                                Add as:
+                              </label>
+                              {spine.reviewStatus === 'already_in_library' ? (
+                                <span className="px-2.5 py-1 bg-slate-950 border border-slate-800 rounded-lg text-xs font-semibold text-sky-400 cursor-not-allowed">
+                                  Preserved from library
+                                </span>
+                              ) : (
+                                <select
+                                  id={`card-status-select-${spine.id}`}
+                                  value={spine.userCorrections.status || session.defaultStatus || 'want_to_read'}
+                                  onChange={(e) =>
+                                    handleUpdateSpineStatusOverride(spine.id, e.target.value as BookStatus)
+                                  }
+                                  className="px-2.5 py-1 bg-slate-950 border border-slate-700 rounded-lg text-xs font-semibold text-amber-400 focus:outline-none focus:border-amber-400 shadow-sm"
+                                >
+                                  <option value="want_to_read">Want to Read</option>
+                                  <option value="reading">Reading</option>
+                                  <option value="read">Read</option>
+                                  <option value="to_buy">To Buy</option>
+                                </select>
+                              )}
+                            </div>
                           </div>
                         )}
                       </div>

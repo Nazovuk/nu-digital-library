@@ -1,0 +1,79 @@
+{
+  "fixtureId": "shelf-side-2-problematic-scan",
+  "description": "Physical bookshelf photograph scan fixture — Side 2 (Regression test cases)",
+  "totalSpines": 6,
+  "books": [
+    {
+      "spineId": "spine-2-1",
+      "detectedTitle": "Gölgede Kalan İzler ve Gölgeleşen Bizler",
+      "detectedAuthor": "Kemal Yamak",
+      "boundingBox": { "x": 8.0, "y": 12.0, "width": 12.0, "height": 72.0 },
+      "ocrRawText": "Gölgede Kalan İzler ve Gölgeleşen Bizler Kemal Yamak",
+      "geminiConfidence": 95,
+      "groundTruthTitle": "Gölgede Kalan İzler ve Gölgeleşen Bizler",
+      "groundTruthAuthor": "Kemal Yamak",
+      "expectedCorroboration": "needs_review",
+      "notes": "Title-only provider candidate matched wrong author or lacked ISBN corroboration. Must cap confidence to <= 50% and mark needs_review."
+    },
+    {
+      "spineId": "spine-2-2",
+      "detectedTitle": "sivil örümceğin ağında",
+      "detectedAuthor": "mustafa yıldırım",
+      "boundingBox": { "x": 22.0, "y": 12.0, "width": 13.0, "height": 72.0 },
+      "ocrRawText": "sivil örümceğin ağında mustafa yıldırım",
+      "geminiConfidence": 96,
+      "groundTruthTitle": "Sivil Örümceğin Ağında",
+      "groundTruthAuthor": "Mustafa Yıldırım",
+      "expectedCorroboration": "possible",
+      "notes": "Local Turkish work exists in catalog. Should match correctly or fall back to needs_review with original spine crop."
+    },
+    {
+      "spineId": "spine-2-3",
+      "detectedTitle": "GOD'S PARTICLE",
+      "detectedAuthor": "Özer UÇURAN ÇİLLER",
+      "boundingBox": { "x": 37.0, "y": 12.0, "width": 14.0, "height": 72.0 },
+      "ocrRawText": "GOD'S PARTICLE Özer UÇURAN ÇİLLER",
+      "geminiConfidence": 94,
+      "groundTruthTitle": "Tanrı Parçacığı / God's Particle",
+      "groundTruthAuthor": "Özer Uçuran Çiller",
+      "expectedCorroboration": "needs_review",
+      "notes": "Provider returned Leon Lederman English book (author conflict). Must apply max 35% hard cap due to author mismatch!"
+    },
+    {
+      "spineId": "spine-2-4",
+      "detectedTitle": "THE PRISONER OF ZENDA",
+      "detectedAuthor": "HOPE",
+      "boundingBox": { "x": 53.0, "y": 12.0, "width": 12.5, "height": 72.0 },
+      "ocrRawText": "THE PRISONER OF ZENDA HOPE",
+      "geminiConfidence": 92,
+      "groundTruthTitle": "The Prisoner of Zenda",
+      "groundTruthAuthor": "Anthony Hope",
+      "expectedCorroboration": "possible",
+      "notes": "Author is abbreviated 'HOPE' (Anthony Hope). Title is exact. Corroborates as possible/confident match without attaching unrelated cover."
+    },
+    {
+      "spineId": "spine-2-5",
+      "detectedTitle": "Nutuk",
+      "detectedAuthor": "Mustafa Kemal Atatürk",
+      "boundingBox": { "x": 68.0, "y": 12.0, "width": 11.5, "height": 72.0 },
+      "ocrRawText": "Nutuk Mustafa Kemal Atatürk",
+      "geminiConfidence": 98,
+      "groundTruthTitle": "Nutuk",
+      "groundTruthAuthor": "Mustafa Kemal Atatürk",
+      "expectedCorroboration": "confident",
+      "notes": "Exact title and author match in catalog."
+    },
+    {
+      "spineId": "spine-2-6",
+      "detectedTitle": "Bulanık Kısım 123",
+      "detectedAuthor": "Bilinmeyen Yazar",
+      "boundingBox": { "x": 82.0, "y": 12.0, "width": 10.0, "height": 72.0 },
+      "ocrRawText": "Bulanık Kısım 123",
+      "geminiConfidence": 45,
+      "groundTruthTitle": "Unknown",
+      "groundTruthAuthor": "Unknown",
+      "expectedCorroboration": "needs_review",
+      "notes": "Uncertain candidate. Must be marked needs_review."
+    }
+  ]
+}
