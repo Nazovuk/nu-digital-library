@@ -870,6 +870,7 @@ export type Database = {
         }
         Returns: string
       }
+      classify_library_candidate: { Args: { p_candidate: Json }; Returns: Json }
       clean_isbn: { Args: { p_isbn: string }; Returns: string }
       get_canonical_isbn13: { Args: { p_isbn: string }; Returns: string }
       isbn10_to_isbn13: { Args: { p_isbn10: string }; Returns: string }

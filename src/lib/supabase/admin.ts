@@ -15,6 +15,15 @@ export function createAdminClient() {
 
   const env = getServerEnv();
 
+  if (typeof process !== 'undefined' && (process.env.NODE_ENV === 'test' || process.env.VITEST)) {
+    const targetUrl = env.NEXT_PUBLIC_SUPABASE_URL || '';
+    if (targetUrl.includes('supabase.co') && !process.env.ALLOW_PRODUCTION_TEST_OVERRIDE) {
+      throw new Error(
+        'FATAL SECURITY GUARD: Refusing to execute automated tests against production Supabase instance. Set TEST_SUPABASE_URL or run against local database.'
+      );
+    }
+  }
+
   if (!env.SUPABASE_SERVICE_ROLE_KEY) {
     throw new Error(
       'SUPABASE_SERVICE_ROLE_KEY is required for admin database operations.'
