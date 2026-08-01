@@ -69,6 +69,7 @@ import type {
   BookshelfCandidate,
   SpineBoundingBox,
   SpineReviewStatus,
+  BookStatus,
 } from '@/lib/services/bookshelf/types';
 import type { VisionDiagnostics } from '@/lib/providers/types';
 import { AppPageContainer } from '@/components/layout/app-page-container';
@@ -276,6 +277,7 @@ function BookshelfScanPageContent() {
   const [processingProgressText, setProcessingProgressText] = useState('');
   const [isBatchAdding, setIsBatchAdding] = useState(false);
   const [batchNotice, setBatchNotice] = useState<string | null>(null);
+  const [showBatchConfirmModal, setShowBatchConfirmModal] = useState(false);
   const [editingSpineId, setEditingSpineId] = useState<string | null>(null);
   const [aiDiagnosticSummary, setAiDiagnosticSummary] = useState<string | null>(null);
   const [visionDiagnostics, setVisionDiagnostics] = useState<VisionDiagnostics | null>(null);
@@ -1815,6 +1817,42 @@ function BookshelfScanPageContent() {
       ) : session && session.stage === 'ready_for_review' ? (
         /* Stage 7: Candidate-First Review UI */
         <div className="space-y-6">
+          {/* Reading Status for New Works Control */}
+          <div className="bg-slate-900/80 border border-slate-800 rounded-2xl p-5 shadow-xl flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <div>
+              <h3 className="text-xs font-bold text-slate-200 tracking-wide uppercase flex items-center gap-1.5">
+                <BookOpen className="w-4 h-4 text-amber-400" />
+                <span>Reading Status for New Works</span>
+              </h3>
+              <p className="text-[11px] text-slate-400 mt-0.5">
+                Applied only when creating a new work. Existing library entries will preserve their status without modification.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-1.5 bg-slate-950 p-1.5 rounded-xl border border-slate-800">
+              {[
+                { id: 'want_to_read', label: 'Want to Read' },
+                { id: 'reading', label: 'Reading' },
+                { id: 'read', label: 'Read' },
+                { id: 'to_buy', label: 'To Buy' },
+              ].map((option) => (
+                <button
+                  key={option.id}
+                  type="button"
+                  onClick={() =>
+                    setSession((prev) => (prev ? { ...prev, defaultStatus: option.id as BookStatus } : null))
+                  }
+                  className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-all ${
+                    (session.defaultStatus || 'want_to_read') === option.id
+                      ? 'bg-amber-500 text-slate-950 font-bold shadow'
+                      : 'text-slate-400 hover:text-slate-200'
+                  }`}
+                >
+                  {option.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
           <div className="bg-slate-900/80 border border-slate-800 rounded-2xl p-6 shadow-2xl flex flex-col md:flex-row md:items-center justify-between gap-4">
             <div>
               <h2 className="text-base font-bold text-slate-100 flex items-center gap-2">
@@ -1834,7 +1872,7 @@ function BookshelfScanPageContent() {
             <div className="flex items-center gap-2">
               <button
                 type="button"
-                onClick={handleExecuteBatchAdd}
+                onClick={() => setShowBatchConfirmModal(true)}
                 disabled={isBatchAdding || session.spines.filter((s) => s.isSelectedForBatch).length === 0}
                 className="px-5 py-2.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs rounded-xl shadow-lg transition-all flex items-center justify-center gap-2 disabled:opacity-50"
               >
@@ -2137,6 +2175,67 @@ function BookshelfScanPageContent() {
             >
               Close
             </button>
+          </div>
+        </div>
+      )}
+
+      {/* Batch Ingestion Confirmation Modal */}
+      {showBatchConfirmModal && session && (
+        <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-slate-900 border border-slate-800 rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-5">
+            <div className="flex items-center justify-between border-b border-slate-800 pb-3">
+              <h3 className="text-base font-bold text-slate-100 flex items-center gap-2">
+                <Sparkles className="w-5 h-5 text-amber-400" />
+                <span>Confirm Bookshelf Ingestion</span>
+              </h3>
+              <button
+                type="button"
+                onClick={() => setShowBatchConfirmModal(false)}
+                className="text-slate-400 hover:text-slate-200"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="space-y-3 text-xs text-slate-300">
+              <div className="p-3.5 bg-slate-950 rounded-xl border border-slate-800 space-y-2">
+                <p className="font-semibold text-slate-200">
+                  • {session.spines.filter((s) => s.isSelectedForBatch).length} candidate(s) selected for processing.
+                </p>
+                <p className="text-amber-400 font-medium">
+                  • New works will be added with status: <span className="underline uppercase font-bold">{session.defaultStatus || 'want_to_read'}</span>.
+                </p>
+                <p className="text-slate-400 text-[11px]">
+                  • Works already in your library will preserve their existing status and read date without modification.
+                </p>
+              </div>
+
+              <p className="text-[11px] text-slate-400">
+                Clicking &quot;Confirm & Process&quot; will transactionally persist the selected candidates. No duplicate work entries will be created.
+              </p>
+            </div>
+
+            <div className="flex items-center justify-end gap-3 pt-2 border-t border-slate-800">
+              <button
+                type="button"
+                onClick={() => setShowBatchConfirmModal(false)}
+                className="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 font-semibold text-xs rounded-xl"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setShowBatchConfirmModal(false);
+                  handleExecuteBatchAdd();
+                }}
+                disabled={isBatchAdding}
+                className="px-5 py-2 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs rounded-xl shadow-lg flex items-center gap-2"
+              >
+                {isBatchAdding ? <Loader2 className="w-4 h-4 animate-spin" /> : <Plus className="w-4 h-4" />}
+                <span>Confirm & Process ({session.spines.filter((s) => s.isSelectedForBatch).length})</span>
+              </button>
+            </div>
           </div>
         </div>
       )}

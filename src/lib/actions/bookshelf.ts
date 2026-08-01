@@ -53,7 +53,7 @@ const confirmedBookSchema = z.object({
   publisher: z.string().nullable().optional(),
   publicationYear: z.number().nullable().optional(),
   language: z.string().nullable().optional(),
-  status: z.enum(['read', 'reading', 'want_to_read']).default('want_to_read'),
+  status: z.enum(['read', 'reading', 'want_to_read', 'to_buy']).default('want_to_read'),
   provider: z.string().optional().default('manual'),
   providerId: z.string().nullable().optional(),
   matchType: z.string().optional().default('manual'),
