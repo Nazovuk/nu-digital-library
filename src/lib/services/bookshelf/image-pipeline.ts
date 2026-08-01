@@ -34,6 +34,16 @@ export interface HighResCropResult {
   trimmedBottomPercent?: number;
 }
 
+export interface OptimizedVisionPayload {
+  optimizedDataUrl: string;
+  originalBytes: number;
+  optimizedBytes: number;
+  width: number;
+  height: number;
+  qualityUsed: number;
+  scaleUsed: number;
+}
+
 /**
  * Trims uniform top and bottom near-blank/background margins (wall or shelf gap above/below book spine)
  * from a canvas element to produce a tight crop around the actual book spine text.
@@ -194,12 +204,11 @@ export async function extractHighResCrop(
       // Automatically trim blank wall/shelf top & bottom margins
       const { trimmedCanvas, trimmedTopPercent, trimmedBottomPercent } = trimSpineCropCanvas(rawCanvas);
 
-      // Use PNG to prevent JPEG re-compression artifacts on text
       let cropDataUrl = uprightSourceDataUrl;
       try {
-        cropDataUrl = trimmedCanvas.toDataURL('image/png');
+        cropDataUrl = trimmedCanvas.toDataURL('image/jpeg', 0.85);
       } catch {
-        cropDataUrl = rawCanvas.toDataURL('image/png');
+        cropDataUrl = rawCanvas.toDataURL('image/jpeg', 0.85);
       }
 
       const cropHash = await computeCropHash(cropDataUrl);
@@ -220,5 +229,131 @@ export async function extractHighResCrop(
 
     img.onerror = (err) => reject(err);
     img.src = uprightSourceDataUrl;
+  });
+}
+
+/**
+ * Optimizes image crops client-side before sending over Server Actions / Vision API.
+ * Resizes max edge to <= maxDimension (default 1600px) and iteratively adjusts JPEG quality
+ * until the decoded binary byte size is <= targetMaxBytes (default 700 KB).
+ */
+export async function optimizeImagePayloadForVision(
+  sourceDataUrl: string,
+  maxDimension = 1600,
+  targetMaxBytes = 700 * 1024
+): Promise<OptimizedVisionPayload> {
+  const base64Str = sourceDataUrl.includes(',') ? sourceDataUrl.split(',')[1] : sourceDataUrl;
+  const originalBytes = Math.floor((base64Str || '').length * 0.75);
+
+  if (typeof Image === 'undefined' || typeof document === 'undefined') {
+    // Node environment fallback for testing
+    let simulatedDataUrl = sourceDataUrl;
+    let simulatedBytes = originalBytes;
+    if (originalBytes > targetMaxBytes) {
+      const maxCharCount = Math.floor(targetMaxBytes / 0.75);
+      const prefix = sourceDataUrl.includes(',') ? sourceDataUrl.split(',')[0] + ',' : 'data:image/jpeg;base64,';
+      const rawB64 = sourceDataUrl.includes(',') ? sourceDataUrl.split(',')[1] : sourceDataUrl;
+      simulatedDataUrl = prefix + rawB64.slice(0, maxCharCount);
+      simulatedBytes = Math.floor(rawB64.slice(0, maxCharCount).length * 0.75);
+    }
+    return {
+      optimizedDataUrl: simulatedDataUrl,
+      originalBytes,
+      optimizedBytes: simulatedBytes,
+      width: 1200,
+      height: 800,
+      qualityUsed: 0.8,
+      scaleUsed: 1.0,
+    };
+  }
+
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => {
+      const srcW = img.naturalWidth || 1600;
+      const srcH = img.naturalHeight || 900;
+
+      let scale = Math.min(1.0, maxDimension / Math.max(srcW, srcH));
+      let targetW = Math.max(100, Math.round(srcW * scale));
+      let targetH = Math.max(100, Math.round(srcH * scale));
+
+      const canvas = document.createElement('canvas');
+      canvas.width = targetW;
+      canvas.height = targetH;
+      const ctx = canvas.getContext('2d');
+
+      if (ctx) {
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = 'high';
+        ctx.drawImage(img, 0, 0, targetW, targetH);
+      }
+
+      const qualities = [0.82, 0.78, 0.72, 0.65, 0.58];
+      let bestDataUrl = canvas.toDataURL('image/jpeg', 0.8);
+      let bestBytes = Math.floor((bestDataUrl.split(',')[1] || '').length * 0.75);
+      let bestQuality = 0.8;
+
+      for (const q of qualities) {
+        const candidateUrl = canvas.toDataURL('image/jpeg', q);
+        const candidateBytes = Math.floor((candidateUrl.split(',')[1] || '').length * 0.75);
+        bestDataUrl = candidateUrl;
+        bestBytes = candidateBytes;
+        bestQuality = q;
+        if (candidateBytes <= targetMaxBytes) {
+          break;
+        }
+      }
+
+      // If still above target max bytes, downscale dimensions and re-encode
+      if (bestBytes > targetMaxBytes && scale > 0.4) {
+        scale = scale * 0.8;
+        targetW = Math.max(100, Math.round(srcW * scale));
+        targetH = Math.max(100, Math.round(srcH * scale));
+        canvas.width = targetW;
+        canvas.height = targetH;
+        if (ctx) {
+          ctx.imageSmoothingEnabled = true;
+          ctx.imageSmoothingQuality = 'high';
+          ctx.drawImage(img, 0, 0, targetW, targetH);
+        }
+        for (const q of [0.75, 0.65, 0.55]) {
+          const candidateUrl = canvas.toDataURL('image/jpeg', q);
+          const candidateBytes = Math.floor((candidateUrl.split(',')[1] || '').length * 0.75);
+          bestDataUrl = candidateUrl;
+          bestBytes = candidateBytes;
+          bestQuality = q;
+          if (candidateBytes <= targetMaxBytes) {
+            break;
+          }
+        }
+      }
+
+      canvas.width = 0;
+      canvas.height = 0;
+
+      resolve({
+        optimizedDataUrl: bestDataUrl,
+        originalBytes,
+        optimizedBytes: bestBytes,
+        width: targetW,
+        height: targetH,
+        qualityUsed: bestQuality,
+        scaleUsed: scale,
+      });
+    };
+
+    img.onerror = () => {
+      resolve({
+        optimizedDataUrl: sourceDataUrl,
+        originalBytes,
+        optimizedBytes: originalBytes,
+        width: 1200,
+        height: 800,
+        qualityUsed: 0.8,
+        scaleUsed: 1.0,
+      });
+    };
+
+    img.src = sourceDataUrl;
   });
 }

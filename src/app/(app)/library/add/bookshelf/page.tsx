@@ -37,7 +37,7 @@ import {
   type PixelBox,
   normalizedToSourceBox,
 } from '@/lib/services/bookshelf/coordinates';
-import { extractHighResCrop } from '@/lib/services/bookshelf/image-pipeline';
+import { extractHighResCrop, optimizeImagePayloadForVision, type OptimizedVisionPayload } from '@/lib/services/bookshelf/image-pipeline';
 import { validateCropInvariants } from '@/lib/services/bookshelf/crop-validator';
 import {
   segmentSpinesFromPixels,
@@ -56,6 +56,7 @@ import {
   batchAddBookshelfBooksAction,
   findSpineCandidatesAction,
   analyzeBookshelfVisionAction,
+  type EnhanceSpinesResult,
 } from '@/lib/actions/bookshelf';
 import {
   getConnectedProvidersMetadataAction,
@@ -278,6 +279,7 @@ function BookshelfScanPageContent() {
   const [editingSpineId, setEditingSpineId] = useState<string | null>(null);
   const [aiDiagnosticSummary, setAiDiagnosticSummary] = useState<string | null>(null);
   const [visionDiagnostics, setVisionDiagnostics] = useState<VisionDiagnostics | null>(null);
+  const [lastOptimizedPayload, setLastOptimizedPayload] = useState<OptimizedVisionPayload | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const editorContainerRef = useRef<HTMLDivElement | null>(null);
@@ -664,7 +666,34 @@ function BookshelfScanPageContent() {
       const scanRequestId = crypto.randomUUID();
       const highResRowCrop = await extractHighResCrop(preparedImage.previewUrl, preparedImage, normShelfCrop);
 
-      const aiResult = await analyzeBookshelfVisionAction(highResRowCrop.cropDataUrl, scanRequestId);
+      setProcessingProgressText('Optimizing image crop payload...');
+      const optimizedPayload = await optimizeImagePayloadForVision(highResRowCrop.cropDataUrl, 1600, 700 * 1024);
+      setLastOptimizedPayload(optimizedPayload);
+
+      // REQUEST-SIZE GUARD: Prevent silent browser submissions of payloads > 900 KB
+      if (optimizedPayload.optimizedBytes > 900 * 1024) {
+        setBatchNotice(`Image payload size (${Math.round(optimizedPayload.optimizedBytes / 1024)} KB) exceeds the 900 KB transport safety limit. Please select a tighter shelf row crop.`);
+        setIsProcessing(false);
+        return;
+      }
+
+      setProcessingProgressText(`Analyzing bookshelf with ${activeVisionProvider.preferredModel || activeVisionProvider.providerId}...`);
+
+      let aiResult: EnhanceSpinesResult;
+      try {
+        aiResult = await analyzeBookshelfVisionAction(optimizedPayload.optimizedDataUrl, scanRequestId);
+      } catch (err: unknown) {
+        const msg = err instanceof Error ? err.message : String(err);
+        let userError = `Server transport error: ${msg}`;
+        if (msg.includes('413') || msg.includes('body size limit') || msg.includes('Too Large')) {
+          userError = `Payload Too Large (413). Image payload (${Math.round(optimizedPayload.optimizedBytes / 1024)} KB) exceeded server transport limits. Please select a tighter shelf crop.`;
+        } else if (msg.includes('Failed to fetch') || msg.includes('NetworkError')) {
+          userError = `Network connection failure. Please check your internet connection and try again.`;
+        }
+        setBatchNotice(userError);
+        setIsProcessing(false);
+        return;
+      }
 
       if (aiResult.diagnostics) {
         setVisionDiagnostics(aiResult.diagnostics);
@@ -1207,6 +1236,11 @@ function BookshelfScanPageContent() {
             <div>
               <span className="text-slate-500">Stage:</span> {session?.stage || 'N/A'}
             </div>
+            {lastOptimizedPayload && (
+              <div className="col-span-2 text-amber-300">
+                <span className="text-slate-500">Payload Size:</span> Original {Math.round(lastOptimizedPayload.originalBytes / 1024)} KB → Optimised {Math.round(lastOptimizedPayload.optimizedBytes / 1024)} KB ({lastOptimizedPayload.width}x{lastOptimizedPayload.height})
+              </div>
+            )}
             {aiDiagnosticSummary && (
               <div className="col-span-2 text-amber-300 font-bold">
                 <span className="text-slate-500">Pipeline:</span> {aiDiagnosticSummary}

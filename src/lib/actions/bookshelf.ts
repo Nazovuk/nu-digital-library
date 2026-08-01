@@ -19,8 +19,6 @@ import type {
 import type { ProviderId, VisionDiagnostics, VisionSpineEvidence } from '@/lib/providers/types';
 import { z } from 'zod';
 import crypto from 'crypto';
-import fs from 'fs';
-import path from 'path';
 
 export interface BatchAddResult {
   success: boolean;
@@ -252,19 +250,8 @@ export async function analyzeBookshelfVisionAction(
     };
   }
 
-  // Save production crop image artifact for audit
-  try {
-    const scratchDir = '/Users/nazov1907/.gemini/antigravity/brain/3b70c83f-399c-4804-818e-1a54183ddac2/scratch';
-    if (!fs.existsSync(scratchDir)) {
-      fs.mkdirSync(scratchDir, { recursive: true });
-    }
-    const cropArtifactPath = path.join(scratchDir, 'latest_production_crop.jpg');
-    fs.writeFileSync(cropArtifactPath, imageBuffer);
-    const sha256 = crypto.createHash('sha256').update(imageBuffer).digest('hex');
-    console.log(`[Diagnostic Storage] Saved production crop image (${decodedByteSize} bytes, SHA-256: ${sha256}) to ${cropArtifactPath}`);
-  } catch {
-    // Safe catch
-  }
+  const requestReceivedTimestamp = new Date().toISOString();
+  console.log(`[VisionAI Request Received] scanRequestId=${scanRequestId} timestamp=${requestReceivedTimestamp} userId=${user.id} bytes=${decodedByteSize} mime=${mimeType}`);
 
   const adminSupabase = createAdminClient();
 
@@ -353,10 +340,14 @@ export async function analyzeBookshelfVisionAction(
     return { success: false, enhancedSpines: [], error: `Failed to decrypt key: ${msg}`, errorCategory: 'auth_error' };
   }
 
+  console.log(`[Provider Resolution Reached] scanRequestId=${scanRequestId} providerId=${providerId} model=${creds.preferred_model || adapter.descriptor.defaultModel}`);
+
   const imageArrayBuffer = imageBuffer.buffer.slice(
     imageBuffer.byteOffset,
     imageBuffer.byteOffset + imageBuffer.byteLength
   ) as ArrayBuffer;
+
+  console.log(`[Gemini Request Dispatched] scanRequestId=${scanRequestId} targetModel=${creds.preferred_model || adapter.descriptor.defaultModel}`);
 
   const visionRes = await adapter.analyzeBookshelfVision(imageArrayBuffer, apiKey, {
     endpointUrl: creds.endpoint_url || undefined,
