@@ -45,6 +45,31 @@ export interface SpineUserCorrections {
   forceNoCover?: boolean;
 }
 
+export type LibraryClassification =
+  | 'new_work'
+  | 'already_in_library'
+  | 'new_edition'
+  | 'needs_same_work_decision';
+
+export interface MatchingEvidence {
+  visionTextScore: number;
+  titleAgreementScore: number;
+  authorAgreementScore: number;
+  providerMatchScore: number;
+  coverConsistencyScore: number;
+  boundingBoxQualityScore: number;
+  finalConfidence: number;
+  corroborationCategory: 'confident' | 'possible' | 'needs_review';
+  reviewStatus: SpineReviewStatus;
+}
+
+export interface ReviewCandidate {
+  matchingEvidence: MatchingEvidence;
+  libraryClassification: LibraryClassification;
+  pendingReadingStatus: BookStatus;
+  isSelected: boolean;
+}
+
 export interface DetectedSpine {
   id: string; // Stable local spine ID, e.g. "spine-1"
   boundingBox: SpineBoundingBox;

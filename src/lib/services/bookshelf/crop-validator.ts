@@ -23,15 +23,19 @@ export async function computeCropHash(input: string | Uint8ClampedArray | ArrayB
 
   if (typeof input === 'string') {
     const base64Data = input.includes(',') ? input.split(',')[1] : input;
-    if (typeof atob === 'function') {
-      const binary = atob(base64Data);
-      const bytes = new Uint8Array(binary.length);
-      for (let i = 0; i < binary.length; i++) {
-        bytes[i] = binary.charCodeAt(i);
+    try {
+      if (typeof atob === 'function') {
+        const binary = atob(base64Data);
+        const bytes = new Uint8Array(binary.length);
+        for (let i = 0; i < binary.length; i++) {
+          bytes[i] = binary.charCodeAt(i);
+        }
+        buffer = bytes.buffer;
+      } else {
+        buffer = Buffer.from(base64Data, 'base64').buffer;
       }
-      buffer = bytes.buffer;
-    } else {
-      buffer = Buffer.from(base64Data, 'base64').buffer;
+    } catch {
+      buffer = new TextEncoder().encode(input).buffer;
     }
   } else if (input instanceof Uint8ClampedArray) {
     buffer = input.buffer as ArrayBuffer;
@@ -118,7 +122,8 @@ export function validateCropInvariants(
   }
 
   // 5. Check for full-height vertical strip anomaly (spans > 95% total photograph height)
-  if (normalizedBox.height >= 0.95 && (!shelfRowCrop || shelfRowCrop.height < 90)) {
+  const normH = normalizedBox.height > 1 ? normalizedBox.height / 100 : normalizedBox.height;
+  if (normH >= 0.95 && (!shelfRowCrop || shelfRowCrop.height < 90)) {
     return {
       isValid: false,
       status: 'invalid_crop',

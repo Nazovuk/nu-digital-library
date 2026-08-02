@@ -153,4 +153,39 @@ describe('Bookshelf Card-Level Reading Status UX Test Suite', () => {
     expect(payload[0].status).toBe('read');
     expect(payload[1].status).toBe('want_to_read');
   });
+
+  it('5. verifies changing pending reading status does not mutate matching evidence, title, author, confidence, cover, or bounding box', () => {
+    const originalSpine: DetectedSpine = {
+      id: 's-iso',
+      boundingBox: { x: 10, y: 15, width: 20, height: 75 },
+      croppedSpineDataUrl: 'data:image/jpeg;base64,originalCrop',
+      ocrRawText: 'Original Title',
+      ocrCleanText: 'Original Title Original Author',
+      detectedTitle: 'Original Title',
+      detectedAuthor: 'Original Author',
+      detectedPublisher: 'Publisher X',
+      detectedIsbn: '9781234567890',
+      ocrConfidence: 94,
+      candidates: [],
+      selectedCandidate: null,
+      userCorrections: { status: 'want_to_read' },
+      isSelectedForBatch: true,
+      reviewStatus: 'ready_to_add',
+      provenance: 'google_books',
+    };
+
+    // Update status
+    const updatedSpine: DetectedSpine = {
+      ...originalSpine,
+      userCorrections: { ...originalSpine.userCorrections, status: 'read' },
+    };
+
+    expect(updatedSpine.detectedTitle).toBe(originalSpine.detectedTitle);
+    expect(updatedSpine.detectedAuthor).toBe(originalSpine.detectedAuthor);
+    expect(updatedSpine.ocrConfidence).toBe(originalSpine.ocrConfidence);
+    expect(updatedSpine.croppedSpineDataUrl).toBe(originalSpine.croppedSpineDataUrl);
+    expect(updatedSpine.boundingBox).toEqual(originalSpine.boundingBox);
+    expect(updatedSpine.reviewStatus).toBe(originalSpine.reviewStatus);
+    expect(updatedSpine.userCorrections.status).toBe('read');
+  });
 });

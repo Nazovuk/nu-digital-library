@@ -30,7 +30,8 @@ export function computeEvidenceScore(
   detectedAuthor: string,
   candidate: BookCandidate | null,
   geminiRawConfidence: number = 80,
-  isAlreadyInLibrary: boolean = false
+  isAlreadyInLibrary: boolean = false,
+  isAmbiguousDuplicate: boolean = false
 ): ComponentEvidenceScores {
   const normTitle = normalizeTurkishText(detectedTitle || '');
   const normAuthor = normalizeTurkishText(detectedAuthor || '');
@@ -158,10 +159,12 @@ export function computeEvidenceScore(
   let classificationOutcome: ComponentEvidenceScores['classificationOutcome'] = 'new_work';
   if (isAlreadyInLibrary) {
     classificationOutcome = 'already_in_library';
+  } else if (isAmbiguousDuplicate) {
+    classificationOutcome = 'needs_decision';
   } else if (candidate?.provider === 'internal_catalog') {
     classificationOutcome = 'new_edition';
-  } else if (reviewStatus === 'needs_review') {
-    classificationOutcome = 'needs_decision';
+  } else {
+    classificationOutcome = 'new_work';
   }
 
   return {

@@ -762,19 +762,25 @@ function BookshelfScanPageContent() {
         );
 
         const isAlreadyInLib = Boolean(dupRes.isDuplicate && dupRes.existingEntryId);
+        const isAmbiguousDup = Boolean(dupRes.isDuplicate && !dupRes.existingEntryId);
         const evidence = computeEvidenceScore(
           item.proposedTitle,
           item.proposedAuthor,
           topCand,
           item.confidence || 80,
-          isAlreadyInLib
+          isAlreadyInLib,
+          isAmbiguousDup
         );
+
+        // Extract individual spine crop thumbnail for this specific bounding box
+        const spineCrop = await extractHighResCrop(preparedImage.previewUrl, preparedImage, box);
+        const spineThumbnailUrl = spineCrop?.cropDataUrl || highResRowCrop.cropDataUrl;
 
         // Prevent wrong cover substitution: keep actual spine crop thumbnail unless candidate is confident!
         const displayCoverUrl =
           evidence.corroborationCategory === 'confident' && topCand?.coverUrl
             ? topCand.coverUrl
-            : highResRowCrop.cropDataUrl;
+            : spineThumbnailUrl;
 
         const provenanceLabel =
           evidence.corroborationCategory === 'confident' && topCand
@@ -1970,19 +1976,19 @@ function BookshelfScanPageContent() {
                             className={`text-[10px] px-2 py-0.5 rounded-full border font-semibold ${
                               spine.reviewStatus === 'already_in_library'
                                 ? 'bg-sky-500/10 border-sky-500/30 text-sky-400'
+                                : spine.duplicateWarning && !spine.alreadyInLibraryEntryId
+                                ? 'bg-orange-500/10 border-orange-500/30 text-orange-400'
                                 : spine.selectedCandidate?.provider === 'internal_catalog'
                                 ? 'bg-amber-500/10 border-amber-500/30 text-amber-400'
-                                : spine.reviewStatus === 'needs_review'
-                                ? 'bg-orange-500/10 border-orange-500/30 text-orange-400'
                                 : 'bg-emerald-500/10 border-emerald-500/30 text-emerald-400'
                             }`}
                           >
                             {spine.reviewStatus === 'already_in_library'
                               ? 'Already in library'
+                              : spine.duplicateWarning && !spine.alreadyInLibraryEntryId
+                              ? 'Needs same-work decision'
                               : spine.selectedCandidate?.provider === 'internal_catalog'
                               ? 'New edition of existing work'
-                              : spine.reviewStatus === 'needs_review'
-                              ? 'Needs same-work decision'
                               : 'New work'}
                           </span>
                           <span className="text-[10px] text-slate-500 font-mono">{spine.provenance}</span>
