@@ -46,7 +46,7 @@ describe('SSRF Guard & Custom Endpoint Security', () => {
   });
 
   it('allows safe public HTTPS endpoints', async () => {
-    vi.spyOn(dns.promises, 'lookup').mockResolvedValue([{ address: '104.18.7.192', family: 4 }] as unknown as dns.LookupAddress[]);
+    vi.spyOn(dns.promises, 'lookup').mockResolvedValue([{ address: '104.18.7.192', family: 4 }] as unknown as dns.LookupAddress);
     const res = await validateEndpointUrl('https://api.openai.com/v1');
     expect(res.allowed).toBe(true);
     expect(res.resolvedIp).toBeDefined();
