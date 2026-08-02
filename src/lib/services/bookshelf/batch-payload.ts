@@ -75,8 +75,13 @@ export function buildBatchPayloadAndSummary(
     // Explicit status materialization
     const status: BookStatus = spine.userCorrections.status || defaultStatus || 'want_to_read';
 
-    // Validate Cover
-    const coverValidation = validateCandidateCover(cand, spine.userCorrections.userCoverPath);
+    // Validate Cover with full title and author evidence
+    const coverValidation = validateCandidateCover(
+      cand,
+      spine.userCorrections.userCoverPath,
+      title,
+      authorName
+    );
     const candidateCoverUrl = coverValidation.coverUrl;
     const hasValidCover = coverValidation.isValid;
 
