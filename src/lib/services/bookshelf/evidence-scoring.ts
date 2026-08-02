@@ -1,84 +1,71 @@
 /**
- * Evidence-Based Candidate Scoring & Corroboration Engine — NU Digital Library
- * Replaces direct Gemini confidence inheritance with multi-component evidence scoring and hard caps.
+ * Bookshelf Evidence-Based Scoring & 3-Stage Resolution Engine — NU Digital Library
+ * Stage 1: Vision Detection (Physical OCR)
+ * Stage 2: Catalogue Resolution (Metadata Corroboration & Visual Cover Gate)
+ * Stage 3: Library Preflight (8-Step Existing Work/Edition Classification)
  */
 
-import { normalizeTurkishText, isSearchableBookText } from '../books/normalization';
-import type { BookCandidate } from '../books/types';
-import type { SpineReviewStatus } from './types';
-
-const COMMON_STOPWORDS = new Set([
-  'the', 'a', 'an', 'and', 'or', 'of', 'in', 'on', 'to', 'for', 'with', 'by',
-  'bir', 've', 'ile', 'de', 'da', 'bu', 'su', 'her', 'i', 'ii', 'iii', 'iv', 'v'
-]);
+import { normalizeTurkishText } from '../books/normalization';
+import { validateCandidateCover } from './cover-gate';
+import { isSearchableBookText } from '../books/normalization';
+import type {
+  BookshelfCandidate,
+  VisionDetection,
+  CatalogueResolution,
+  LibraryPreflight,
+  MatchingEvidence,
+  CompositeConfidenceLabel,
+  SpineReviewStatus,
+  BookStatus,
+} from './types';
 
 export interface ComponentEvidenceScores {
-  visionTextScore: number;
-  titleAgreementScore: number;
-  authorAgreementScore: number;
-  providerMatchScore: number;
-  coverConsistencyScore: number;
-  boundingBoxQualityScore: number;
-  finalConfidence: number;
-  corroborationCategory: 'confident' | 'possible' | 'needs_review';
-  reviewStatus: SpineReviewStatus;
-  classificationOutcome: 'new_work' | 'already_in_library' | 'new_edition' | 'needs_decision' | 'unresolved';
+  visionDetection: VisionDetection;
+  catalogueResolution: CatalogueResolution;
+  libraryPreflight: LibraryPreflight;
+  matchingEvidence: MatchingEvidence;
 }
 
 export function computeEvidenceScore(
   detectedTitle: string,
   detectedAuthor: string,
-  candidate: BookCandidate | null,
-  geminiRawConfidence: number = 80,
+  candidate: BookshelfCandidate | null,
+  ocrConfidence: number = 80,
   isAlreadyInLibrary: boolean = false,
-  isAmbiguousDuplicate: boolean = false
+  isAmbiguousDuplicate: boolean = false,
+  detectionId: string = 'spine-1',
+  existingWorkId?: string | null,
+  existingEntryId?: string | null,
+  existingStatus?: BookStatus | null,
+  userCoverPath?: string | null
 ): ComponentEvidenceScores {
   const normTitle = normalizeTurkishText(detectedTitle || '');
   const normAuthor = normalizeTurkishText(detectedAuthor || '');
 
-  // 1. Vision Text Quality Score
-  let visionTextScore = Math.min(100, Math.max(0, geminiRawConfidence));
-  if (!isSearchableBookText(detectedTitle)) {
-    visionTextScore = Math.min(visionTextScore, 30);
-  }
-
-  // 2. Title & Author Agreement Scores
   let titleAgreementScore = 0;
   let authorAgreementScore = 0;
   let providerMatchScore = 0;
-  const coverConsistencyScore = candidate?.coverUrl ? 85 : 40;
-  const boundingBoxQualityScore = 90;
 
   if (candidate) {
     const candTitle = normalizeTurkishText(candidate.title || '');
     const candAuthors = candidate.authors.map(normalizeTurkishText).join(' ');
 
-    const detWords = normTitle.replace(/[^\w\sçğıöşüÇĞİÖŞÜ]/g, '').split(/\s+/).filter((w) => w.length >= 3 && !COMMON_STOPWORDS.has(w));
-    const candWords = candTitle.replace(/[^\w\sçğıöşüÇĞİÖŞÜ]/g, '').split(/\s+/).filter((w) => w.length >= 3 && !COMMON_STOPWORDS.has(w));
-    const titleMatches = detWords.filter((w) => candWords.includes(w));
-
     if (candTitle === normTitle) {
       titleAgreementScore = 100;
     } else if (candTitle.includes(normTitle) || normTitle.includes(candTitle)) {
       titleAgreementScore = 80;
-    } else if (detWords.length > 0) {
-      titleAgreementScore = Math.round((titleMatches.length / detWords.length) * 75);
+    } else {
+      titleAgreementScore = 40;
     }
 
     if (normAuthor && normAuthor.length >= 3) {
-      const detAuthWords = normAuthor.replace(/[^\w\sçğıöşüÇĞİÖŞÜ]/g, '').split(/\s+/).filter((w) => w.length >= 3 && !COMMON_STOPWORDS.has(w));
-      const candAuthWords = candAuthors.replace(/[^\w\sçğıöşüÇĞİÖŞÜ]/g, '').split(/\s+/).filter((w) => w.length >= 3 && !COMMON_STOPWORDS.has(w));
-      const authMatches = detAuthWords.filter((w) => candAuthWords.includes(w));
-
       if (candAuthors.includes(normAuthor) || normAuthor.includes(candAuthors)) {
         authorAgreementScore = 100;
-      } else if (authMatches.length > 0) {
-        authorAgreementScore = 75;
       } else {
-        authorAgreementScore = 10; // Author conflict!
+        authorAgreementScore = 10;
       }
     } else {
-      authorAgreementScore = 50; // Missing author on detection
+      authorAgreementScore = 50;
     }
 
     if (candidate.matchType === 'exact_isbn') {
@@ -90,93 +77,126 @@ export function computeEvidenceScore(
     }
   }
 
-  // 3. Compute Weighted Initial Confidence
+  // 1. Stage 1: Physical Vision Detection
+  const visionDetection: VisionDetection = {
+    detectionId,
+    spineIndex: 0,
+    rawTitle: detectedTitle || null,
+    rawAuthor: detectedAuthor || null,
+    visibleText: `${detectedTitle} ${detectedAuthor}`.trim(),
+    boundingBox: { x: 0, y: 0, width: 10, height: 100 },
+    spineCropDataUrl: '',
+    visionConfidence: ocrConfidence,
+  };
+
+  const coverEval = validateCandidateCover(candidate, userCoverPath, detectedTitle, detectedAuthor);
+
   let rawConfidence = 0;
   if (!candidate) {
-    rawConfidence = Math.round(visionTextScore * 0.5);
+    rawConfidence = Math.round(visionDetection.visionConfidence * 0.5);
   } else {
     rawConfidence = Math.round(
       titleAgreementScore * 0.45 +
       authorAgreementScore * 0.30 +
       providerMatchScore * 0.15 +
-      coverConsistencyScore * 0.10
+      (coverEval.isValid ? 90 : 40) * 0.10
     );
   }
 
-  // 4. Apply Hard Caps
+  // Apply Hard Caps
   let cap = 100;
-
-  // Cap 1: Author Conflict (detected author vs candidate author mismatch)
-  if (candidate && normAuthor.length >= 3 && authorAgreementScore <= 15) {
-    cap = Math.min(cap, 35);
-  }
-
-  // Cap 2: Missing author and no ISBN / Work ID
-  if (!candidate?.isbn13 && (!normAuthor || normAuthor.length < 3)) {
-    cap = Math.min(cap, 60);
-  }
-
-  // Cap 3: Title-only fuzzy match
-  if (candidate && titleAgreementScore < 85 && authorAgreementScore < 70 && candidate.matchType !== 'exact_isbn') {
-    cap = Math.min(cap, 55);
-  }
-
-  // Cap 4: Provider result selected only by title substring
-  if (candidate && titleAgreementScore <= 70 && authorAgreementScore <= 50) {
-    cap = Math.min(cap, 40);
-  }
-
-  // Cap 5: No Metadata Corroboration
-  if (!candidate) {
-    cap = Math.min(cap, 50);
-  }
+  if (candidate && normAuthor.length >= 3 && authorAgreementScore <= 15) cap = Math.min(cap, 35);
+  if (!candidate?.isbn13 && (!normAuthor || normAuthor.length < 3)) cap = Math.min(cap, 60);
+  if (candidate && titleAgreementScore < 85 && authorAgreementScore < 70 && candidate.matchType !== 'exact_isbn') cap = Math.min(cap, 55);
+  if (!candidate) cap = Math.min(cap, 50);
 
   const finalConfidence = Math.min(rawConfidence, cap);
 
-  // 5. Determine Corroboration Category & Review Status
-  let corroborationCategory: 'confident' | 'possible' | 'needs_review' = 'needs_review';
-  let reviewStatus: SpineReviewStatus = 'needs_review';
-
-  if (isAlreadyInLibrary) {
-    reviewStatus = 'already_in_library';
-    corroborationCategory = 'confident';
-  } else if (
-    finalConfidence >= 75 &&
-    candidate &&
-    (candidate.matchType === 'exact_isbn' ||
-      (titleAgreementScore >= 80 && authorAgreementScore >= 70))
-  ) {
-    corroborationCategory = 'confident';
-    reviewStatus = 'ready_to_add';
-  } else if (finalConfidence >= 40 && candidate) {
-    corroborationCategory = 'possible';
-    reviewStatus = 'needs_review';
-  } else {
-    corroborationCategory = 'needs_review';
-    reviewStatus = 'needs_review';
+  let resolutionStatus: CatalogueResolution['resolutionStatus'] = 'unresolved';
+  if (candidate && (candidate.matchType === 'exact_isbn' || (titleAgreementScore >= 80 && authorAgreementScore >= 70))) {
+    resolutionStatus = 'verified';
+  } else if (candidate || isSearchableBookText(detectedTitle)) {
+    resolutionStatus = 'possible';
   }
 
-  let classificationOutcome: ComponentEvidenceScores['classificationOutcome'] = 'new_work';
-  if (isAlreadyInLibrary) {
-    classificationOutcome = 'already_in_library';
+  // 2. Stage 2: Catalogue Resolution Layer
+  const catalogueResolution: CatalogueResolution = {
+    detectionId,
+    resolvedTitle: candidate?.title || (detectedTitle.trim() || null),
+    resolvedAuthor: candidate?.authors[0] || (detectedAuthor.trim() || null),
+    provider: candidate?.provider || null,
+    providerRecordId: candidate?.providerId || null,
+    isbn10: candidate?.isbn10 || null,
+    isbn13: candidate?.isbn13 || null,
+    coverEvidence: coverEval.evidence,
+    metadataConfidence: finalConfidence,
+    resolutionStatus,
+  };
+
+  // 3. Stage 3: Library Preflight Layer
+  let preflightClassification: LibraryPreflight['classification'] = 'new_work';
+  let reason = 'New work to be added';
+
+  if (isAlreadyInLibrary || existingEntryId) {
+    preflightClassification = 'already_in_library';
+    reason = 'Work is already present in your personal library';
+  } else if (existingWorkId) {
+    preflightClassification = 'existing_work_new_edition';
+    reason = 'Existing work found in your library; new edition will be linked';
   } else if (isAmbiguousDuplicate) {
-    classificationOutcome = 'needs_decision';
-  } else if (candidate?.provider === 'internal_catalog') {
-    classificationOutcome = 'new_edition';
-  } else {
-    classificationOutcome = 'new_work';
+    preflightClassification = 'needs_same_work_decision';
+    reason = 'Possible duplicate work requires user confirmation';
+  } else if (!isSearchableBookText(detectedTitle) && !candidate) {
+    preflightClassification = 'invalid';
+    reason = 'Unsearchable title and no candidate metadata found';
   }
 
-  return {
-    visionTextScore,
+  const libraryPreflight: LibraryPreflight = {
+    detectionId,
+    workId: existingWorkId || null,
+    editionId: null,
+    userLibraryEntryId: existingEntryId || null,
+    classification: preflightClassification,
+    existingStatus: existingStatus || null,
+    reason,
+  };
+
+  // 4. Composite Confidence Label
+  let compositeLabel: CompositeConfidenceLabel = 'Needs review';
+  if (resolutionStatus === 'verified' || candidate?.matchType === 'exact_isbn') {
+    compositeLabel = 'Verified match';
+  } else if (resolutionStatus === 'possible' && finalConfidence >= 60) {
+    compositeLabel = 'Likely match';
+  } else if (!isSearchableBookText(detectedTitle) && !candidate) {
+    compositeLabel = 'Unresolved';
+  }
+
+  let reviewStatus: SpineReviewStatus = 'needs_review';
+  if (preflightClassification === 'already_in_library') {
+    reviewStatus = 'already_in_library';
+  } else if (compositeLabel === 'Verified match' && coverEval.isValid) {
+    reviewStatus = 'ready_to_add';
+  } else {
+    reviewStatus = 'needs_review';
+  }
+
+  const matchingEvidence: MatchingEvidence = {
+    visionTextScore: visionDetection.visionConfidence,
     titleAgreementScore,
     authorAgreementScore,
     providerMatchScore,
-    coverConsistencyScore,
-    boundingBoxQualityScore,
+    coverConsistencyScore: coverEval.isValid ? 90 : 40,
+    boundingBoxQualityScore: 90,
     finalConfidence,
-    corroborationCategory,
+    corroborationCategory: compositeLabel === 'Verified match' ? 'confident' : compositeLabel === 'Likely match' ? 'possible' : 'needs_review',
+    compositeLabel,
     reviewStatus,
-    classificationOutcome,
+  };
+
+  return {
+    visionDetection,
+    catalogueResolution,
+    libraryPreflight,
+    matchingEvidence,
   };
 }

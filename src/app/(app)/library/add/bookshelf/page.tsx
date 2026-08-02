@@ -28,7 +28,11 @@ import {
   Zap,
   ShieldCheck,
   Cpu,
+  Eye,
+  Search,
+  Image as ImageIcon,
 } from 'lucide-react';
+import { CoverResolutionModal } from '@/components/library/cover-resolution-modal';
 import { getDictionary, type Locale } from '@/lib/utils/i18n';
 import { createBrowserClient } from '@/lib/supabase/client';
 import { normalizeImageExif, rotateCanonicalImage } from '@/lib/services/bookshelf/exif';
@@ -286,6 +290,101 @@ function BookshelfScanPageContent() {
   const [aiDiagnosticSummary, setAiDiagnosticSummary] = useState<string | null>(null);
   const [visionDiagnostics, setVisionDiagnostics] = useState<VisionDiagnostics | null>(null);
   const [lastOptimizedPayload, setLastOptimizedPayload] = useState<OptimizedVisionPayload | null>(null);
+
+  // Cover Modal & Custom Upload State
+  const [coverModalSpineId, setCoverModalSpineId] = useState<string | null>(null);
+  const [isCoverModalOpen, setIsCoverModalOpen] = useState(false);
+  const [targetModalTitle, setTargetModalTitle] = useState('');
+  const [targetModalAuthor, setTargetModalAuthor] = useState('');
+  const [targetModalIsbn, setTargetModalIsbn] = useState<string | null>(null);
+
+  const uploadCoverInputRef = useRef<HTMLInputElement | null>(null);
+  const [uploadCoverTargetSpineId, setUploadCoverTargetSpineId] = useState<string | null>(null);
+
+  const handleOpenFindCoverModal = (spine: DetectedSpine) => {
+    setCoverModalSpineId(spine.id);
+    setTargetModalTitle(spine.userCorrections.title || spine.detectedTitle);
+    setTargetModalAuthor(spine.userCorrections.author || spine.detectedAuthor);
+    setTargetModalIsbn(spine.userCorrections.isbn || spine.detectedIsbn || null);
+    setIsCoverModalOpen(true);
+  };
+
+  const handleSelectModalCover = (candidate: BookshelfCandidate) => {
+    if (!coverModalSpineId || !session) return;
+    setSession({
+      ...session,
+      spines: session.spines.map((sp) => {
+        if (sp.id === coverModalSpineId) {
+          return {
+            ...sp,
+            selectedCandidate: candidate as any,
+            isSelectedForBatch: true,
+          };
+        }
+        return sp;
+      }),
+    });
+  };
+
+  const handleTriggerUploadCover = (spineId: string) => {
+    setUploadCoverTargetSpineId(spineId);
+    uploadCoverInputRef.current?.click();
+  };
+
+  const handleUploadCoverFileSelected = async (file: File) => {
+    if (!uploadCoverTargetSpineId || !session) return;
+    try {
+      const supabase = createBrowserClient();
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) return;
+
+      const ext = file.type === 'image/png' ? 'png' : file.type === 'image/webp' ? 'webp' : 'jpg';
+      const path = `${user.id}/${crypto.randomUUID()}.${ext}`;
+
+      const { error: uploadErr } = await supabase.storage
+        .from('book-covers')
+        .upload(path, file, { contentType: file.type, upsert: true });
+
+      if (uploadErr) return;
+
+      const { data: publicUrlData } = supabase.storage.from('book-covers').getPublicUrl(path);
+
+      setSession({
+        ...session,
+        spines: session.spines.map((sp) => {
+          if (sp.id === uploadCoverTargetSpineId) {
+            return {
+              ...sp,
+              userCorrections: {
+                ...sp.userCorrections,
+                userCoverPath: publicUrlData.publicUrl,
+              },
+              isSelectedForBatch: true,
+            };
+          }
+          return sp;
+        }),
+      });
+    } catch (err) {
+      console.error('Failed to upload custom cover:', err);
+    }
+  };
+
+  const handleResolveNextIssue = () => {
+    if (!session) return;
+    const issueSpine = session.spines.find(
+      (s) =>
+        s.reviewStatus !== 'already_in_library' &&
+        !isValidLibraryCoverUrl(s.selectedCandidate?.coverUrl) &&
+        !isValidLibraryCoverUrl(s.userCorrections.userCoverPath)
+    );
+    if (issueSpine) {
+      const el = document.getElementById(`spine-card-${issueSpine.id}`);
+      if (el) {
+        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+    }
+  };
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const editorContainerRef = useRef<HTMLDivElement | null>(null);
@@ -766,7 +865,7 @@ function BookshelfScanPageContent() {
 
         const isAlreadyInLib = Boolean(dupRes.isDuplicate && dupRes.existingEntryId);
         const isAmbiguousDup = Boolean(dupRes.isDuplicate && !dupRes.existingEntryId);
-        const evidence = computeEvidenceScore(
+        const evidenceResult = computeEvidenceScore(
           item.proposedTitle,
           item.proposedAuthor,
           topCand,
@@ -774,6 +873,7 @@ function BookshelfScanPageContent() {
           isAlreadyInLib,
           isAmbiguousDup
         );
+        const evidence = evidenceResult.matchingEvidence;
 
         // Extract individual spine crop thumbnail for this specific bounding box
         const spineCrop = await extractHighResCrop(preparedImage.previewUrl, preparedImage, box);
@@ -792,6 +892,9 @@ function BookshelfScanPageContent() {
 
         detectedSpines.push({
           id: spineId,
+          visionDetection: evidenceResult.visionDetection,
+          catalogueResolution: evidenceResult.catalogueResolution,
+          libraryPreflight: evidenceResult.libraryPreflight,
           boundingBox: box,
           croppedSpineDataUrl: displayCoverUrl,
           ocrRawText: item.proposedTitle,
@@ -1012,16 +1115,20 @@ function BookshelfScanPageContent() {
         );
 
         const isAlreadyInLib = Boolean(dupRes.isDuplicate && dupRes.existingEntryId);
-        const evidence = computeEvidenceScore(
+        const evidenceResult = computeEvidenceScore(
           detTitle,
           detAuthor,
           matchRes.selectedCandidate,
           ocrRes.finalConfidence,
           isAlreadyInLib
         );
+        const evidence = evidenceResult.matchingEvidence;
 
         detectedSpines.push({
           id: spineId,
+          visionDetection: evidenceResult.visionDetection,
+          catalogueResolution: evidenceResult.catalogueResolution,
+          libraryPreflight: evidenceResult.libraryPreflight,
           boundingBox: box,
           croppedSpineDataUrl: highRes.cropDataUrl,
           ocrRawText: ocrRes.rawText,
@@ -1868,6 +1975,38 @@ function BookshelfScanPageContent() {
             </div>
           </div>
 
+          {/* Review Header Toolbar & Status Summary */}
+          {session && (
+            <div className="bg-slate-900/80 border border-slate-800 rounded-2xl p-4 flex flex-col md:flex-row items-start md:items-center justify-between gap-4 shadow-xl">
+              <div className="flex items-center gap-2 flex-wrap text-xs">
+                <span className="font-bold text-slate-200">Review Summary:</span>
+                <span className="px-2.5 py-1 rounded-lg bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 font-semibold">
+                  Ready: {session.spines.filter((s) => (s.libraryPreflight?.classification === 'new_work' || (!s.alreadyInLibraryEntryId && s.reviewStatus !== 'already_in_library')) && (isValidLibraryCoverUrl(s.selectedCandidate?.coverUrl) || isValidLibraryCoverUrl(s.userCorrections.userCoverPath))).length}
+                </span>
+                <span className="px-2.5 py-1 rounded-lg bg-sky-500/10 border border-sky-500/30 text-sky-400 font-semibold">
+                  Already in library: {session.spines.filter((s) => s.alreadyInLibraryEntryId || s.reviewStatus === 'already_in_library' || s.libraryPreflight?.classification === 'already_in_library').length}
+                </span>
+                <span className="px-2.5 py-1 rounded-lg bg-rose-500/10 border border-rose-500/30 text-rose-400 font-semibold">
+                  Cover required: {session.spines.filter((s) => !s.alreadyInLibraryEntryId && s.reviewStatus !== 'already_in_library' && !isValidLibraryCoverUrl(s.selectedCandidate?.coverUrl) && !isValidLibraryCoverUrl(s.userCorrections.userCoverPath)).length}
+                </span>
+                <span className="px-2.5 py-1 rounded-lg bg-amber-500/10 border border-amber-500/30 text-amber-400 font-semibold">
+                  Needs review: {session.spines.filter((s) => s.libraryPreflight?.classification === 'invalid' || s.catalogueResolution?.resolutionStatus === 'unresolved').length}
+                </span>
+              </div>
+
+              {session.spines.some((s) => !s.alreadyInLibraryEntryId && s.reviewStatus !== 'already_in_library' && !isValidLibraryCoverUrl(s.selectedCandidate?.coverUrl) && !isValidLibraryCoverUrl(s.userCorrections.userCoverPath)) && (
+                <button
+                  type="button"
+                  onClick={handleResolveNextIssue}
+                  className="px-3.5 py-1.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs rounded-xl flex items-center gap-1.5 shadow"
+                >
+                  <AlertCircle className="w-4 h-4" />
+                  <span>Resolve Issues</span>
+                </button>
+              )}
+            </div>
+          )}
+
           <div className="bg-slate-900/80 border border-slate-800 rounded-2xl p-6 shadow-2xl flex flex-col md:flex-row md:items-center justify-between gap-4">
             <div>
               <h2 className="text-base font-bold text-slate-100 flex items-center gap-2">
@@ -1888,11 +2027,30 @@ function BookshelfScanPageContent() {
               <button
                 type="button"
                 onClick={() => setShowBatchConfirmModal(true)}
-                disabled={isBatchAdding || session.spines.filter((s) => s.isSelectedForBatch).length === 0}
+                disabled={
+                  isBatchAdding ||
+                  session.spines.filter(
+                    (s) =>
+                      s.isSelectedForBatch &&
+                      s.reviewStatus !== 'already_in_library' &&
+                      (isValidLibraryCoverUrl(s.selectedCandidate?.coverUrl) || isValidLibraryCoverUrl(s.userCorrections.userCoverPath))
+                  ).length === 0
+                }
                 className="px-5 py-2.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs rounded-xl shadow-lg transition-all flex items-center justify-center gap-2 disabled:opacity-50"
               >
                 {isBatchAdding ? <Loader2 className="w-4 h-4 animate-spin" /> : <Plus className="w-4 h-4" />}
-                <span>Process Selected Books ({session.spines.filter((s) => s.isSelectedForBatch).length})</span>
+                <span>
+                  Process Selected Books (
+                  {
+                    session.spines.filter(
+                      (s) =>
+                        s.isSelectedForBatch &&
+                        s.reviewStatus !== 'already_in_library' &&
+                        (isValidLibraryCoverUrl(s.selectedCandidate?.coverUrl) || isValidLibraryCoverUrl(s.userCorrections.userCoverPath))
+                    ).length
+                  }
+                  )
+                </span>
               </button>
             </div>
           </div>
@@ -2058,35 +2216,93 @@ function BookshelfScanPageContent() {
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-2 w-full sm:w-auto justify-end pt-2 sm:pt-0 border-t sm:border-0 border-slate-800">
-                      <button
-                        type="button"
-                        onClick={() => setEditingSpineId(isEditing ? null : spine.id)}
-                        className="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-300 rounded-xl border border-slate-700 transition-colors flex items-center gap-1"
-                      >
-                        <Edit3 className="w-3.5 h-3.5 text-slate-400" />
-                        <span>Edit</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleRemoveSpineCandidate(spine.id)}
-                        className="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-rose-400 rounded-xl border border-slate-700 transition-colors flex items-center gap-1"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                        <span>Remove</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleToggleSpineSelection(spine.id)}
-                        className={`px-4 py-1.5 text-xs font-bold rounded-xl transition-all flex items-center gap-1.5 ${
-                          spine.isSelectedForBatch
-                            ? 'bg-amber-500 text-slate-950 shadow-md'
-                            : 'bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700'
-                        }`}
-                      >
-                        <CheckCircle2 className="w-3.5 h-3.5" />
-                        <span>{spine.isSelectedForBatch ? 'Confirmed' : 'Select'}</span>
-                      </button>
+                    <div className="flex items-center gap-2 flex-wrap w-full sm:w-auto justify-end pt-2 sm:pt-0 border-t sm:border-0 border-slate-800" id={`spine-card-${spine.id}`}>
+                      {spine.reviewStatus === 'already_in_library' ? (
+                        <>
+                          {spine.alreadyInLibraryEntryId && (
+                            <Link
+                              href={`/library/${spine.alreadyInLibraryEntryId}`}
+                              className="px-3 py-1.5 bg-sky-500/10 hover:bg-sky-500/20 text-xs font-semibold text-sky-400 rounded-xl border border-sky-500/30 transition-colors flex items-center gap-1"
+                            >
+                              <Eye className="w-3.5 h-3.5" />
+                              <span>View Book</span>
+                            </Link>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveSpineCandidate(spine.id)}
+                            className="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-rose-400 rounded-xl border border-slate-700 transition-colors flex items-center gap-1"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                            <span>Remove</span>
+                          </button>
+                        </>
+                      ) : !isValidLibraryCoverUrl(spine.selectedCandidate?.coverUrl) && !isValidLibraryCoverUrl(spine.userCorrections.userCoverPath) ? (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => handleOpenFindCoverModal(spine)}
+                            className="px-3 py-1.5 bg-amber-500/10 hover:bg-amber-500/20 text-xs font-semibold text-amber-400 rounded-xl border border-amber-500/30 transition-colors flex items-center gap-1"
+                          >
+                            <Search className="w-3.5 h-3.5" />
+                            <span>Find Cover</span>
+                          </button>
+                          <Link
+                            href="/library/add/cover"
+                            className="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-300 rounded-xl border border-slate-700 transition-colors flex items-center gap-1"
+                          >
+                            <Camera className="w-3.5 h-3.5 text-amber-400" />
+                            <span>Scan Cover</span>
+                          </Link>
+                          <button
+                            type="button"
+                            onClick={() => handleTriggerUploadCover(spine.id)}
+                            className="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-300 rounded-xl border border-slate-700 transition-colors flex items-center gap-1"
+                          >
+                            <Upload className="w-3.5 h-3.5 text-amber-400" />
+                            <span>Upload Cover</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveSpineCandidate(spine.id)}
+                            className="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-rose-400 rounded-xl border border-slate-700 transition-colors flex items-center gap-1"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                            <span>Remove</span>
+                          </button>
+                        </>
+                      ) : (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => setEditingSpineId(isEditing ? null : spine.id)}
+                            className="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-300 rounded-xl border border-slate-700 transition-colors flex items-center gap-1"
+                          >
+                            <Edit3 className="w-3.5 h-3.5 text-slate-400" />
+                            <span>Edit</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveSpineCandidate(spine.id)}
+                            className="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-rose-400 rounded-xl border border-slate-700 transition-colors flex items-center gap-1"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                            <span>Remove</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleToggleSpineSelection(spine.id)}
+                            className={`px-4 py-1.5 text-xs font-bold rounded-xl transition-all flex items-center gap-1.5 ${
+                              spine.isSelectedForBatch
+                                ? 'bg-amber-500 text-slate-950 shadow-md'
+                                : 'bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700'
+                            }`}
+                          >
+                            <CheckCircle2 className="w-3.5 h-3.5" />
+                            <span>{spine.isSelectedForBatch ? 'Confirmed' : 'Select'}</span>
+                          </button>
+                        </>
+                      )}
                     </div>
                   </div>
                 </div>
@@ -2426,6 +2642,27 @@ function BookshelfScanPageContent() {
           </div>
         </div>
       )}
+      {/* Hidden File Input for Custom Local Device Cover Upload */}
+      <input
+        ref={uploadCoverInputRef}
+        type="file"
+        accept="image/*"
+        className="hidden"
+        onChange={(e) => {
+          const file = e.target.files?.[0];
+          if (file) handleUploadCoverFileSelected(file);
+        }}
+      />
+
+      {/* Actionable Cover Resolution Modal */}
+      <CoverResolutionModal
+        isOpen={isCoverModalOpen}
+        onClose={() => setIsCoverModalOpen(false)}
+        title={targetModalTitle}
+        author={targetModalAuthor}
+        isbn={targetModalIsbn}
+        onSelectCover={handleSelectModalCover}
+      />
     </AppPageContainer>
   );
 }

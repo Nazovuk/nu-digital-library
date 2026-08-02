@@ -64,8 +64,8 @@ export function scoreCandidate(
     titleScore = Math.max(0, titleScore - 25);
   }
 
-  // Short generic string penalty (< 6 chars)
-  if (normDetTitle.length < 6) {
+  // Short generic string penalty (< 6 chars), except numbers/classics like 1984
+  if (normDetTitle.length < 6 && !/^\d+$/.test(normDetTitle) && !normCandTitle.includes(normDetTitle)) {
     titleScore = Math.max(0, titleScore - 25);
   }
 

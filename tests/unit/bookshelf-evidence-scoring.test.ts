@@ -3,7 +3,7 @@ import { describe, it, expect } from 'vitest';
 import fs from 'fs';
 import path from 'path';
 import { computeEvidenceScore } from '@/lib/services/bookshelf/evidence-scoring';
-import type { BookCandidate } from '@/lib/services/books/types';
+import type { BookshelfCandidate } from '@/lib/services/bookshelf/types';
 
 describe('Bookshelf Evidence-Based Scoring & Physical Fixtures Test Suite', () => {
   const side1Path = path.resolve(process.cwd(), 'tests/fixtures/bookshelf-shelf-side-1.json');
@@ -37,75 +37,111 @@ describe('Bookshelf Evidence-Based Scoring & Physical Fixtures Test Suite', () =
 
   it('3. enforces hard cap of max 35% on author conflict (e.g. GODS PARTICLE - Lederman vs Özer Uçuran Çiller)', () => {
     const candidate = {
-      id: 'cand-1',
       title: "The God Particle",
       authors: ["Leon Lederman"],
-      provider: 'google_books' as const,
-      matchType: 'fuzzy_title' as const,
+      provider: 'google_books',
+      providerId: 'gb-1',
+      matchType: 'probable_edition',
       coverUrl: 'http://example.com/god-particle.jpg',
-    } as unknown as BookCandidate;
+      score: 94,
+      sourceUrl: null,
+      confidence: 'medium',
+      matchReasons: [],
+    } as unknown as BookshelfCandidate;
 
-    const evidence = computeEvidenceScore("GOD'S PARTICLE", "Özer UÇURAN ÇİLLER", candidate, 94);
+    const { matchingEvidence } = computeEvidenceScore("GOD'S PARTICLE", "Özer UÇURAN ÇİLLER", candidate, 94);
 
-    expect(evidence.authorAgreementScore).toBeLessThanOrEqual(15);
-    expect(evidence.finalConfidence).toBeLessThanOrEqual(35);
-    expect(evidence.corroborationCategory).toBe('needs_review');
-    expect(evidence.reviewStatus).toBe('needs_review');
+    expect(matchingEvidence.authorAgreementScore).toBeLessThanOrEqual(15);
+    expect(matchingEvidence.finalConfidence).toBeLessThanOrEqual(35);
+    expect(matchingEvidence.corroborationCategory).toBe('needs_review');
+    expect(matchingEvidence.reviewStatus).toBe('needs_review');
   });
 
   it('4. enforces hard cap of max 50% on candidate with no metadata corroboration', () => {
-    const evidence = computeEvidenceScore("Gölgede Kalan İzler ve Gölgeleşen Bizler", "Kemal Yamak", null, 95);
+    const { matchingEvidence } = computeEvidenceScore("Gölgede Kalan İzler ve Gölgeleşen Bizler", "Kemal Yamak", null, 95);
 
-    expect(evidence.finalConfidence).toBeLessThanOrEqual(50);
-    expect(evidence.corroborationCategory).toBe('needs_review');
-    expect(evidence.reviewStatus).toBe('needs_review');
+    expect(matchingEvidence.finalConfidence).toBeLessThanOrEqual(50);
+    expect(matchingEvidence.corroborationCategory).toBe('needs_review');
+    expect(matchingEvidence.reviewStatus).toBe('needs_review');
   });
 
   it('5. enforces hard cap of max 60% on missing author without ISBN', () => {
     const candidate = {
-      id: 'cand-2',
       title: "Bulanık Kısım 123",
       authors: [],
-      provider: 'open_library' as const,
-      matchType: 'fuzzy_title' as const,
-    } as unknown as BookCandidate;
+      provider: 'open_library',
+      providerId: 'ol-1',
+      matchType: 'probable_edition',
+      coverUrl: null,
+      score: 85,
+      sourceUrl: null,
+      confidence: 'medium',
+      matchReasons: [],
+    } as unknown as BookshelfCandidate;
 
-    const evidence = computeEvidenceScore("Bulanık Kısım 123", "", candidate, 85);
+    const { matchingEvidence } = computeEvidenceScore("Bulanık Kısım 123", "", candidate, 85);
 
-    expect(evidence.finalConfidence).toBeLessThanOrEqual(60);
-    expect(evidence.corroborationCategory).not.toBe('confident');
+    expect(matchingEvidence.finalConfidence).toBeLessThanOrEqual(60);
+    expect(matchingEvidence.corroborationCategory).not.toBe('confident');
   });
 
   it('6. calculates confident match (>75%) for exact title and author match', () => {
-    const candidate = {
-      id: 'cand-3',
+    const candidate: BookshelfCandidate = {
       title: "The Personal MBA",
-      authors: ["Josh Kaufman"],
-      provider: 'internal_catalog' as const,
-      matchType: 'exact_isbn' as const,
+      subtitle: null,
+      description: null,
+      publishedDate: null,
+      isbn10: null,
       isbn13: '9780141971094',
-    } as unknown as BookCandidate;
+      editionKey: null,
+      publisher: 'Penguin',
+      publicationYear: 2010,
+      language: 'en',
+      authors: ["Josh Kaufman"],
+      provider: 'internal_catalog',
+      providerId: 'ic-1',
+      matchType: 'exact_isbn',
+      coverUrl: 'https://covers.openlibrary.org/b/id/9267242-L.jpg',
+      score: 100,
+      sourceUrl: null,
+      confidence: 'high',
+      matchReasons: [],
+    };
 
-    const evidence = computeEvidenceScore("The Personal MBA", "Josh Kaufman", candidate, 96);
+    const { matchingEvidence } = computeEvidenceScore("The Personal MBA", "Josh Kaufman", candidate, 96);
 
-    expect(evidence.finalConfidence).toBeGreaterThanOrEqual(75);
-    expect(evidence.corroborationCategory).toBe('confident');
-    expect(evidence.reviewStatus).toBe('ready_to_add');
+    expect(matchingEvidence.finalConfidence).toBeGreaterThanOrEqual(75);
+    expect(matchingEvidence.corroborationCategory).toBe('confident');
+    expect(matchingEvidence.reviewStatus).toBe('ready_to_add');
   });
 
   it('7. handles title exact match with author surname abbreviation (THE PRISONER OF ZENDA - HOPE)', () => {
-    const candidate = {
-      id: 'cand-4',
+    const candidate: BookshelfCandidate = {
       title: "The Prisoner of Zenda",
+      subtitle: null,
+      description: null,
+      publishedDate: null,
+      isbn10: null,
+      isbn13: null,
+      editionKey: null,
+      publisher: 'Publisher',
+      publicationYear: 1894,
+      language: 'en',
       authors: ["Anthony Hope"],
-      provider: 'google_books' as const,
-      matchType: 'fuzzy_title' as const,
-    } as unknown as BookCandidate;
+      provider: 'open_library',
+      providerId: 'ol-zenda',
+      matchType: 'probable_edition',
+      coverUrl: null,
+      score: 85,
+      sourceUrl: null,
+      confidence: 'medium',
+      matchReasons: [],
+    };
 
-    const evidence = computeEvidenceScore("THE PRISONER OF ZENDA", "HOPE", candidate, 92);
+    const { matchingEvidence } = computeEvidenceScore("THE PRISONER OF ZENDA", "HOPE", candidate, 90);
 
-    expect(evidence.authorAgreementScore).toBeGreaterThanOrEqual(50);
-    expect(evidence.finalConfidence).toBeGreaterThanOrEqual(65);
-    expect(evidence.finalConfidence).toBeLessThan(95);
+    expect(matchingEvidence.authorAgreementScore).toBeGreaterThanOrEqual(50);
+    expect(matchingEvidence.finalConfidence).toBeGreaterThanOrEqual(65);
+    expect(matchingEvidence.finalConfidence).toBeLessThan(95);
   });
 });

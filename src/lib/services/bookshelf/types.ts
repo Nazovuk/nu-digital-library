@@ -1,14 +1,15 @@
 /**
- * Bookshelf Scan Data Models & Types — NU Digital Library
- * Models: BookshelfScanSession, DetectedSpine, SpineTextBlock, BookshelfCandidate, ConfirmedBookshelfBook
+ * Bookshelf Scan Data Models & 3-Stage Architecture Types — NU Digital Library
+ * Stages: VisionDetection -> CatalogueResolution -> LibraryPreflight
  */
 
 import type { BookCandidate, BookProviderType, MatchType } from '../books/types';
 import type { Database } from '@/types/database';
+import type { ValidatedCoverEvidence } from './cover-gate';
 
 export type BookStatus = Database['public']['Enums']['book_status'];
 
-export interface SpineBoundingBox {
+export interface NormalizedBox {
   x: number; // Percentage 0–100 relative to original image width
   y: number; // Percentage 0–100 relative to original image height
   width: number; // Percentage 0–100 relative to original image width
@@ -26,6 +27,60 @@ export interface SpineTextBlock {
 export interface BookshelfCandidate extends BookCandidate {
   score: number; // 0–100 ranking score
 }
+
+// Stage 1: Vision Detection (Physical OCR Layer)
+export type VisionDetection = {
+  detectionId: string;
+  spineIndex: number;
+  rawTitle: string | null;
+  rawAuthor: string | null;
+  visibleText: string;
+  boundingBox: NormalizedBox;
+  spineCropDataUrl: string;
+  visionConfidence: number;
+};
+
+// Stage 2: Catalogue Resolution (Metadata Layer)
+export type ResolutionStatus = 'verified' | 'possible' | 'unresolved';
+
+export type CatalogueResolution = {
+  detectionId: string;
+  resolvedTitle: string | null;
+  resolvedAuthor: string | null;
+  provider: BookProviderType | null;
+  providerRecordId: string | null;
+  isbn10: string | null;
+  isbn13: string | null;
+  coverEvidence: ValidatedCoverEvidence | null;
+  metadataConfidence: number;
+  resolutionStatus: ResolutionStatus;
+  recoveryNote?: string;
+};
+
+// Stage 3: Library Preflight (Library Classification Layer)
+export type LibraryPreflightClassification =
+  | 'new_work'
+  | 'already_in_library'
+  | 'existing_work_new_edition'
+  | 'already_owned_edition'
+  | 'needs_same_work_decision'
+  | 'invalid';
+
+export type LibraryPreflight = {
+  detectionId: string;
+  workId: string | null;
+  editionId: string | null;
+  userLibraryEntryId: string | null;
+  classification: LibraryPreflightClassification;
+  existingStatus: BookStatus | null;
+  reason: string;
+};
+
+export type CompositeConfidenceLabel =
+  | 'Verified match'
+  | 'Likely match'
+  | 'Needs review'
+  | 'Unresolved';
 
 export type SpineReviewStatus =
   | 'ready_to_add'
@@ -45,12 +100,6 @@ export interface SpineUserCorrections {
   forceNoCover?: boolean;
 }
 
-export type LibraryClassification =
-  | 'new_work'
-  | 'already_in_library'
-  | 'new_edition'
-  | 'needs_same_work_decision';
-
 export interface MatchingEvidence {
   visionTextScore: number;
   titleAgreementScore: number;
@@ -60,20 +109,19 @@ export interface MatchingEvidence {
   boundingBoxQualityScore: number;
   finalConfidence: number;
   corroborationCategory: 'confident' | 'possible' | 'needs_review';
+  compositeLabel: CompositeConfidenceLabel;
   reviewStatus: SpineReviewStatus;
 }
 
-export interface ReviewCandidate {
-  matchingEvidence: MatchingEvidence;
-  libraryClassification: LibraryClassification;
-  pendingReadingStatus: BookStatus;
-  isSelected: boolean;
-}
+export type SpineBoundingBox = NormalizedBox;
 
 export interface DetectedSpine {
   id: string; // Stable local spine ID, e.g. "spine-1"
-  boundingBox: SpineBoundingBox;
-  croppedSpineDataUrl: string; // Cropped image for visual identification on review screen
+  visionDetection?: VisionDetection;
+  catalogueResolution?: CatalogueResolution;
+  libraryPreflight?: LibraryPreflight;
+  boundingBox: NormalizedBox;
+  croppedSpineDataUrl: string;
   ocrRawText: string;
   ocrCleanText: string;
   detectedTitle: string;
@@ -88,7 +136,7 @@ export interface DetectedSpine {
   reviewStatus: SpineReviewStatus;
   duplicateWarning?: string | null;
   alreadyInLibraryEntryId?: string | null;
-  provenance: string; // Explanation of match source & confidence inputs
+  provenance: string;
 }
 
 export type ScanProcessingStage =
@@ -107,7 +155,7 @@ export interface BookshelfScanSession {
   createdAt: number;
   updatedAt: number;
   originalImagePreviewUrl: string | null;
-  shelfRowCrop?: SpineBoundingBox | null;
+  shelfRowCrop?: NormalizedBox | null;
   stage: ScanProcessingStage;
   spines: DetectedSpine[];
   defaultStatus: BookStatus;

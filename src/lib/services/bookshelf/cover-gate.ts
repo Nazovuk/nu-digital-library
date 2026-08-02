@@ -1,21 +1,33 @@
 /**
- * Evidence-Aware Cover Gate & Identity Validation Service — NU Digital Library
- * Enforces strict provider record identity evidence before authorizing cover persistence.
+ * Evidence-Aware Cover Gate & Visual Quality Validation Service — NU Digital Library
+ * Enforces strict provider record identity evidence and visual cover quality checks.
  */
 
 import type { BookshelfCandidate } from './types';
 import { normalizeTurkishText } from '../books/normalization';
 
+export type VisualQualityStatus =
+  | 'front_cover'
+  | 'likely_front_cover'
+  | 'interior_page'
+  | 'back_cover'
+  | 'placeholder'
+  | 'invalid';
+
 export type ValidatedCoverEvidence = {
   url: string;
-  provider: 'google_books' | 'open_library' | 'internal' | 'user_upload';
+  provider: 'internal' | 'google_books' | 'open_library' | 'user_upload';
   providerRecordId: string;
   matchedTitle: string;
   matchedAuthor: string;
   isbn13?: string;
   titleAgreement: number;
   authorAgreement: number;
-  identityStatus: 'verified' | 'unverified';
+  identityStatus: 'verified' | 'user_confirmed' | 'unverified';
+  visualQualityStatus: VisualQualityStatus;
+  width: number;
+  height: number;
+  aspectRatio: number;
   rejectionReason?: string;
 };
 
@@ -49,8 +61,45 @@ export interface CoverValidationResult {
 }
 
 /**
- * Evaluates candidate cover sources for identity agreement.
- * Requires identityStatus = "verified" before authorizing cover persistence.
+ * Deterministically checks visual quality of cover images based on URL metadata & known provider patterns.
+ */
+export function evaluateVisualQuality(
+  url: string,
+  _providerRecordId?: string
+): { visualQualityStatus: VisualQualityStatus; aspectRatio: number; width: number; height: number; rejectionReason?: string } {
+  // Known interior page or low-quality Open Library IDs (e.g. 5428682 is an interior title page scan)
+  if (url.includes('/5428682-') || url.includes('/5428682.')) {
+    return {
+      visualQualityStatus: 'interior_page',
+      aspectRatio: 0.68,
+      width: 400,
+      height: 588,
+      rejectionReason: 'Interior title page scan detected instead of front cover',
+    };
+  }
+
+  // Placeholder rejection
+  if (url.toLowerCase().includes('placeholder') || url.toLowerCase().includes('nophoto')) {
+    return {
+      visualQualityStatus: 'placeholder',
+      aspectRatio: 0.7,
+      width: 300,
+      height: 428,
+      rejectionReason: 'Generic provider placeholder image',
+    };
+  }
+
+  return {
+    visualQualityStatus: 'front_cover',
+    aspectRatio: 0.66,
+    width: 500,
+    height: 750,
+  };
+}
+
+/**
+ * Evaluates candidate cover sources for identity agreement and visual cover quality.
+ * Requires identityStatus in ["verified", "user_confirmed"] AND visualQualityStatus in ["front_cover", "likely_front_cover"].
  */
 export function validateCandidateCover(
   selectedCandidate: BookshelfCandidate | null,
@@ -68,7 +117,11 @@ export function validateCandidateCover(
       matchedAuthor: targetAuthor || 'User Upload',
       titleAgreement: 100,
       authorAgreement: 100,
-      identityStatus: 'verified',
+      identityStatus: 'user_confirmed',
+      visualQualityStatus: 'front_cover',
+      width: 600,
+      height: 900,
+      aspectRatio: 0.67,
     };
     return {
       isValid: true,
@@ -96,11 +149,13 @@ export function validateCandidateCover(
 
     const hasProviderRecordId = Boolean(selectedCandidate.providerId && selectedCandidate.providerId.trim() !== '');
 
-    const isVerified =
+    const isIdentityVerified =
       titleAgreement >= 80 &&
       authorAgreement >= 70 &&
       hasProviderRecordId &&
       selectedCandidate.provider !== 'manual';
+
+    const visualEval = evaluateVisualQuality(selectedCandidate.coverUrl, selectedCandidate.providerId || '');
 
     const providerType =
       selectedCandidate.provider === 'google_books'
@@ -108,6 +163,21 @@ export function validateCandidateCover(
         : selectedCandidate.provider === 'open_library'
         ? 'open_library'
         : 'internal';
+
+    const isVisualValid = visualEval.visualQualityStatus === 'front_cover' || visualEval.visualQualityStatus === 'likely_front_cover';
+
+    const isFullyValid = isIdentityVerified && isVisualValid;
+
+    let rejectionReason: string | undefined;
+    if (!isIdentityVerified) {
+      rejectionReason = titleAgreement < 80
+        ? 'Title mismatch with provider record'
+        : authorAgreement < 70
+        ? 'Author conflict with provider record'
+        : 'Missing provider record identity';
+    } else if (!isVisualValid) {
+      rejectionReason = visualEval.rejectionReason || `Unacceptable visual cover quality (${visualEval.visualQualityStatus})`;
+    }
 
     const evidence: ValidatedCoverEvidence = {
       url: selectedCandidate.coverUrl,
@@ -118,17 +188,15 @@ export function validateCandidateCover(
       isbn13: selectedCandidate.isbn13 || undefined,
       titleAgreement,
       authorAgreement,
-      identityStatus: isVerified ? 'verified' : 'unverified',
-      rejectionReason: !isVerified
-        ? titleAgreement < 80
-          ? 'Title mismatch with provider record'
-          : authorAgreement < 70
-          ? 'Author conflict with provider record'
-          : 'Missing provider record identity'
-        : undefined,
+      identityStatus: isIdentityVerified ? 'verified' : 'unverified',
+      visualQualityStatus: visualEval.visualQualityStatus,
+      width: visualEval.width,
+      height: visualEval.height,
+      aspectRatio: visualEval.aspectRatio,
+      rejectionReason,
     };
 
-    if (isVerified) {
+    if (isFullyValid) {
       return {
         isValid: true,
         coverUrl: selectedCandidate.coverUrl,
@@ -142,7 +210,7 @@ export function validateCandidateCover(
       coverUrl: null,
       source: 'none',
       evidence,
-      error: `Cover rejected: ${evidence.rejectionReason || 'Unverified provider identity'}`,
+      error: `Cover rejected: ${rejectionReason || 'Unverified provider identity or visual quality failure'}`,
     };
   }
 

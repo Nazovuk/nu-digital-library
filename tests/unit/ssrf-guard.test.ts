@@ -4,8 +4,9 @@
  * Verifies HTTPS enforcement, private IP range blocking, loopback rejection, and DNS pre-resolution checks.
  */
 
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { validateEndpointUrl, isPrivateIPv4, isPrivateIPv6 } from '@/lib/security/ssrf-guard';
+import dns from 'dns';
 
 describe('SSRF Guard & Custom Endpoint Security', () => {
   it('correctly identifies private IPv4 and IPv6 network ranges', () => {
@@ -45,8 +46,10 @@ describe('SSRF Guard & Custom Endpoint Security', () => {
   });
 
   it('allows safe public HTTPS endpoints', async () => {
+    vi.spyOn(dns.promises, 'lookup').mockResolvedValue([{ address: '104.18.7.192', family: 4 }] as any);
     const res = await validateEndpointUrl('https://api.openai.com/v1');
     expect(res.allowed).toBe(true);
     expect(res.resolvedIp).toBeDefined();
+    vi.restoreAllMocks();
   });
 });
