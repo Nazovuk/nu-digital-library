@@ -48,6 +48,9 @@ import { recognizeSpineText } from '@/lib/services/bookshelf/spine-ocr';
 import { isSearchableBookText } from '@/lib/services/books/normalization';
 import { createReusableOcrWorker, terminateReusableWorker } from '@/lib/services/ocr/ocr-service';
 import { checkSpineDuplicates } from '@/lib/services/bookshelf/candidate-matching';
+import { buildBatchPayloadAndSummary } from '@/lib/services/bookshelf/batch-payload';
+import { isValidLibraryCoverUrl } from '@/lib/services/bookshelf/cover-gate';
+import type { BatchAddResult } from '@/lib/actions/bookshelf';
 import { computeEvidenceScore } from '@/lib/services/bookshelf/evidence-scoring';
 import {
   saveBookshelfSession,
@@ -66,7 +69,6 @@ import {
 import type {
   BookshelfScanSession,
   DetectedSpine,
-  ConfirmedBookshelfBook,
   BookshelfCandidate,
   SpineBoundingBox,
   SpineReviewStatus,
@@ -279,6 +281,7 @@ function BookshelfScanPageContent() {
   const [isBatchAdding, setIsBatchAdding] = useState(false);
   const [batchNotice, setBatchNotice] = useState<string | null>(null);
   const [showBatchConfirmModal, setShowBatchConfirmModal] = useState(false);
+  const [batchOutcomeResult, setBatchOutcomeResult] = useState<BatchAddResult | null>(null);
   const [editingSpineId, setEditingSpineId] = useState<string | null>(null);
   const [aiDiagnosticSummary, setAiDiagnosticSummary] = useState<string | null>(null);
   const [visionDiagnostics, setVisionDiagnostics] = useState<VisionDiagnostics | null>(null);
@@ -1119,49 +1122,21 @@ function BookshelfScanPageContent() {
 
   const handleExecuteBatchAdd = async () => {
     if (!session) return;
-    const selectedSpines = session.spines.filter((s) => s.isSelectedForBatch);
-    if (selectedSpines.length === 0) return;
-
     setIsBatchAdding(true);
     setBatchNotice(null);
 
-    const confirmedBooks: ConfirmedBookshelfBook[] = selectedSpines.map((spine) => {
-      const cand = spine.selectedCandidate;
-      const title = spine.userCorrections.title || (cand?.title || spine.detectedTitle);
-      const authorName =
-        spine.userCorrections.author || (cand?.authors[0] || spine.detectedAuthor || 'Unknown Author');
-      const isbn = spine.userCorrections.isbn || (cand?.isbn13 || spine.detectedIsbn || null);
-      const publisher =
-        spine.userCorrections.publisher || (cand?.publisher || spine.detectedPublisher || null);
-      const language = spine.userCorrections.language || (cand?.language || null);
-      const status = spine.userCorrections.status || session.defaultStatus;
+    const summary = buildBatchPayloadAndSummary(session.spines, session.defaultStatus || 'want_to_read');
 
-      return {
-        spineId: spine.id,
-        title,
-        authorName,
-        isbn,
-        publisher,
-        publicationYear: cand?.publicationYear || null,
-        language,
-        status,
-        provider: cand ? cand.provider : 'manual',
-        providerId: cand?.providerId,
-        matchType: cand ? cand.matchType : 'manual',
-        candidateCoverUrl: cand?.coverUrl || null,
-        userCapturedCoverPath: spine.userCorrections.userCoverPath || null,
-        forceNoCover: spine.userCorrections.forceNoCover || false,
-      };
-    });
+    if (!summary.isValidForSubmission) {
+      setBatchNotice(summary.submissionError || 'Cannot submit batch');
+      setIsBatchAdding(false);
+      return;
+    }
 
     try {
-      const res = await batchAddBookshelfBooksAction(confirmedBooks);
-      if (res.success) {
-        clearBookshelfSession();
-        router.push('/library');
-      } else {
-        setBatchNotice(res.errors.join(', '));
-      }
+      const res = await batchAddBookshelfBooksAction(summary.confirmedBooks);
+      setBatchOutcomeResult(res);
+      clearBookshelfSession();
     } catch (err: unknown) {
       setBatchNotice(err instanceof Error ? err.message : 'Batch add failed');
     } finally {
@@ -1966,7 +1941,7 @@ function BookshelfScanPageContent() {
                         </div>
                       )}
                       <div className="space-y-1 w-full">
-                        {/* Badges: Match Quality + Preflight Classification */}
+                        {/* Badges: Match Quality + Preflight Classification + Cover Gate */}
                         <div className="flex items-center gap-2 flex-wrap">
                           <span className="text-xs font-bold text-amber-400">Book #{idx + 1}</span>
                           <span className={`text-[10px] px-2 py-0.5 rounded-full border font-semibold ${matchStatusClass}`}>
@@ -1991,6 +1966,14 @@ function BookshelfScanPageContent() {
                               ? 'New edition of existing work'
                               : 'New work'}
                           </span>
+                          {spine.reviewStatus !== 'already_in_library' &&
+                            !isValidLibraryCoverUrl(spine.selectedCandidate?.coverUrl) &&
+                            !isValidLibraryCoverUrl(spine.userCorrections.userCoverPath) && (
+                              <span className="text-[10px] px-2 py-0.5 rounded-full border font-bold bg-rose-500/10 border-rose-500/30 text-rose-400 flex items-center gap-1">
+                                <AlertCircle className="w-3 h-3 text-rose-400" />
+                                <span>Cover Required</span>
+                              </span>
+                            )}
                           <span className="text-[10px] text-slate-500 font-mono">{spine.provenance}</span>
                         </div>
 
@@ -2283,23 +2266,57 @@ function BookshelfScanPageContent() {
               </button>
             </div>
 
-            <div className="space-y-3 text-xs text-slate-300">
-              <div className="p-3.5 bg-slate-950 rounded-xl border border-slate-800 space-y-2">
-                <p className="font-semibold text-slate-200">
-                  • {session.spines.filter((s) => s.isSelectedForBatch).length} candidate(s) selected for processing.
-                </p>
-                <p className="text-amber-400 font-medium">
-                  • New works will be added with status: <span className="underline uppercase font-bold">{session.defaultStatus || 'want_to_read'}</span>.
-                </p>
-                <p className="text-slate-400 text-[11px]">
-                  • Works already in your library will preserve their existing status and read date without modification.
-                </p>
-              </div>
+            {session && (() => {
+              const summary = buildBatchPayloadAndSummary(session.spines, session.defaultStatus || 'want_to_read');
+              return (
+                <div className="space-y-4 text-xs text-slate-300">
+                  <div className="p-4 bg-slate-950 rounded-xl border border-slate-800 space-y-2.5">
+                    <p className="font-bold text-slate-100 flex items-center gap-1.5">
+                      <CheckCircle2 className="w-4 h-4 text-amber-400" />
+                      <span>Selected Candidates: {summary.totalSelected}</span>
+                    </p>
 
-              <p className="text-[11px] text-slate-400">
-                Clicking &quot;Confirm & Process&quot; will transactionally persist the selected candidates. No duplicate work entries will be created.
-              </p>
-            </div>
+                    {summary.newWorksCount > 0 && (
+                      <div className="space-y-1 pt-1 border-t border-slate-800/80">
+                        <p className="text-emerald-400 font-semibold">• {summary.newWorksCount} new work(s) will be created as:</p>
+                        <div className="flex flex-wrap gap-1.5 pt-0.5">
+                          {Object.entries(summary.statusGroupedCounts).map(([st, count]) =>
+                            count > 0 ? (
+                              <span key={st} className="px-2 py-0.5 bg-slate-900 border border-slate-700 rounded text-[11px] font-bold text-amber-400">
+                                {st.replace('_', ' ').toUpperCase()}: {count}
+                              </span>
+                            ) : null
+                          )}
+                        </div>
+                      </div>
+                    )}
+
+                    {summary.existingWorksCount > 0 && (
+                      <p className="text-sky-400 font-semibold pt-1 border-t border-slate-800/80">
+                        • {summary.existingWorksCount} candidate(s) already in your library will preserve existing status.
+                      </p>
+                    )}
+
+                    {summary.rejectedMissingCoverCount > 0 && (
+                      <p className="text-rose-400 font-semibold pt-1 border-t border-slate-800/80">
+                        • {summary.rejectedMissingCoverCount} new work(s) lack a validated cover and will be blocked.
+                      </p>
+                    )}
+                  </div>
+
+                  {!summary.isValidForSubmission && (
+                    <div className="p-3 bg-rose-500/10 border border-rose-500/30 rounded-xl text-rose-400 font-semibold text-[11px] flex items-center gap-2">
+                      <AlertCircle className="w-4 h-4 flex-shrink-0" />
+                      <span>{summary.submissionError}</span>
+                    </div>
+                  )}
+
+                  <p className="text-[11px] text-slate-400">
+                    Clicking &quot;Confirm & Process&quot; will transactionally persist the selected candidates. No duplicate work entries will be created.
+                  </p>
+                </div>
+              );
+            })()}
 
             <div className="flex items-center justify-end gap-3 pt-2 border-t border-slate-800">
               <button
@@ -2315,11 +2332,95 @@ function BookshelfScanPageContent() {
                   setShowBatchConfirmModal(false);
                   handleExecuteBatchAdd();
                 }}
-                disabled={isBatchAdding}
-                className="px-5 py-2 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs rounded-xl shadow-lg flex items-center gap-2"
+                disabled={isBatchAdding || (session ? !buildBatchPayloadAndSummary(session.spines, session.defaultStatus || 'want_to_read').isValidForSubmission : true)}
+                className="px-5 py-2 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs rounded-xl shadow-lg flex items-center gap-2 disabled:opacity-50"
               >
                 {isBatchAdding ? <Loader2 className="w-4 h-4 animate-spin" /> : <Plus className="w-4 h-4" />}
-                <span>Confirm & Process ({session.spines.filter((s) => s.isSelectedForBatch).length})</span>
+                <span>Confirm & Process ({session?.spines.filter((s) => s.isSelectedForBatch).length || 0})</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Batch Processing Results Modal */}
+      {batchOutcomeResult && (
+        <div className="fixed inset-0 z-50 bg-slate-950/90 backdrop-blur-md flex items-center justify-center p-4 overflow-y-auto">
+          <div className="bg-slate-900 border border-slate-800 rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-5 my-8">
+            <div className="flex items-center justify-between border-b border-slate-800 pb-3">
+              <div className="flex items-center gap-2.5">
+                <div className="p-1.5 bg-emerald-500/10 border border-emerald-500/30 rounded-lg text-emerald-400">
+                  <CheckCircle2 className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-base font-bold text-slate-100">Batch Processing Results</h3>
+                  <p className="text-[11px] text-slate-400">Evaluated {batchOutcomeResult.totalProcessed} candidate(s)</p>
+                </div>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2 text-center">
+              <div className="bg-slate-950 border border-slate-800 p-2.5 rounded-xl">
+                <div className="text-base font-black text-emerald-400">
+                  {batchOutcomeResult.itemOutcomes.filter((i) => i.outcome === 'added_new_work').length}
+                </div>
+                <div className="text-[10px] text-slate-400 font-medium">Added New Works</div>
+              </div>
+              <div className="bg-slate-950 border border-slate-800 p-2.5 rounded-xl">
+                <div className="text-base font-black text-sky-400">
+                  {batchOutcomeResult.itemOutcomes.filter((i) => i.outcome === 'already_in_library' || i.outcome === 'linked_new_edition').length}
+                </div>
+                <div className="text-[10px] text-slate-400 font-medium">Existing / Linked</div>
+              </div>
+              <div className="bg-slate-950 border border-slate-800 p-2.5 rounded-xl">
+                <div className="text-base font-black text-rose-400">
+                  {batchOutcomeResult.itemOutcomes.filter((i) => i.outcome === 'rejected_missing_cover').length}
+                </div>
+                <div className="text-[10px] text-slate-400 font-medium">Cover Required</div>
+              </div>
+              <div className="bg-slate-950 border border-slate-800 p-2.5 rounded-xl">
+                <div className="text-base font-black text-amber-400">
+                  {batchOutcomeResult.itemOutcomes.filter((i) => i.outcome === 'failed').length}
+                </div>
+                <div className="text-[10px] text-slate-400 font-medium">Failed</div>
+              </div>
+            </div>
+
+            <div className="space-y-2 max-h-52 overflow-y-auto pr-1">
+              <h4 className="text-[11px] font-bold text-slate-300 uppercase tracking-wider">Outcome Breakdown</h4>
+              {batchOutcomeResult.itemOutcomes.map((item, i) => (
+                <div key={i} className="flex items-center justify-between p-2.5 bg-slate-950 border border-slate-800/80 rounded-xl text-xs">
+                  <span className="font-semibold text-slate-200 truncate max-w-[200px]">{item.title}</span>
+                  <span className={`text-[10px] px-2 py-0.5 rounded-full border font-bold ${
+                    item.outcome === 'added_new_work'
+                      ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-400'
+                      : item.outcome === 'already_in_library' || item.outcome === 'linked_new_edition'
+                      ? 'bg-sky-500/10 border-sky-500/30 text-sky-400'
+                      : item.outcome === 'rejected_missing_cover'
+                      ? 'bg-rose-500/10 border-rose-500/30 text-rose-400'
+                      : 'bg-amber-500/10 border-amber-500/30 text-amber-400'
+                  }`}>
+                    {item.outcome === 'added_new_work'
+                      ? 'Added New'
+                      : item.outcome === 'already_in_library'
+                      ? 'In Library'
+                      : item.outcome === 'linked_new_edition'
+                      ? 'Linked Edition'
+                      : item.outcome === 'rejected_missing_cover'
+                      ? 'Missing Cover'
+                      : 'Failed'}
+                  </span>
+                </div>
+              ))}
+            </div>
+
+            <div className="pt-2 border-t border-slate-800 flex justify-end">
+              <button
+                type="button"
+                onClick={() => router.push('/library')}
+                className="w-full sm:w-auto px-6 py-2.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs rounded-xl shadow-lg transition-all"
+              >
+                Go to My Library
               </button>
             </div>
           </div>

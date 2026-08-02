@@ -12,6 +12,7 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { getProviderAdapter } from '@/lib/providers/registry';
 import { decryptProviderSecret } from '@/lib/security/encryption';
 import { searchBookCandidates } from '@/lib/services/books/provider';
+import { isValidLibraryCoverUrl } from '@/lib/services/bookshelf/cover-gate';
 import type {
   ConfirmedBookshelfBook,
   BookshelfCandidate,
@@ -106,6 +107,30 @@ export async function findSpineCandidatesAction(
   }
 }
 
+export interface ItemBatchOutcome {
+  spineId: string;
+  title: string;
+  outcome:
+    | 'added_new_work'
+    | 'already_in_library'
+    | 'linked_new_edition'
+    | 'already_owned_edition'
+    | 'rejected_missing_cover'
+    | 'failed';
+  entryId?: string;
+  workId?: string;
+  editionId?: string;
+  error?: string;
+}
+
+export interface BatchAddResult {
+  success: boolean;
+  totalProcessed: number;
+  addedEntryIds: string[];
+  itemOutcomes: ItemBatchOutcome[];
+  errors: string[];
+}
+
 export async function batchAddBookshelfBooksAction(
   confirmedBooks: ConfirmedBookshelfBook[]
 ): Promise<BatchAddResult> {
@@ -115,32 +140,50 @@ export async function batchAddBookshelfBooksAction(
   } = await supabase.auth.getUser();
 
   if (!user) {
-    return { success: false, addedEntryIds: [], errors: ['Authentication required'] };
+    return { success: false, totalProcessed: 0, addedEntryIds: [], itemOutcomes: [], errors: ['Authentication required'] };
   }
 
   if (!confirmedBooks || confirmedBooks.length === 0) {
-    return { success: false, addedEntryIds: [], errors: ['No books selected for batch import.'] };
+    return { success: false, totalProcessed: 0, addedEntryIds: [], itemOutcomes: [], errors: ['No books selected for batch import.'] };
   }
 
   const addedEntryIds: string[] = [];
   const errors: string[] = [];
+  const itemOutcomes: ItemBatchOutcome[] = [];
 
   for (let i = 0; i < confirmedBooks.length; i++) {
     const book = confirmedBooks[i];
     const parsed = confirmedBookSchema.safeParse(book);
 
     if (!parsed.success) {
-      errors.push(`Book #${i + 1}: ${parsed.error.issues[0]?.message || 'Invalid book details'}`);
+      const errMsg = `Book #${i + 1}: ${parsed.error.issues[0]?.message || 'Invalid book details'}`;
+      errors.push(errMsg);
+      itemOutcomes.push({
+        spineId: book.spineId || `spine-${i + 1}`,
+        title: book.title || 'Unknown Title',
+        outcome: 'failed',
+        error: errMsg,
+      });
       continue;
     }
 
     const {
+      spineId,
       title,
       authorName,
       status,
       publicationYear,
       candidateCoverUrl,
+      userCapturedCoverPath,
     } = parsed.data;
+
+    // Resolve persistent cover URL (either user captured/uploaded cover or validated candidate URL)
+    const validCoverUrl =
+      userCapturedCoverPath && isValidLibraryCoverUrl(userCapturedCoverPath)
+        ? userCapturedCoverPath
+        : candidateCoverUrl && isValidLibraryCoverUrl(candidateCoverUrl)
+        ? candidateCoverUrl
+        : null;
 
     const requestId = `req_${crypto.randomUUID().slice(0, 8)}`;
     const userConfirmationToken = `CONFIRM_PROCESS_BOOKSHELF_${crypto.randomUUID()}`;
@@ -150,8 +193,8 @@ export async function batchAddBookshelfBooksAction(
       authorName,
       status: status || 'want_to_read',
       publicationYear: publicationYear ?? undefined,
-      coverUrl: candidateCoverUrl ?? undefined,
-      metadataSource: 'manual',
+      coverUrl: validCoverUrl ?? undefined,
+      metadataSource: validCoverUrl ? 'catalog' : 'manual',
       ingestionSource: 'bookshelf_scan',
       userConfirmationToken,
       requestId,
@@ -163,25 +206,74 @@ export async function batchAddBookshelfBooksAction(
       });
 
       if (rpcError) {
-        errors.push(`"${title}": Unable to process book (Request ID: ${requestId})`);
+        const errMsg = `"${title}": Unable to process book (${rpcError.message})`;
+        errors.push(errMsg);
+        itemOutcomes.push({
+          spineId,
+          title,
+          outcome: 'failed',
+          error: rpcError.message,
+        });
       } else if (rpcRes && typeof rpcRes === 'object') {
         const resObj = rpcRes as Record<string, unknown>;
         if (resObj.success === false) {
-          errors.push(`"${title}": ${resObj.error || 'Failed to add book'} (Request ID: ${resObj.requestId || requestId})`);
-        } else if (resObj.entryId) {
-          addedEntryIds.push(String(resObj.entryId));
+          const errMsg = `"${title}": ${resObj.error || 'Failed to process book'}`;
+          errors.push(errMsg);
+          itemOutcomes.push({
+            spineId,
+            title,
+            outcome: 'failed',
+            error: String(resObj.error || 'Failed to process book'),
+          });
+        } else {
+          const entryId = resObj.entryId ? String(resObj.entryId) : undefined;
+          const workId = resObj.workId ? String(resObj.workId) : undefined;
+          const editionId = resObj.editionId ? String(resObj.editionId) : undefined;
+          const resolutionAction = String(resObj.action || '');
+
+          let outcome: ItemBatchOutcome['outcome'] = 'added_new_work';
+          if (resolutionAction === 'created_new_work' || resolutionAction === 'created_new_edition') {
+            if (entryId) {
+              addedEntryIds.push(entryId);
+              outcome = 'added_new_work';
+            } else {
+              outcome = 'linked_new_edition';
+            }
+          } else if (resolutionAction === 'matched_existing_entry' || resolutionAction === 'already_in_library') {
+            outcome = 'already_in_library';
+          } else if (resolutionAction === 'linked_existing_work') {
+            outcome = 'linked_new_edition';
+          }
+
+          itemOutcomes.push({
+            spineId,
+            title,
+            outcome,
+            entryId,
+            workId,
+            editionId,
+          });
         }
       }
-    } catch {
-      errors.push(`"${title}": Processing error occurred (Request ID: ${requestId})`);
+    } catch (err: unknown) {
+      const errMsg = `"${title}": ${err instanceof Error ? err.message : String(err)}`;
+      errors.push(errMsg);
+      itemOutcomes.push({
+        spineId,
+        title,
+        outcome: 'failed',
+        error: errMsg,
+      });
     }
   }
 
   revalidatePath('/library');
 
   return {
-    success: addedEntryIds.length > 0,
+    success: addedEntryIds.length > 0 || itemOutcomes.some((i) => i.outcome !== 'failed'),
+    totalProcessed: confirmedBooks.length,
     addedEntryIds,
+    itemOutcomes,
     errors,
   };
 }
