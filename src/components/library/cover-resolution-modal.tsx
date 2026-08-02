@@ -43,9 +43,20 @@ export function CoverResolutionModal({
 
   useEffect(() => {
     if (isOpen && initialQuery) {
-      fetchCovers(initialQuery);
+      let isMounted = true;
+      findSpineCandidatesAction(initialQuery, '')
+        .then((res) => {
+          if (isMounted) setCandidates(res.candidates || []);
+        })
+        .catch((err) => console.error(err))
+        .finally(() => {
+          if (isMounted) setIsLoading(false);
+        });
+      return () => {
+        isMounted = false;
+      };
     }
-  }, [isOpen, initialQuery, fetchCovers]);
+  }, [isOpen, initialQuery]);
 
   if (!isOpen) return null;
 

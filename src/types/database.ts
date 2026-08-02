@@ -533,6 +533,72 @@ export type Database = {
         }
         Relationships: []
       }
+      user_scan_identity_hints: {
+        Row: {
+          confirmation_count: number
+          created_at: string
+          edition_id: string | null
+          id: string
+          isbn13: string | null
+          last_confirmed_at: string
+          normalized_author: string
+          normalized_title: string
+          normalized_visible_text: string
+          provider: string | null
+          provider_record_id: string | null
+          updated_at: string
+          user_id: string
+          work_id: string
+        }
+        Insert: {
+          confirmation_count?: number
+          created_at?: string
+          edition_id?: string | null
+          id?: string
+          isbn13?: string | null
+          last_confirmed_at?: string
+          normalized_author: string
+          normalized_title: string
+          normalized_visible_text: string
+          provider?: string | null
+          provider_record_id?: string | null
+          updated_at?: string
+          user_id: string
+          work_id: string
+        }
+        Update: {
+          confirmation_count?: number
+          created_at?: string
+          edition_id?: string | null
+          id?: string
+          isbn13?: string | null
+          last_confirmed_at?: string
+          normalized_author?: string
+          normalized_title?: string
+          normalized_visible_text?: string
+          provider?: string | null
+          provider_record_id?: string | null
+          updated_at?: string
+          user_id?: string
+          work_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "user_scan_identity_hints_edition_id_fkey"
+            columns: ["edition_id"]
+            isOneToOne: false
+            referencedRelation: "books"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "user_scan_identity_hints_work_id_fkey"
+            columns: ["work_id"]
+            isOneToOne: false
+            referencedRelation: "works"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       user_scan_preferences: {
         Row: {
           ask_before_send: boolean

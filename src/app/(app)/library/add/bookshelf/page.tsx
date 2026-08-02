@@ -317,7 +317,7 @@ function BookshelfScanPageContent() {
         if (sp.id === coverModalSpineId) {
           return {
             ...sp,
-            selectedCandidate: candidate as any,
+            selectedCandidate: candidate as unknown as BookshelfCandidate,
             isSelectedForBatch: true,
           };
         }
@@ -365,7 +365,7 @@ function BookshelfScanPageContent() {
           return sp;
         }),
       });
-    } catch (err) {
+    } catch (err: unknown) {
       console.error('Failed to upload custom cover:', err);
     }
   };

@@ -113,11 +113,30 @@ BEGIN
 
   -- Hard Invariant: If a work was matched without trusted ISBN, verify author compatibility
   IF v_work_id IS NOT NULL AND v_canon_isbn13 IS NULL THEN
-    IF v_author_id IS NOT NULL THEN
-      IF NOT EXISTS (
-        SELECT 1 FROM public.work_authors wa WHERE wa.work_id = v_work_id AND wa.author_id = v_author_id
-      ) THEN
-        v_author_conflict := TRUE;
+    IF v_norm_author IS NOT NULL AND v_norm_author != '' AND v_norm_author != 'unknown author' THEN
+      IF v_author_id IS NOT NULL THEN
+        IF NOT EXISTS (
+          SELECT 1 FROM public.work_authors wa WHERE wa.work_id = v_work_id AND wa.author_id = v_author_id
+        ) THEN
+          v_author_conflict := TRUE;
+        END IF;
+      ELSE
+        -- Compare normalized author against work's existing authors
+        IF EXISTS (
+          SELECT 1 FROM public.work_authors wa
+          JOIN public.authors a ON a.id = wa.author_id
+          WHERE wa.work_id = v_work_id
+        ) AND NOT EXISTS (
+          SELECT 1 FROM public.work_authors wa
+          JOIN public.authors a ON a.id = wa.author_id
+          WHERE wa.work_id = v_work_id
+            AND (public.normalize_author_name(a.name) LIKE '%' || v_norm_author || '%' OR v_norm_author LIKE '%' || public.normalize_author_name(a.name) || '%')
+        ) THEN
+          v_author_conflict := TRUE;
+        END IF;
+      END IF;
+
+      IF v_author_conflict THEN
         v_work_id := NULL;
         v_edition_id := NULL;
         v_resolution_reason := 'author_conflict_blocked';
@@ -136,8 +155,7 @@ BEGIN
 
     IF v_entry_id IS NOT NULL THEN
       IF v_edition_id IS NOT NULL THEN
-        SELECT 1 INTO v_edition_id FROM public.user_owned_editions WHERE user_library_entry_id = v_entry_id AND edition_id = v_edition_id LIMIT 1;
-        IF v_edition_id IS NOT NULL THEN
+        IF EXISTS (SELECT 1 FROM public.user_owned_editions WHERE user_library_entry_id = v_entry_id AND edition_id = v_edition_id) THEN
           v_classification := 'already_owned_edition';
         ELSE
           v_classification := 'existing_work_new_edition';

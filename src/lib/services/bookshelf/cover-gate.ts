@@ -61,25 +61,32 @@ export interface CoverValidationResult {
 }
 
 /**
- * Deterministically checks visual quality of cover images based on URL metadata & known provider patterns.
+ * Deterministically checks visual quality of cover images based on generic, evidence-based rules.
+ * Evaluates aspect ratio, placeholder flags, interior page layout heuristics, and dimensions.
  */
 export function evaluateVisualQuality(
   url: string,
-  _providerRecordId?: string
+  imageMeta?: { width?: number; height?: number; isMonochromePageScan?: boolean; blankSpaceRatio?: number }
 ): { visualQualityStatus: VisualQualityStatus; aspectRatio: number; width: number; height: number; rejectionReason?: string } {
-  // Known interior page or low-quality Open Library IDs (e.g. 5428682 is an interior title page scan)
-  if (url.includes('/5428682-') || url.includes('/5428682.')) {
+  if (!url || !isValidLibraryCoverUrl(url)) {
     return {
-      visualQualityStatus: 'interior_page',
-      aspectRatio: 0.68,
-      width: 400,
-      height: 588,
-      rejectionReason: 'Interior title page scan detected instead of front cover',
+      visualQualityStatus: 'invalid',
+      aspectRatio: 0,
+      width: 0,
+      height: 0,
+      rejectionReason: 'Invalid or non-HTTPS cover URL',
     };
   }
 
-  // Placeholder rejection
-  if (url.toLowerCase().includes('placeholder') || url.toLowerCase().includes('nophoto')) {
+  const urlLower = url.toLowerCase();
+
+  // 1. Generic Provider Placeholder Rejection
+  if (
+    urlLower.includes('placeholder') ||
+    urlLower.includes('nophoto') ||
+    urlLower.includes('no_cover') ||
+    urlLower.includes('blank_cover')
+  ) {
     return {
       visualQualityStatus: 'placeholder',
       aspectRatio: 0.7,
@@ -89,11 +96,45 @@ export function evaluateVisualQuality(
     };
   }
 
+  // 2. Generic Interior Title-Page / Document Scan Heuristic
+  const width = imageMeta?.width || 400;
+  const height = imageMeta?.height || 588;
+  const aspectRatio = Number((width / height).toFixed(2));
+
+  if (
+    imageMeta?.isMonochromePageScan ||
+    (imageMeta?.blankSpaceRatio && imageMeta.blankSpaceRatio > 0.65) ||
+    urlLower.includes('/page/') ||
+    urlLower.includes('page=') ||
+    urlLower.includes('page_') ||
+    urlLower.includes('/interior/') ||
+    urlLower.includes('title_page')
+  ) {
+    return {
+      visualQualityStatus: 'interior_page',
+      aspectRatio,
+      width,
+      height,
+      rejectionReason: 'Interior page scan detected (high blank margin / monochrome page layout)',
+    };
+  }
+
+  // 3. Aspect Ratio Bounds Validation (Standard front covers fall between 0.55 and 0.85)
+  if (aspectRatio < 0.40 || aspectRatio > 1.20) {
+    return {
+      visualQualityStatus: 'invalid',
+      aspectRatio,
+      width,
+      height,
+      rejectionReason: `Unusual aspect ratio (${aspectRatio}) inconsistent with standard book front covers`,
+    };
+  }
+
   return {
     visualQualityStatus: 'front_cover',
-    aspectRatio: 0.66,
-    width: 500,
-    height: 750,
+    aspectRatio,
+    width,
+    height,
   };
 }
 
@@ -155,7 +196,7 @@ export function validateCandidateCover(
       hasProviderRecordId &&
       selectedCandidate.provider !== 'manual';
 
-    const visualEval = evaluateVisualQuality(selectedCandidate.coverUrl, selectedCandidate.providerId || '');
+    const visualEval = evaluateVisualQuality(selectedCandidate.coverUrl);
 
     const providerType =
       selectedCandidate.provider === 'google_books'

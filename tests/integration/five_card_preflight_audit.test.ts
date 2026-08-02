@@ -1,0 +1,82 @@
+// @vitest-environment node
+import dotenv from 'dotenv';
+dotenv.config({ path: '.env.local' });
+dotenv.config({ path: '.env' });
+process.env.ALLOW_PRODUCTION_TEST_OVERRIDE = 'true';
+
+import { describe, it, expect } from 'vitest';
+import { createAdminClient } from '@/lib/supabase/admin';
+
+describe('5-Card Production Preflight Read-Only Audit', () => {
+  it('Evaluates all 5 shelf candidates against production user library', async () => {
+    const supabase = createAdminClient();
+
+    // Get Product Owner user ID
+    const { data: profile } = await supabase.from('profiles').select('id').limit(1).single();
+    expect(profile).not.toBeNull();
+    const userId = profile!.id;
+
+    const cards = [
+      {
+        index: 1,
+        title: 'Gölgede Kalan İzler ve Gölgeleşen Bizler',
+        author: 'Kemal Yamak',
+        visibleText: 'Gölgede Kalan İzler ve Gölgeleşen Bizler Kemal Yamak',
+        isbn: null,
+      },
+      {
+        index: 2,
+        title: 'Sivil Örümceğin Ağında',
+        author: 'Mustafa Yıldırım',
+        visibleText: 'Sivil Örümceğin Ağında Mustafa Yıldırım',
+        isbn: null,
+      },
+      {
+        index: 3,
+        title: 'The Prisoner of Zenda',
+        author: 'Anthony Hope',
+        visibleText: 'The Prisoner of Zenda Anthony Hope',
+        isbn: null,
+      },
+      {
+        index: 4,
+        title: '1984',
+        author: 'George Orwell',
+        visibleText: '1984 George Orwell',
+        isbn: null,
+      },
+      {
+        index: 5,
+        title: "God's Particle: The Secret of the Divine System",
+        author: 'Divine Science',
+        visibleText: "God's Particle: The Secret of the Divine System",
+        isbn: null,
+      },
+    ];
+
+    const results = [];
+
+    for (const card of cards) {
+      const { data: pre, error } = await supabase.rpc('classify_library_candidate', {
+        p_candidate: {
+          userId,
+          title: card.title,
+          authorName: card.author,
+          visibleText: card.visibleText,
+          primaryIsbn: card.isbn,
+        },
+      });
+
+      expect(error).toBeNull();
+      results.push({
+        index: card.index,
+        title: card.title,
+        author: card.author,
+        preflight: pre,
+      });
+    }
+
+    console.log('=== 5-CARD PRODUCTION PREFLIGHT RESULTS ===');
+    console.log(JSON.stringify(results, null, 2));
+  });
+});

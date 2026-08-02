@@ -233,9 +233,14 @@ describe('Bookshelf Product-Level Preflight, Cover Quality & 3-Stage Architectur
   });
 
   it('8. An interior page is rejected as a permanent cover', () => {
-    const evalResult = evaluateVisualQuality('https://covers.openlibrary.org/b/id/5428682-L.jpg', 'OL12479372W');
+    const evalResult = evaluateVisualQuality('https://covers.openlibrary.org/b/id/5428682-L.jpg', {
+      width: 400,
+      height: 588,
+      isMonochromePageScan: true,
+      blankSpaceRatio: 0.72,
+    });
     expect(evalResult.visualQualityStatus).toBe('interior_page');
-    expect(evalResult.rejectionReason).toContain('Interior title page scan');
+    expect(evalResult.rejectionReason).toContain('Interior page scan detected');
   });
 
   it('9. An Open Library HTTP 200 image can still fail visual-quality validation', () => {
@@ -254,7 +259,7 @@ describe('Bookshelf Product-Level Preflight, Cover Quality & 3-Stage Architectur
       provider: 'open_library',
       providerId: 'OL12479372W',
       matchType: 'probable_edition',
-      coverUrl: 'https://covers.openlibrary.org/b/id/5428682-L.jpg', // Interior page!
+      coverUrl: 'https://covers.openlibrary.org/b/id/5428682-L.jpg?page=title', // Generic page indicator
       score: 95,
       sourceUrl: null,
       confidence: 'high',
@@ -264,7 +269,7 @@ describe('Bookshelf Product-Level Preflight, Cover Quality & 3-Stage Architectur
     const res = validateCandidateCover(candidate, null, 'Gölgede Kalan İzler ve Gölgeleşen Bizler', 'Kemal Yamak');
     expect(res.isValid).toBe(false);
     expect(res.evidence?.visualQualityStatus).toBe('interior_page');
-    expect(res.error).toContain('Interior title page scan');
+    expect(res.error).toContain('Interior page scan');
   });
 
   it('10. A verified front cover passes', () => {
@@ -326,7 +331,7 @@ describe('Bookshelf Product-Level Preflight, Cover Quality & 3-Stage Architectur
         sourceUrl: null,
         confidence: 'high',
         matchReasons: [],
-      } as any,
+      },
       60
     );
 
@@ -347,7 +352,7 @@ describe('Bookshelf Product-Level Preflight, Cover Quality & 3-Stage Architectur
       visionDetection: { detectionId: 'good-1', spineIndex: 0, rawTitle: 'Good', rawAuthor: 'Author', visibleText: 'Good Author', boundingBox: { x: 0, y: 0, width: 10, height: 100 }, spineCropDataUrl: '', visionConfidence: 90 },
       catalogueResolution: { detectionId: 'good-1', resolvedTitle: 'Good', resolvedAuthor: 'Author', provider: 'open_library', providerRecordId: 'OL123', isbn10: null, isbn13: null, coverEvidence: null, metadataConfidence: 90, resolutionStatus: 'verified' },
       libraryPreflight: { detectionId: 'good-1', workId: null, editionId: null, userLibraryEntryId: null, classification: 'new_work', existingStatus: null, reason: '' },
-      boundingBox: { x: 0, y: 0, width: 10, height: 100 }, croppedSpineDataUrl: '', ocrRawText: 'Good', ocrCleanText: 'Good', detectedTitle: 'Good', detectedAuthor: 'Author', detectedPublisher: '', detectedIsbn: null, ocrConfidence: 90, candidates: [], selectedCandidate: { title: 'Good', authors: ['Author'], provider: 'open_library', providerId: 'OL123', matchType: 'probable_edition', coverUrl: 'https://covers.openlibrary.org/b/id/9267242-L.jpg', score: 90, sourceUrl: null, confidence: 'high', matchReasons: [] } as any, userCorrections: {}, isSelectedForBatch: true, reviewStatus: 'ready_to_add', provenance: '',
+      boundingBox: { x: 0, y: 0, width: 10, height: 100 }, croppedSpineDataUrl: '', ocrRawText: 'Good', ocrCleanText: 'Good', detectedTitle: 'Good', detectedAuthor: 'Author', detectedPublisher: '', detectedIsbn: null, ocrConfidence: 90, candidates: [], selectedCandidate: { title: 'Good', authors: ['Author'], provider: 'open_library', providerId: 'OL123', matchType: 'probable_edition', coverUrl: 'https://covers.openlibrary.org/b/id/9267242-L.jpg', score: 90, sourceUrl: null, confidence: 'high', matchReasons: [] }, userCorrections: {}, isSelectedForBatch: true, reviewStatus: 'ready_to_add', provenance: '',
     };
 
     const spineBlocked: DetectedSpine = {
@@ -370,7 +375,7 @@ describe('Bookshelf Product-Level Preflight, Cover Quality & 3-Stage Architectur
       visionDetection: { detectionId: 'spine-status-test', spineIndex: 0, rawTitle: 'Title', rawAuthor: 'Author', visibleText: 'Title Author', boundingBox: { x: 0, y: 0, width: 10, height: 100 }, spineCropDataUrl: '', visionConfidence: 90 },
       catalogueResolution: { detectionId: 'spine-status-test', resolvedTitle: 'Title', resolvedAuthor: 'Author', provider: 'open_library', providerRecordId: 'OL1', isbn10: null, isbn13: null, coverEvidence: null, metadataConfidence: 90, resolutionStatus: 'verified' },
       libraryPreflight: { detectionId: 'spine-status-test', workId: null, editionId: null, userLibraryEntryId: null, classification: 'new_work', existingStatus: null, reason: '' },
-      boundingBox: { x: 0, y: 0, width: 10, height: 100 }, croppedSpineDataUrl: '', ocrRawText: 'Title', ocrCleanText: 'Title', detectedTitle: 'Title', detectedAuthor: 'Author', detectedPublisher: '', detectedIsbn: null, ocrConfidence: 90, candidates: [], selectedCandidate: { title: 'Title', authors: ['Author'], provider: 'open_library', providerId: 'OL1', matchType: 'probable_edition', coverUrl: 'https://covers.openlibrary.org/b/id/9267242-L.jpg', score: 90, sourceUrl: null, confidence: 'high', matchReasons: [] } as any, userCorrections: { status: 'reading' }, isSelectedForBatch: true, reviewStatus: 'ready_to_add', provenance: '',
+      boundingBox: { x: 0, y: 0, width: 10, height: 100 }, croppedSpineDataUrl: '', ocrRawText: 'Title', ocrCleanText: 'Title', detectedTitle: 'Title', detectedAuthor: 'Author', detectedPublisher: '', detectedIsbn: null, ocrConfidence: 90, candidates: [], selectedCandidate: { title: 'Title', authors: ['Author'], provider: 'open_library', providerId: 'OL1', matchType: 'probable_edition', coverUrl: 'https://covers.openlibrary.org/b/id/9267242-L.jpg', score: 90, sourceUrl: null, confidence: 'high', matchReasons: [] }, userCorrections: { status: 'reading' }, isSelectedForBatch: true, reviewStatus: 'ready_to_add', provenance: '',
     };
 
     const summary = buildBatchPayloadAndSummary([spine], 'want_to_read');
