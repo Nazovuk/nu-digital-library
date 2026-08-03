@@ -8,6 +8,11 @@ import { describe, it, expect } from 'vitest';
 import { createAdminClient } from '@/lib/supabase/admin';
 
 describe('5-Card Production Preflight Read-Only Audit', () => {
+  if (!process.env.SUPABASE_SERVICE_ROLE_KEY || !process.env.NEXT_PUBLIC_SUPABASE_URL) {
+    it.skip('skipping production preflight audit in CI without Supabase keys', () => {});
+    return;
+  }
+
   it('Evaluates all 5 shelf candidates against production user library', async () => {
     const supabase = createAdminClient();
 

@@ -10,6 +10,11 @@ import { evaluateVisualQuality } from '@/lib/services/bookshelf/cover-gate';
 import { searchBookCandidates } from '@/lib/services/books/provider';
 
 describe('Audit Gölgede Kalan İzler Existing Cover', () => {
+  if (!process.env.SUPABASE_SERVICE_ROLE_KEY || !process.env.NEXT_PUBLIC_SUPABASE_URL) {
+    it.skip('skipping golgede cover audit in CI without Supabase keys', () => {});
+    return;
+  }
+
   it('Performs read-only audit of Gölgede Kalan İzler cover in production DB', async () => {
     const supabase = createAdminClient();
 

@@ -8,6 +8,11 @@ import { describe, it, expect, beforeAll } from 'vitest';
 import { createAdminClient } from '@/lib/supabase/admin';
 
 describe('Scan Identity Hints & Author-Conflict Protection Integration Test', () => {
+  if (!process.env.SUPABASE_SERVICE_ROLE_KEY || !process.env.NEXT_PUBLIC_SUPABASE_URL) {
+    it.skip('skipping identity hints lifecycle test in CI without Supabase keys', () => {});
+    return;
+  }
+
   let testUserId: string;
 
   beforeAll(async () => {
