@@ -100,6 +100,16 @@ describe('Three Actionable Cover Flows End-To-End Suite', () => {
   // =========================================================================
   describe('Scan Cover Flow', () => {
     it('1. Bookshelf session, detection ID, title, and author are preserved during camera scan', () => {
+      interface TestSpine {
+        id: string;
+        detectedTitle: string;
+        detectedAuthor: string;
+        reviewStatus: string;
+        isSelectedForBatch: boolean;
+        capturedCoverUrl?: string;
+        coverEvidence?: { visualQualityStatus: string; source: string };
+      }
+
       const session = {
         sessionId: 'session-12345',
         spines: [
@@ -110,7 +120,7 @@ describe('Three Actionable Cover Flows End-To-End Suite', () => {
             reviewStatus: 'ready_to_add',
             isSelectedForBatch: true,
           },
-        ],
+        ] as TestSpine[],
       };
 
       // Camera scan capture completes
@@ -162,10 +172,10 @@ describe('Three Actionable Cover Flows End-To-End Suite', () => {
     it('2. User-uploaded cover receives visualQualityStatus front_cover and passes cover gate', () => {
       const uploadUrl = 'https://xysuysrxtogicwixjrqz.supabase.co/storage/v1/object/public/book-covers/user_upload_123.jpg';
       const candidate: BookshelfCandidate = {
-        title: 'The Prisoner of Zenda', subtitle: null, description: null, publishedDate: null, isbn10: null, isbn13: null, editionKey: null, publisher: 'Pub', publicationYear: 2020, language: 'en', authors: ['Anthony Hope'], provider: 'user_upload', providerId: 'upload_123', matchType: 'probable_edition', coverUrl: uploadUrl, score: 100, sourceUrl: null, confidence: 'high', matchReasons: ['User uploaded front cover']
+        title: 'The Prisoner of Zenda', subtitle: null, description: null, publishedDate: null, isbn10: null, isbn13: null, editionKey: null, publisher: 'Pub', publicationYear: 2020, language: 'en', authors: ['Anthony Hope'], provider: 'manual', providerId: 'upload_123', matchType: 'probable_edition', coverUrl: uploadUrl, score: 100, sourceUrl: null, confidence: 'high', matchReasons: ['User uploaded front cover']
       };
 
-      const result = validateCandidateCover(candidate, { visualQualityStatus: 'user_confirmed', source: 'user_upload' }, 'The Prisoner of Zenda');
+      const result = validateCandidateCover(candidate, uploadUrl, 'The Prisoner of Zenda');
       expect(result.isValid).toBe(true);
       expect(result.evidence?.visualQualityStatus).toBe('front_cover');
     });
