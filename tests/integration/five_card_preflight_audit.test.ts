@@ -52,9 +52,9 @@ describe('5-Card Production Preflight Read-Only Audit', () => {
       },
       {
         index: 5,
-        title: "God's Particle: The Secret of the Divine System",
-        author: 'Divine Science',
-        visibleText: "God's Particle: The Secret of the Divine System",
+        title: "Tanrı Parçacığının Sırrı: Tanrısal Sistem",
+        author: 'Özer Uçuran Çiller',
+        visibleText: "God's Particle: The Secret of the Divine System Özer Uçuran Çiller",
         isbn: null,
       },
     ];

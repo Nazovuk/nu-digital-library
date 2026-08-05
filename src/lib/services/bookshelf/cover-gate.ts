@@ -144,14 +144,21 @@ export function evaluateVisualQuality(
  */
 export function validateCandidateCover(
   selectedCandidate: BookshelfCandidate | null,
-  userCoverUrl?: string | null,
+  userCoverUrl?: string | null | { url: string; imageMeta?: { width?: number; height?: number; isMonochromePageScan?: boolean; blankSpaceRatio?: number } },
   targetTitle?: string,
   targetAuthor?: string
 ): CoverValidationResult {
-  // 1. User uploaded/captured cover takes top priority if valid
-  if (userCoverUrl && isValidLibraryCoverUrl(userCoverUrl)) {
+  // Extract user upload URL and optional metadata
+  const userUrlStr = typeof userCoverUrl === 'object' && userCoverUrl !== null ? userCoverUrl.url : userCoverUrl;
+  const userMeta = typeof userCoverUrl === 'object' && userCoverUrl !== null ? userCoverUrl.imageMeta : undefined;
+
+  // 1. User uploaded/captured cover evaluation
+  if (userUrlStr && isValidLibraryCoverUrl(userUrlStr)) {
+    const visualEval = evaluateVisualQuality(userUrlStr, userMeta);
+    const isVisualValid = visualEval.visualQualityStatus === 'front_cover' || visualEval.visualQualityStatus === 'likely_front_cover';
+
     const evidence: ValidatedCoverEvidence = {
-      url: userCoverUrl,
+      url: userUrlStr,
       provider: 'user_upload',
       providerRecordId: `upload_${crypto.randomUUID().slice(0, 8)}`,
       matchedTitle: targetTitle || 'User Upload',
@@ -159,14 +166,26 @@ export function validateCandidateCover(
       titleAgreement: 100,
       authorAgreement: 100,
       identityStatus: 'user_confirmed',
-      visualQualityStatus: 'front_cover',
-      width: 600,
-      height: 900,
-      aspectRatio: 0.67,
+      visualQualityStatus: visualEval.visualQualityStatus,
+      width: visualEval.width,
+      height: visualEval.height,
+      aspectRatio: visualEval.aspectRatio,
+      rejectionReason: visualEval.rejectionReason,
     };
+
+    if (!isVisualValid) {
+      return {
+        isValid: false,
+        coverUrl: userUrlStr,
+        source: 'user_upload',
+        evidence,
+        error: visualEval.rejectionReason || `User upload failed visual quality checks (${visualEval.visualQualityStatus})`,
+      };
+    }
+
     return {
       isValid: true,
-      coverUrl: userCoverUrl,
+      coverUrl: userUrlStr,
       source: 'user_upload',
       evidence,
     };

@@ -120,4 +120,34 @@ describe('Bookshelf Strict Cover Gate Test Suite', () => {
 
     expect(summary.confirmedBooks[0].candidateCoverUrl).toBeNull();
   });
+
+  it('5. User upload cover validation strictly enforces generic visual quality standards', () => {
+    // 1. Interior page upload rejected
+    const interiorPageUpload = {
+      url: 'https://covers.openlibrary.org/b/id/5428682-L.jpg',
+      imageMeta: { width: 400, height: 588, isMonochromePageScan: true, blankSpaceRatio: 0.72 },
+    };
+    const resInterior = validateCandidateCover(null, interiorPageUpload, 'Gölgede Kalan İzler');
+    expect(resInterior.isValid).toBe(false);
+    expect(resInterior.evidence?.visualQualityStatus).toBe('interior_page');
+    expect(resInterior.error).toContain('Interior page scan detected');
+
+    // 2. Generic placeholder upload rejected
+    const placeholderUpload = 'https://example.com/images/blank_cover_placeholder.png';
+    const resPlaceholder = validateCandidateCover(null, placeholderUpload, 'Some Title');
+    expect(resPlaceholder.isValid).toBe(false);
+    expect(resPlaceholder.evidence?.visualQualityStatus).toBe('placeholder');
+
+    // 3. Document page scan URL rejected
+    const pageScanUrl = 'https://example.com/books/title_page.jpg?page=1';
+    const resPage = validateCandidateCover(null, pageScanUrl, 'Title Page Book');
+    expect(resPage.isValid).toBe(false);
+    expect(resPage.evidence?.visualQualityStatus).toBe('interior_page');
+
+    // 4. Valid front cover upload accepted
+    const validFrontUpload = 'https://supabase.co/storage/v1/object/public/book-covers/valid_front.jpg';
+    const resValidFront = validateCandidateCover(null, validFrontUpload, 'Valid Book');
+    expect(resValidFront.isValid).toBe(true);
+    expect(resValidFront.evidence?.visualQualityStatus).toBe('front_cover');
+  });
 });
