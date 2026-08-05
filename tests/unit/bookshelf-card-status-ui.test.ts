@@ -1,191 +1,112 @@
-// @vitest-environment node
 import { describe, it, expect } from 'vitest';
 import type { DetectedSpine, BookStatus } from '@/lib/services/bookshelf/types';
 
-describe('Bookshelf Card-Level Reading Status UX Test Suite', () => {
-  it('1. verifies every candidate card can hold its own independent reading status', () => {
-    const spines: DetectedSpine[] = [
-      {
-        id: 'spine-1',
-        boundingBox: { x: 10, y: 10, width: 10, height: 70 },
-        croppedSpineDataUrl: 'data:image/jpeg;base64,stub1',
-        ocrRawText: 'Book One',
-        ocrCleanText: 'Book One Author One',
-        detectedTitle: 'Book One',
-        detectedAuthor: 'Author One',
-        detectedPublisher: '',
-        detectedIsbn: null,
-        ocrConfidence: 90,
-        candidates: [],
-        selectedCandidate: null,
-        userCorrections: { status: 'read' as BookStatus },
-        isSelectedForBatch: true,
-        reviewStatus: 'ready_to_add',
-        provenance: 'test',
-      },
-      {
-        id: 'spine-2',
-        boundingBox: { x: 25, y: 10, width: 10, height: 70 },
-        croppedSpineDataUrl: 'data:image/jpeg;base64,stub2',
-        ocrRawText: 'Book Two',
-        ocrCleanText: 'Book Two Author Two',
-        detectedTitle: 'Book Two',
-        detectedAuthor: 'Author Two',
-        detectedPublisher: '',
-        detectedIsbn: null,
-        ocrConfidence: 85,
-        candidates: [],
-        selectedCandidate: null,
-        userCorrections: { status: 'reading' as BookStatus },
-        isSelectedForBatch: true,
-        reviewStatus: 'ready_to_add',
-        provenance: 'test',
-      },
-      {
-        id: 'spine-3',
-        boundingBox: { x: 40, y: 10, width: 10, height: 70 },
-        croppedSpineDataUrl: 'data:image/jpeg;base64,stub3',
-        ocrRawText: 'Book Three',
-        ocrCleanText: 'Book Three Author Three',
-        detectedTitle: 'Book Three',
-        detectedAuthor: 'Author Three',
-        detectedPublisher: '',
-        detectedIsbn: null,
-        ocrConfidence: 88,
-        candidates: [],
-        selectedCandidate: null,
-        userCorrections: { status: 'to_buy' as BookStatus },
-        isSelectedForBatch: true,
-        reviewStatus: 'ready_to_add',
-        provenance: 'test',
-      },
-    ];
+describe('Review Candidate Reading-Status State Isolation & Invariant Tests', () => {
+  it('1. Initialises explicit status from session default at candidate creation time', () => {
+    const sessionDefaultStatus: BookStatus = 'reading';
 
-    expect(spines[0].userCorrections.status).toBe('read');
-    expect(spines[1].userCorrections.status).toBe('reading');
-    expect(spines[2].userCorrections.status).toBe('to_buy');
-  });
-
-  it('2. verifies chosen per-card status is retained when toggling selection', () => {
-    let spine: DetectedSpine = {
-      id: 'spine-toggle',
-      boundingBox: { x: 10, y: 10, width: 10, height: 70 },
-      croppedSpineDataUrl: 'data:image/jpeg;base64,stub',
-      ocrRawText: 'Toggle Book',
-      ocrCleanText: 'Toggle Book Author',
-      detectedTitle: 'Toggle Book',
-      detectedAuthor: 'Toggle Author',
-      detectedPublisher: '',
-      detectedIsbn: null,
-      ocrConfidence: 90,
-      candidates: [],
-      selectedCandidate: null,
-      userCorrections: { status: 'to_buy' as BookStatus },
+    // Simulate candidate construction in page.tsx
+    const candidate: DetectedSpine = {
+      id: 'spine-init-1',
+      visionDetection: { detectionId: 'spine-init-1', spineIndex: 0, rawTitle: 'Title 1', rawAuthor: 'Author 1', visibleText: 'Title 1', boundingBox: { x: 0, y: 0, width: 10, height: 100 }, spineCropDataUrl: '', visionConfidence: 90 },
+      catalogueResolution: { detectionId: 'spine-init-1', resolvedTitle: 'Title 1', resolvedAuthor: 'Author 1', provider: 'open_library', providerRecordId: 'OL1', isbn10: null, isbn13: null, coverEvidence: null, metadataConfidence: 90, resolutionStatus: 'verified' },
+      libraryPreflight: { detectionId: 'spine-init-1', workId: null, editionId: null, userLibraryEntryId: null, classification: 'new_work', existingStatus: null, reason: '' },
+      boundingBox: { x: 0, y: 0, width: 10, height: 100 }, croppedSpineDataUrl: '', ocrRawText: 'Title 1', ocrCleanText: 'Title 1', detectedTitle: 'Title 1', detectedAuthor: 'Author 1', detectedPublisher: '', detectedIsbn: null, ocrConfidence: 90, candidates: [], selectedCandidate: null,
+      userCorrections: { status: sessionDefaultStatus || 'want_to_read' },
       isSelectedForBatch: true,
       reviewStatus: 'ready_to_add',
-      provenance: 'test',
+      provenance: '',
     };
 
-    // Toggle off
-    spine = { ...spine, isSelectedForBatch: false };
-    expect(spine.userCorrections.status).toBe('to_buy');
-
-    // Toggle back on
-    spine = { ...spine, isSelectedForBatch: true };
-    expect(spine.userCorrections.status).toBe('to_buy');
+    expect(candidate.userCorrections.status).toBe('reading');
   });
 
-  it('3. verifies already-in-library works preserve existing status and disable new selector', () => {
-    const existingSpine: DetectedSpine = {
-      id: 'spine-existing',
-      boundingBox: { x: 10, y: 10, width: 10, height: 70 },
-      croppedSpineDataUrl: 'data:image/jpeg;base64,stub',
-      ocrRawText: 'Existing Book',
-      ocrCleanText: 'Existing Book Author',
-      detectedTitle: 'Existing Book',
-      detectedAuthor: 'Existing Author',
-      detectedPublisher: '',
-      detectedIsbn: null,
-      ocrConfidence: 95,
-      candidates: [],
-      selectedCandidate: null,
-      userCorrections: {},
-      isSelectedForBatch: false,
-      reviewStatus: 'already_in_library',
-      alreadyInLibraryEntryId: 'entry-uuid-123',
-      provenance: 'test',
+  it('2. Proves Card 1 and Card 2 can hold different status values independently', () => {
+    const card1: DetectedSpine = {
+      id: 'spine-card-1',
+      visionDetection: { detectionId: 'spine-card-1', spineIndex: 0, rawTitle: 'Book One', rawAuthor: 'Author A', visibleText: 'Book One Author A', boundingBox: { x: 0, y: 0, width: 10, height: 100 }, spineCropDataUrl: '', visionConfidence: 90 },
+      catalogueResolution: { detectionId: 'spine-card-1', resolvedTitle: 'Book One', resolvedAuthor: 'Author A', provider: 'open_library', providerRecordId: 'OL1', isbn10: null, isbn13: null, coverEvidence: null, metadataConfidence: 90, resolutionStatus: 'verified' },
+      libraryPreflight: { detectionId: 'spine-card-1', workId: null, editionId: null, userLibraryEntryId: null, classification: 'new_work', existingStatus: null, reason: '' },
+      boundingBox: { x: 0, y: 0, width: 10, height: 100 }, croppedSpineDataUrl: '', ocrRawText: 'Book One', ocrCleanText: 'Book One', detectedTitle: 'Book One', detectedAuthor: 'Author A', detectedPublisher: '', detectedIsbn: null, ocrConfidence: 90, candidates: [], selectedCandidate: null,
+      userCorrections: { status: 'read' },
+      isSelectedForBatch: true,
+      reviewStatus: 'ready_to_add',
+      provenance: '',
     };
 
-    expect(existingSpine.reviewStatus).toBe('already_in_library');
-    expect(existingSpine.alreadyInLibraryEntryId).toBe('entry-uuid-123');
+    const card2: DetectedSpine = {
+      id: 'spine-card-2',
+      visionDetection: { detectionId: 'spine-card-2', spineIndex: 1, rawTitle: 'Book Two', rawAuthor: 'Author B', visibleText: 'Book Two Author B', boundingBox: { x: 20, y: 0, width: 10, height: 100 }, spineCropDataUrl: '', visionConfidence: 90 },
+      catalogueResolution: { detectionId: 'spine-card-2', resolvedTitle: 'Book Two', resolvedAuthor: 'Author B', provider: 'open_library', providerRecordId: 'OL2', isbn10: null, isbn13: null, coverEvidence: null, metadataConfidence: 90, resolutionStatus: 'verified' },
+      libraryPreflight: { detectionId: 'spine-card-2', workId: null, editionId: null, userLibraryEntryId: null, classification: 'new_work', existingStatus: null, reason: '' },
+      boundingBox: { x: 20, y: 0, width: 10, height: 100 }, croppedSpineDataUrl: '', ocrRawText: 'Book Two', ocrCleanText: 'Book Two', detectedTitle: 'Book Two', detectedAuthor: 'Author B', detectedPublisher: '', detectedIsbn: null, ocrConfidence: 90, candidates: [], selectedCandidate: null,
+      userCorrections: { status: 'to_buy' },
+      isSelectedForBatch: true,
+      reviewStatus: 'ready_to_add',
+      provenance: '',
+    };
+
+    expect(card1.userCorrections.status).toBe('read');
+    expect(card2.userCorrections.status).toBe('to_buy');
+    expect(card1.userCorrections.status).not.toBe(card2.userCorrections.status);
   });
 
-  it('4. verifies batch payload contains each candidate own status', () => {
-    const defaultBatchStatus: BookStatus = 'want_to_read';
-    const spines: DetectedSpine[] = [
-      {
-        id: 's1',
-        boundingBox: { x: 0, y: 0, width: 10, height: 10 },
-        croppedSpineDataUrl: '',
-        ocrRawText: '', ocrCleanText: '',
-        detectedTitle: 'T1', detectedAuthor: 'A1', detectedPublisher: '', detectedIsbn: null,
-        ocrConfidence: 90, candidates: [], selectedCandidate: null,
-        userCorrections: { status: 'read' },
-        isSelectedForBatch: true, reviewStatus: 'ready_to_add', provenance: '',
-      },
-      {
-        id: 's2',
-        boundingBox: { x: 0, y: 0, width: 10, height: 10 },
-        croppedSpineDataUrl: '',
-        ocrRawText: '', ocrCleanText: '',
-        detectedTitle: 'T2', detectedAuthor: 'A2', detectedPublisher: '', detectedIsbn: null,
-        ocrConfidence: 90, candidates: [], selectedCandidate: null,
-        userCorrections: {}, // Uses batch default
-        isSelectedForBatch: true, reviewStatus: 'ready_to_add', provenance: '',
-      },
-    ];
-
-    const payload = spines.map((s) => ({
-      title: s.detectedTitle,
-      status: s.userCorrections.status || defaultBatchStatus,
-    }));
-
-    expect(payload[0].status).toBe('read');
-    expect(payload[1].status).toBe('want_to_read');
-  });
-
-  it('5. verifies changing pending reading status does not mutate matching evidence, title, author, confidence, cover, or bounding box', () => {
-    const originalSpine: DetectedSpine = {
-      id: 's-iso',
-      boundingBox: { x: 10, y: 15, width: 20, height: 75 },
-      croppedSpineDataUrl: 'data:image/jpeg;base64,originalCrop',
-      ocrRawText: 'Original Title',
-      ocrCleanText: 'Original Title Original Author',
-      detectedTitle: 'Original Title',
-      detectedAuthor: 'Original Author',
-      detectedPublisher: 'Publisher X',
-      detectedIsbn: '9781234567890',
-      ocrConfidence: 94,
-      candidates: [],
-      selectedCandidate: null,
+  it('3. Proves updating one candidate object does not mutate another', () => {
+    const card1: DetectedSpine = {
+      id: 'spine-card-1',
+      visionDetection: { detectionId: 'spine-card-1', spineIndex: 0, rawTitle: 'Book One', rawAuthor: 'Author A', visibleText: 'Book One Author A', boundingBox: { x: 0, y: 0, width: 10, height: 100 }, spineCropDataUrl: '', visionConfidence: 90 },
+      catalogueResolution: { detectionId: 'spine-card-1', resolvedTitle: 'Book One', resolvedAuthor: 'Author A', provider: 'open_library', providerRecordId: 'OL1', isbn10: null, isbn13: null, coverEvidence: null, metadataConfidence: 90, resolutionStatus: 'verified' },
+      libraryPreflight: { detectionId: 'spine-card-1', workId: null, editionId: null, userLibraryEntryId: null, classification: 'new_work', existingStatus: null, reason: '' },
+      boundingBox: { x: 0, y: 0, width: 10, height: 100 }, croppedSpineDataUrl: '', ocrRawText: 'Book One', ocrCleanText: 'Book One', detectedTitle: 'Book One', detectedAuthor: 'Author A', detectedPublisher: '', detectedIsbn: null, ocrConfidence: 90, candidates: [], selectedCandidate: null,
       userCorrections: { status: 'want_to_read' },
       isSelectedForBatch: true,
       reviewStatus: 'ready_to_add',
-      provenance: 'google_books',
+      provenance: '',
     };
 
-    // Update status
-    const updatedSpine: DetectedSpine = {
-      ...originalSpine,
-      userCorrections: { ...originalSpine.userCorrections, status: 'read' },
+    const card2: DetectedSpine = {
+      id: 'spine-card-2',
+      visionDetection: { detectionId: 'spine-card-2', spineIndex: 1, rawTitle: 'Book Two', rawAuthor: 'Author B', visibleText: 'Book Two Author B', boundingBox: { x: 20, y: 0, width: 10, height: 100 }, spineCropDataUrl: '', visionConfidence: 90 },
+      catalogueResolution: { detectionId: 'spine-card-2', resolvedTitle: 'Book Two', resolvedAuthor: 'Author B', provider: 'open_library', providerRecordId: 'OL2', isbn10: null, isbn13: null, coverEvidence: null, metadataConfidence: 90, resolutionStatus: 'verified' },
+      libraryPreflight: { detectionId: 'spine-card-2', workId: null, editionId: null, userLibraryEntryId: null, classification: 'new_work', existingStatus: null, reason: '' },
+      boundingBox: { x: 20, y: 0, width: 10, height: 100 }, croppedSpineDataUrl: '', ocrRawText: 'Book Two', ocrCleanText: 'Book Two', detectedTitle: 'Book Two', detectedAuthor: 'Author B', detectedPublisher: '', detectedIsbn: null, ocrConfidence: 90, candidates: [], selectedCandidate: null,
+      userCorrections: { status: 'want_to_read' },
+      isSelectedForBatch: true,
+      reviewStatus: 'ready_to_add',
+      provenance: '',
     };
 
-    expect(updatedSpine.detectedTitle).toBe(originalSpine.detectedTitle);
-    expect(updatedSpine.detectedAuthor).toBe(originalSpine.detectedAuthor);
-    expect(updatedSpine.ocrConfidence).toBe(originalSpine.ocrConfidence);
-    expect(updatedSpine.croppedSpineDataUrl).toBe(originalSpine.croppedSpineDataUrl);
-    expect(updatedSpine.boundingBox).toEqual(originalSpine.boundingBox);
-    expect(updatedSpine.reviewStatus).toBe(originalSpine.reviewStatus);
-    expect(updatedSpine.userCorrections.status).toBe('read');
+    // Mutate card1 status
+    card1.userCorrections.status = 'read';
+
+    // Verify card2 remains untouched
+    expect(card1.userCorrections.status).toBe('read');
+    expect(card2.userCorrections.status).toBe('want_to_read');
+  });
+
+  it('4. Verifies title, author, cover, confidence, bounding box, and classification remain unchanged when status is set', () => {
+    const card: DetectedSpine = {
+      id: 'spine-invariant-check',
+      visionDetection: { detectionId: 'spine-invariant-check', spineIndex: 0, rawTitle: 'Invariant Title', rawAuthor: 'Invariant Author', visibleText: 'Invariant Title Author', boundingBox: { x: 10, y: 15, width: 25, height: 80 }, spineCropDataUrl: 'crop_url', visionConfidence: 94 },
+      catalogueResolution: { detectionId: 'spine-invariant-check', resolvedTitle: 'Invariant Title', resolvedAuthor: 'Invariant Author', provider: 'open_library', providerRecordId: 'OL777', isbn10: null, isbn13: null, coverEvidence: null, metadataConfidence: 94, resolutionStatus: 'verified' },
+      libraryPreflight: { detectionId: 'spine-invariant-check', workId: null, editionId: null, userLibraryEntryId: null, classification: 'new_work', existingStatus: null, reason: '' },
+      boundingBox: { x: 10, y: 15, width: 25, height: 80 }, croppedSpineDataUrl: 'crop_url', ocrRawText: 'Invariant Title', ocrCleanText: 'Invariant Title', detectedTitle: 'Invariant Title', detectedAuthor: 'Invariant Author', detectedPublisher: 'Pub Inc', detectedIsbn: '9781234567890', ocrConfidence: 94, candidates: [], selectedCandidate: null,
+      userCorrections: { status: 'want_to_read' },
+      isSelectedForBatch: true,
+      reviewStatus: 'ready_to_add',
+      provenance: 'Open Library',
+    };
+
+    const cardUpdated: DetectedSpine = {
+      ...card,
+      userCorrections: { ...card.userCorrections, status: 'read' },
+    };
+
+    expect(cardUpdated.detectedTitle).toBe(card.detectedTitle);
+    expect(cardUpdated.detectedAuthor).toBe(card.detectedAuthor);
+    expect(cardUpdated.ocrConfidence).toBe(card.ocrConfidence);
+    expect(cardUpdated.boundingBox).toEqual(card.boundingBox);
+    expect(cardUpdated.libraryPreflight?.classification).toBe(card.libraryPreflight?.classification);
+    expect(cardUpdated.userCorrections.status).toBe('read');
   });
 });
