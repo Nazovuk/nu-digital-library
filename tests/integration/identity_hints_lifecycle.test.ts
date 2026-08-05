@@ -8,6 +8,11 @@ import { describe, it, expect, beforeAll } from 'vitest';
 import { createAdminClient } from '@/lib/supabase/admin';
 
 describe('Scan Identity Hints & Author-Conflict Protection Integration Test', () => {
+  if (!process.env.SUPABASE_SERVICE_ROLE_KEY || !process.env.NEXT_PUBLIC_SUPABASE_URL) {
+    it.skip('skipping integration test in CI without Supabase credentials', () => {});
+    return;
+  }
+
   if (process.env.NEXT_PUBLIC_SUPABASE_URL?.includes('supabase.co')) {
     it('fails when attempting to run mutating integration tests against live production Supabase', () => {
       expect(() => {
