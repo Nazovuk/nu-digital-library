@@ -138,12 +138,16 @@ export default function BarcodeScanPage() {
     hints.set(DecodeHintType.POSSIBLE_FORMATS, [
       BarcodeFormat.EAN_13,
       BarcodeFormat.UPC_A,
+      BarcodeFormat.UPC_E,
       BarcodeFormat.EAN_8,
       BarcodeFormat.CODE_128,
       BarcodeFormat.CODE_39,
       BarcodeFormat.ITF,
       BarcodeFormat.QR_CODE,
       BarcodeFormat.DATA_MATRIX,
+      BarcodeFormat.CODABAR,
+      BarcodeFormat.PDF_417,
+      BarcodeFormat.AZTEC,
     ]);
     readerRef.current = new BrowserMultiFormatReader(hints);
 
@@ -199,14 +203,14 @@ export default function BarcodeScanPage() {
         const res = await lookupIsbnAction(parsed.isbn13);
         setIsLookingUp(false);
 
-        if (!res.success || res.candidates.length === 0) {
+        if (!res.success || res.results.length === 0) {
           setStatusNotice(`Barcode read (${parsed.isbn13}), but no matching catalog record was found.`);
           setUnsupportedCode(parsed);
           isProcessingRef.current = false;
           return;
         }
 
-        setActiveCandidate(res.candidates[0]);
+        setActiveCandidate(res.results[0].providerCandidate);
       } catch (err: unknown) {
         setIsLookingUp(false);
         const msg = err instanceof Error ? err.message : dict.addBook.errorMessage;
@@ -217,20 +221,20 @@ export default function BarcodeScanPage() {
       return;
     }
 
-    if ((parsed.kind === 'amazon_url' || parsed.kind === 'book_url') && parsed.isbn13) {
+    if ((parsed.kind === 'url' || parsed.kind === 'text') && parsed.extractedIsbn) {
       setIsLookingUp(true);
       try {
-        const res = await lookupIsbnAction(parsed.isbn13);
+        const res = await lookupIsbnAction(parsed.extractedIsbn);
         setIsLookingUp(false);
 
-        if (!res.success || res.candidates.length === 0) {
-          setStatusNotice(`Book URL read, but no matching catalog record was found for ISBN ${parsed.isbn13}.`);
+        if (!res.success || res.results.length === 0) {
+          setStatusNotice(`Code read, but no matching catalog record was found for ISBN ${parsed.extractedIsbn}.`);
           setUnsupportedCode(parsed);
           isProcessingRef.current = false;
           return;
         }
 
-        setActiveCandidate(res.candidates[0]);
+        setActiveCandidate(res.results[0].providerCandidate);
       } catch (err: unknown) {
         setIsLookingUp(false);
         const msg = err instanceof Error ? err.message : dict.addBook.errorMessage;
@@ -241,7 +245,7 @@ export default function BarcodeScanPage() {
       return;
     }
 
-    // Handle non-ISBN consumer GTIN or Amazon/QR code without ISBN
+    // Handle non-book consumer product codes or non-ISBN text/QR codes
     setUnsupportedCode(parsed);
     isProcessingRef.current = false;
   };

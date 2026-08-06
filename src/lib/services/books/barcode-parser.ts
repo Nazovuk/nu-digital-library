@@ -1,17 +1,19 @@
 /**
  * Decoded Barcode & QR Code Interpretation Engine — NU Digital Library
- * Handles multi-format decoding (EAN-13, UPC-A, EAN-8, Code 128, Code 39, ITF, QR Code, Data Matrix),
- * parses ISBNs, Amazon URLs/ASINs, Book URLs, consumer GTINs, and filters out EAN-5 price supplements.
+ * Handles multi-format decoding (EAN-13, EAN-8, UPC-A, UPC-E, Code 128, Code 39, ITF, QR Code, Data Matrix, Codabar, PDF417, Aztec),
+ * parses ISBNs, QR URLs, QR text, consumer GTINs, and filters out EAN-5 price supplements.
  */
 
-import { normalizeIsbn } from './isbn';
+import { normalizeIsbn, convertIsbn13To10 } from './isbn';
 
 export type DecodedBookCode =
   | {
       kind: 'isbn';
       rawValue: string;
       isbn13: string;
-      sourceFormat: string;
+      isbn10?: string | null;
+      sourceFormat?: string;
+      symbology?: string;
     }
   | {
       kind: 'amazon_url';
@@ -19,23 +21,48 @@ export type DecodedBookCode =
       asin: string | null;
       isbn13: string | null;
       sourceFormat: 'qr_code' | string;
+      symbology?: string;
     }
   | {
       kind: 'book_url';
       rawValue: string;
       isbn13: string | null;
       sourceFormat: 'qr_code' | string;
+      symbology?: string;
+    }
+  | {
+      kind: 'url';
+      rawValue: string;
+      url: string;
+      extractedIsbn?: string | null;
+      symbology?: string;
+      sourceFormat?: string;
+    }
+  | {
+      kind: 'text';
+      rawValue: string;
+      extractedIsbn?: string | null;
+      symbology?: string;
+      sourceFormat?: string;
     }
   | {
       kind: 'unsupported_gtin';
       rawValue: string;
       gtin: string;
-      sourceFormat: string;
+      sourceFormat?: string;
+      symbology?: string;
+    }
+  | {
+      kind: 'unsupported_product_code';
+      rawValue: string;
+      symbology?: string;
+      sourceFormat?: string;
     }
   | {
       kind: 'unknown';
       rawValue: string;
-      sourceFormat: string;
+      sourceFormat?: string;
+      symbology?: string;
     };
 
 /**
@@ -89,24 +116,27 @@ export function extractAmazonAsin(urlText: string): string | null {
  */
 export function parseDecodedBarcode(rawValue: string, sourceFormat = 'EAN_13'): DecodedBookCode {
   if (!rawValue || !rawValue.trim()) {
-    return { kind: 'unknown', rawValue: '', sourceFormat };
+    return { kind: 'unknown', rawValue: '', sourceFormat, symbology: sourceFormat };
   }
 
   const clean = rawValue.trim();
 
   // 1. Ignore standalone 5-digit EAN-5 price supplement barcodes (e.g. 90000, 51999)
   if (/^\d{5}$/.test(clean)) {
-    return { kind: 'unknown', rawValue: clean, sourceFormat };
+    return { kind: 'unknown', rawValue: clean, sourceFormat, symbology: sourceFormat };
   }
 
   // 2. Direct ISBN Check
   const directIsbn = normalizeIsbn(clean);
   if (directIsbn.isValid && directIsbn.canonicalIsbn13) {
+    const isbn10 = convertIsbn13To10(directIsbn.canonicalIsbn13);
     return {
       kind: 'isbn',
       rawValue: clean,
       isbn13: directIsbn.canonicalIsbn13,
+      isbn10,
       sourceFormat,
+      symbology: sourceFormat,
     };
   }
 
@@ -114,9 +144,8 @@ export function parseDecodedBarcode(rawValue: string, sourceFormat = 'EAN_13'): 
   const isUrl = /^https?:\/\//i.test(clean) || clean.includes('amazon.') || clean.includes('openlibrary.');
 
   if (isUrl) {
-    // Safety check: Restrict maximum URL length to prevent QR payload flooding
     if (clean.length > 2048) {
-      return { kind: 'unknown', rawValue: clean.slice(0, 100) + '...', sourceFormat };
+      return { kind: 'unknown', rawValue: clean.slice(0, 100) + '...', sourceFormat, symbology: sourceFormat };
     }
 
     const isAmazon = /amazon\.[a-z.]+/i.test(clean);
@@ -130,6 +159,7 @@ export function parseDecodedBarcode(rawValue: string, sourceFormat = 'EAN_13'): 
         asin: extractedAsin,
         isbn13: extractedIsbn,
         sourceFormat: 'qr_code',
+        symbology: sourceFormat,
       };
     }
 
@@ -139,17 +169,31 @@ export function parseDecodedBarcode(rawValue: string, sourceFormat = 'EAN_13'): 
         rawValue: clean,
         isbn13: extractedIsbn,
         sourceFormat: 'qr_code',
+        symbology: sourceFormat,
       };
     }
   }
 
-  // 4. Non-Book GTIN / UPC check (e.g., EAN-13 consumer products starting with 400, 500, etc.)
+  // 4. Free-form Text / QR Content Parsing
+  const extractedIsbnFromText = extractIsbnFromText(clean);
+  if (extractedIsbnFromText) {
+    return {
+      kind: 'text',
+      rawValue: clean,
+      extractedIsbn: extractedIsbnFromText,
+      sourceFormat,
+      symbology: sourceFormat,
+    };
+  }
+
+  // 5. Non-Book GTIN / UPC check (e.g. EAN-13/EAN-8 consumer products starting with non-book prefixes)
   if (/^\d{8,14}$/.test(clean)) {
     return {
       kind: 'unsupported_gtin',
       rawValue: clean,
       gtin: clean,
       sourceFormat,
+      symbology: sourceFormat,
     };
   }
 
@@ -157,5 +201,6 @@ export function parseDecodedBarcode(rawValue: string, sourceFormat = 'EAN_13'): 
     kind: 'unknown',
     rawValue: clean,
     sourceFormat,
+    symbology: sourceFormat,
   };
 }

@@ -198,7 +198,6 @@ function CoverScanForm() {
         const res = await identifyBookFromCoverAction({
           title: detectedTitle,
           author: detectedAuthor,
-          ocrConfidence: ocrConfidenceScore,
         });
         setIsSearching(false);
 

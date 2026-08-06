@@ -53,6 +53,9 @@ export type IdentifiedBookSelection = {
   providerId?: string;
   selectedIsbn?: string | null;
   status: 'read' | 'reading' | 'want_to_read' | 'to_buy';
+  readingStatus?: 'read' | 'reading' | 'want_to_read' | 'to_buy';
+  readAt?: string | null;
+  candidate?: BookCandidate;
   userCapturedCoverPath?: string | null;
   candidateCoverUrl?: string | null;
   overrideTitle?: string | null;
@@ -97,6 +100,8 @@ export type SingleCoverVisualAnalysis = {
   author: string | null;
   translator: string | null;
   publisher: string | null;
+  language?: string | null;
+  isFrontCover?: boolean | null;
   visibleText: string[];
   confidence: number;
 };
