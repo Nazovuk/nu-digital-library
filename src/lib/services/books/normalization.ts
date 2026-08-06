@@ -330,16 +330,58 @@ export function normalizeOpenLibraryBook(doc: Record<string, unknown>, searchIsb
  * 4. work_level
  * 5. manual
  */
-export function rankAndDeduplicateCandidates(candidates: BookCandidate[]): BookCandidate[] {
-  const map = new Map<string, BookCandidate>();
-
+export function calculateCandidateRankScore(item: BookCandidate, query?: string): number {
   const matchTypePriority: Record<MatchType, number> = {
-    exact_isbn: 5,
-    exact_provider_edition: 4,
-    probable_edition: 3,
-    work_level: 2,
-    manual: 1,
+    exact_isbn: 100,
+    exact_provider_edition: 80,
+    probable_edition: 60,
+    work_level: 40,
+    manual: 20,
   };
+
+  let score = matchTypePriority[item.matchType] || 20;
+
+  if (item.coverUrl) score += 5;
+
+  const titleLower = (item.title || '').toLowerCase();
+  const subtitleLower = (item.subtitle || '').toLowerCase();
+  const fullText = `${titleLower} ${subtitleLower}`;
+
+  // Derivative penalties (SparkNotes, Summaries, Study Guides, Graphic Novels, Adaptations)
+  if (
+    fullText.includes('sparknotes') ||
+    fullText.includes('cliffsnotes') ||
+    fullText.includes('study guide') ||
+    fullText.includes('summary of') ||
+    fullText.includes('book notes') ||
+    fullText.includes('analysis of') ||
+    fullText.includes('companion to')
+  ) {
+    score -= 150; // Massively penalize study guides / summaries
+  } else if (
+    fullText.includes('graphic novel') ||
+    fullText.includes('adaptation') ||
+    fullText.includes('dramatization')
+  ) {
+    score -= 80; // Penalize adaptations relative to original novel
+  }
+
+  if (query) {
+    const normQuery = normalizeTurkishText(query);
+    const normTitle = normalizeTurkishText(item.title);
+    if (normTitle === normQuery) {
+      score += 30; // Exact title match bonus
+    }
+  }
+
+  return score;
+}
+
+/**
+ * Deduplicates and ranks candidates using weighted derivative-aware candidate scoring.
+ */
+export function rankAndDeduplicateCandidates(candidates: BookCandidate[], query?: string): BookCandidate[] {
+  const map = new Map<string, BookCandidate>();
 
   for (const item of candidates) {
     const key = item.isbn13 || item.isbn10 || `${normalizeTurkishText(item.title)}::${normalizeTurkishText(item.authors[0] || '')}`;
@@ -348,8 +390,8 @@ export function rankAndDeduplicateCandidates(candidates: BookCandidate[]): BookC
       map.set(key, item);
     } else {
       const existing = map.get(key)!;
-      const existingScore = matchTypePriority[existing.matchType] + (existing.coverUrl ? 0.5 : 0);
-      const itemScore = matchTypePriority[item.matchType] + (item.coverUrl ? 0.5 : 0);
+      const existingScore = calculateCandidateRankScore(existing, query);
+      const itemScore = calculateCandidateRankScore(item, query);
 
       if (itemScore > existingScore) {
         map.set(key, item);
@@ -360,8 +402,8 @@ export function rankAndDeduplicateCandidates(candidates: BookCandidate[]): BookC
   const result = Array.from(map.values());
 
   result.sort((a, b) => {
-    const scoreA = matchTypePriority[a.matchType] + (a.coverUrl ? 0.5 : 0);
-    const scoreB = matchTypePriority[b.matchType] + (b.coverUrl ? 0.5 : 0);
+    const scoreA = calculateCandidateRankScore(a, query);
+    const scoreB = calculateCandidateRankScore(b, query);
     return scoreB - scoreA;
   });
 

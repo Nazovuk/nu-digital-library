@@ -55,7 +55,6 @@ export type IdentifiedBookSelection = {
   status: 'read' | 'reading' | 'want_to_read' | 'to_buy';
   userCapturedCoverPath?: string | null;
   candidateCoverUrl?: string | null;
-  forceNoCover?: boolean;
   overrideTitle?: string | null;
   overrideAuthor?: string | null;
   matchType?: MatchType;
@@ -69,4 +68,26 @@ export type AddIdentifiedBookResult = {
   alreadyInLibrary?: boolean;
   coverImportFailed?: boolean;
   error?: string;
+};
+
+export type BarcodeResolutionContext = {
+  scannedIsbn13: string;
+  scannedIsbn10?: string | null;
+  resolvedWorkId?: string | null;
+  resolvedTitle?: string | null;
+  resolvedAuthor?: string | null;
+  source: 'barcode';
+  identityLocked: true;
+};
+
+export type BarcodeWorkFallbackResult = {
+  providerCandidate: BookCandidate;
+  lockedScannedIsbn13: string;
+  lockedScannedIsbn10?: string | null;
+  matchLevel:
+    | 'exact_edition'
+    | 'equivalent_isbn'
+    | 'exact_work_fallback'
+    | 'fuzzy_work_fallback';
+  requiresUserConfirmation: boolean;
 };

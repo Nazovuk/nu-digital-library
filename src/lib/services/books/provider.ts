@@ -1,20 +1,179 @@
-/**
- * Provider Orchestration & Server Cover Mirroring Service — NU Digital Library
- * Modular provider architecture: Internal Catalog -> Google Books -> Open Library -> Optional ISBNdb
- * Implements automatic 2nd-stage search fallback when exact ISBN lookup returns no candidates.
- */
-
 import { InternalCatalogProvider } from './internal-provider';
 import { lookupByIsbnGoogleBooks, searchGoogleBooks } from './google-books';
 import { lookupByIsbnOpenLibrary, searchOpenLibrary } from './open-library';
 import { IsbnDbProvider } from './isbndb-provider';
-import { rankAndDeduplicateCandidates } from './normalization';
+import { normalizeIsbn, convertIsbn13To10 } from './isbn';
+import { rankAndDeduplicateCandidates, normalizeTurkishText } from './normalization';
 import { downloadCoverImageSafely, type CoverDownloadErrorCode } from './ssrf-guard';
-import type { BookCandidate } from './types';
+import type { BookCandidate, BarcodeWorkFallbackResult } from './types';
 import type { SupabaseClient } from '@supabase/supabase-js';
 
 const internalProvider = new InternalCatalogProvider();
 const isbndbProvider = new IsbnDbProvider();
+
+/**
+ * Service Entry Point 1: resolveBarcodeEditionContext
+ * Purpose: Process barcode edition lookup and work fallback with locked barcode identity.
+ * Rules:
+ * - Barcode context required, locked ISBN retained.
+ * - Stage 1: Exact ISBN-13 lookup.
+ * - Stage 2: Equivalent ISBN-10 lookup.
+ * - Stage 3: Exact work fallback.
+ * - Stage 4: Fuzzy work fallback.
+ * - No standalone cover identification.
+ * - NO provider candidate ISBN mutation.
+ * - Physical edition creation uses scanned ISBN only.
+ */
+export async function resolveBarcodeEditionContext(
+  scannedIsbn13: string,
+  fallbackQuery?: { title?: string; author?: string }
+): Promise<BarcodeWorkFallbackResult[]> {
+  const norm = normalizeIsbn(scannedIsbn13);
+  if (!norm.isValid || !norm.canonicalIsbn13) {
+    return [];
+  }
+
+  const canonicalIsbn13 = norm.canonicalIsbn13;
+  const equivalentIsbn10 = norm.isbn10 || convertIsbn13To10(canonicalIsbn13);
+
+  // 1. Stage 1: Exact ISBN-13 Lookup
+  const exact13Candidates = await lookupBookByIsbn(canonicalIsbn13);
+  if (exact13Candidates.length > 0) {
+    return exact13Candidates.map((cand) => ({
+      providerCandidate: cand,
+      lockedScannedIsbn13: canonicalIsbn13,
+      lockedScannedIsbn10: equivalentIsbn10,
+      matchLevel: 'exact_edition',
+      requiresUserConfirmation: false,
+    }));
+  }
+
+  // 2. Stage 2: Equivalent ISBN-10 Lookup
+  if (equivalentIsbn10) {
+    const exact10Candidates = await lookupBookByIsbn(equivalentIsbn10);
+    if (exact10Candidates.length > 0) {
+      return exact10Candidates.map((cand) => ({
+        providerCandidate: cand,
+        lockedScannedIsbn13: canonicalIsbn13,
+        lockedScannedIsbn10: equivalentIsbn10,
+        matchLevel: 'equivalent_isbn',
+        requiresUserConfirmation: false,
+      }));
+    }
+  }
+
+  // 3. Stage 3 & Stage 4: Work Fallback (if fallbackQuery title is provided)
+  if (fallbackQuery && fallbackQuery.title && fallbackQuery.title.trim()) {
+    const searchQuery = `${fallbackQuery.title} ${fallbackQuery.author || ''}`.trim();
+    const fallbackCandidates = await searchBookCandidates(searchQuery);
+
+    if (fallbackCandidates.length > 0) {
+      const targetNormTitle = normalizeTurkishText(fallbackQuery.title);
+      return fallbackCandidates.map((cand) => {
+        const candNormTitle = normalizeTurkishText(cand.title);
+        const isExactWork = candNormTitle === targetNormTitle || candNormTitle.includes(targetNormTitle);
+        const matchLevel = isExactWork ? 'exact_work_fallback' : 'fuzzy_work_fallback';
+        return {
+          providerCandidate: cand,
+          lockedScannedIsbn13: canonicalIsbn13,
+          lockedScannedIsbn10: equivalentIsbn10,
+          matchLevel,
+          requiresUserConfirmation: true,
+        };
+      });
+    }
+  }
+
+  // 5. Stage 5: No match
+  return [];
+}
+
+/**
+ * Service Entry Point 2: identifyBookFromCover
+ * Purpose: Standalone book identification from cover photo.
+ * Rules:
+ * - NO barcode context assumption.
+ * - NO ISBN manufacturing.
+ * - OCR and provider evidence required.
+ * - False-positive rejection rules applied (DVSA Guide != Fing, author mismatch, poor OCR).
+ * - Unrelated candidates return [] ("No reliable match found").
+ */
+export async function identifyBookFromCover(input: {
+  ocrText?: string | null;
+  title?: string | null;
+  author?: string | null;
+  ocrConfidence?: number;
+}): Promise<BookCandidate[]> {
+  // Rule: Poor OCR (< 40% confidence) cannot generate a confident match
+  if (input.ocrConfidence !== undefined && input.ocrConfidence < 40) {
+    console.log('[CoverIdentify] Rejected due to low OCR confidence:', input.ocrConfidence);
+    return [];
+  }
+
+  const queryTitle = (input.title || input.ocrText || '').trim();
+  const queryAuthor = (input.author || '').trim();
+
+  if (!queryTitle || queryTitle.length < 3) {
+    return [];
+  }
+
+  const query = `${queryTitle} ${queryAuthor}`.trim();
+  const rawCandidates = await searchBookCandidates(query);
+
+  if (rawCandidates.length === 0) {
+    return [];
+  }
+
+  const normQueryTitle = normalizeTurkishText(queryTitle).replace(/[^a-z0-9\s]/g, '');
+  const normQueryAuthor = normalizeTurkishText(queryAuthor).replace(/[^a-z0-9\s]/g, '');
+
+  const filtered = rawCandidates.filter((cand) => {
+    const normCandTitle = normalizeTurkishText(cand.title).replace(/[^a-z0-9\s]/g, '');
+    const candAuthorsStr = (cand.authors || []).join(' ');
+    const normCandAuthor = normalizeTurkishText(candAuthorsStr).replace(/[^a-z0-9\s]/g, '');
+
+    // 1. Mandatory author agreement whenever author text exists in OCR
+    if (normQueryAuthor.length >= 3 && normCandAuthor.length >= 3) {
+      const authorTokens = normQueryAuthor.split(/\s+/).filter((t) => t.length >= 3);
+      const candAuthorTokens = new Set(normCandAuthor.split(/\s+/).filter((t) => t.length >= 3));
+      const hasAuthorOverlap = authorTokens.some((t) => candAuthorTokens.has(t));
+      if (!hasAuthorOverlap) {
+        console.log(`[CoverIdentify] Author conflict rejected: "${queryAuthor}" vs "${candAuthorsStr}"`);
+        return false;
+      }
+    }
+
+    // 2. Visible title conflict check
+    const titleTokens1 = new Set(normQueryTitle.split(/\s+/).filter((t) => t.length >= 2));
+    const titleTokens2 = new Set(normCandTitle.split(/\s+/).filter((t) => t.length >= 2));
+
+    if (titleTokens1.size === 0 || titleTokens2.size === 0) return false;
+
+    let overlap = 0;
+    for (const t of titleTokens1) {
+      if (titleTokens2.has(t)) overlap++;
+    }
+    const overlapRatio = overlap / Math.max(titleTokens1.size, titleTokens2.size);
+
+    // 3. Short-title protection (e.g. <= 4 chars or 1 short word requires exact token match)
+    if (normQueryTitle.length <= 4 || titleTokens1.size === 1) {
+      if (normQueryTitle !== normCandTitle && overlapRatio < 1.0) {
+        console.log(`[CoverIdentify] Short-title conflict rejected: "${queryTitle}" vs "${cand.title}"`);
+        return false;
+      }
+    }
+
+    // 4. General title disagreement threshold (must have at least 0.40 token overlap or containment)
+    if (overlapRatio < 0.35 && !normCandTitle.includes(normQueryTitle) && !normQueryTitle.includes(normCandTitle)) {
+      console.log(`[CoverIdentify] Title conflict rejected: "${queryTitle}" vs "${cand.title}" (overlap: ${overlapRatio})`);
+      return false;
+    }
+
+    return true;
+  });
+
+  return rankAndDeduplicateCandidates(filtered);
+}
 
 /**
  * Searches candidates by exact ISBN across internal catalog and configured external providers.
@@ -45,7 +204,6 @@ export async function lookupBookByIsbn(
   }
 
   // 3. 2nd-Stage Search Fallback: ONLY initiate title/author fallback search if an explicit title/author fallbackQuery is provided.
-  // Do NOT synthesize or claim an external match when live providers return no exact ISBN record.
   if (fallbackQuery && fallbackQuery.title && fallbackQuery.title.trim()) {
     const searchQuery = `${fallbackQuery.title} ${fallbackQuery.author || ''}`.trim();
     console.log(`[ProviderOrchestrator] 2nd-stage search fallback initiated for: "${searchQuery}" (ISBN: ${isbn})`);
@@ -57,23 +215,10 @@ export async function lookupBookByIsbn(
     ]);
 
     const combinedFallback = [...googleFallback, ...openLibraryFallback, ...isbndbFallback];
-
-    // Ensure work-level candidates preserve target ISBN reference without faking edition metadata
-    const processedFallback = combinedFallback.map((candidate) => {
-      if (candidate.matchType === 'work_level') {
-        return {
-          ...candidate,
-          isbn13: candidate.isbn13 || isbn,
-        };
-      }
-      return candidate;
-    });
-
-    return rankAndDeduplicateCandidates(processedFallback);
+    return rankAndDeduplicateCandidates(combinedFallback);
   }
 
-  // If no live provider returns a record for this ISBN, return [] so candidate is classified as unresolved_external
-  console.log(`[ProviderOrchestrator] No live provider record found for ISBN: ${isbn}. Classifying as unresolved_external.`);
+  console.log(`[ProviderOrchestrator] No live provider record found for ISBN: ${isbn}.`);
   return [];
 }
 
@@ -89,8 +234,9 @@ export async function searchBookCandidates(query: string): Promise<BookCandidate
   ]);
 
   const combined = [...internalResults, ...googleResults, ...openLibraryResults, ...isbndbResults];
-  return rankAndDeduplicateCandidates(combined);
+  return rankAndDeduplicateCandidates(combined, query);
 }
+
 
 export type CoverMirrorResult = {
   success: boolean;

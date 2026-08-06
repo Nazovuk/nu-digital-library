@@ -64,6 +64,26 @@ export function convertIsbn10To13(isbn10: string): string | null {
   return prefix + checkDigit;
 }
 
+/**
+ * Convert valid 978-prefix ISBN-13 to ISBN-10
+ */
+export function convertIsbn13To10(isbn13: string): string | null {
+  if (!isValidIsbn13(isbn13)) return null;
+  const cleaned = cleanIsbn(isbn13);
+  if (!cleaned.startsWith('978')) return null;
+
+  const core = cleaned.substring(3, 12);
+  let sum = 0;
+  for (let i = 0; i < 9; i++) {
+    sum += parseInt(core[i], 10) * (10 - i);
+  }
+  const remainder = (11 - (sum % 11)) % 11;
+  const checkChar = remainder === 10 ? 'X' : String(remainder);
+
+  const candidate10 = core + checkChar;
+  return isValidIsbn10(candidate10) ? candidate10 : null;
+}
+
 export type NormalizedIsbnResult = {
   isValid: boolean;
   canonicalIsbn13: string | null;
@@ -100,10 +120,11 @@ export function normalizeIsbn(raw: string | null | undefined): NormalizedIsbnRes
     if (!isValidIsbn13(cleaned)) {
       return { isValid: false, canonicalIsbn13: null, isbn10: null, error: 'invalid_checksum' };
     }
+    const derivedIsbn10 = convertIsbn13To10(cleaned);
     return {
       isValid: true,
       canonicalIsbn13: cleaned,
-      isbn10: null,
+      isbn10: derivedIsbn10,
     };
   }
 

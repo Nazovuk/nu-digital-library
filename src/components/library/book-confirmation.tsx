@@ -36,7 +36,7 @@ export function BookCandidateConfirmation({
   const displayTitle = normalizeBookTitle(candidate.title);
   const displayCover = userCapturedCoverPath ? null : candidate.coverUrl;
 
-  const handleConfirmAdd = async (forceNoCover = false) => {
+  const handleConfirmAdd = async () => {
     setIsSubmitting(true);
     setErrorMsg(null);
     setCoverImportFailed(false);
@@ -49,7 +49,6 @@ export function BookCandidateConfirmation({
         status: selectedStatus,
         userCapturedCoverPath: userCapturedCoverPath || null,
         candidateCoverUrl: candidate.coverUrl || null,
-        forceNoCover,
         overrideTitle: candidate.title,
         overrideAuthor: candidate.authors[0] || null,
       });
@@ -101,7 +100,7 @@ export function BookCandidateConfirmation({
               <div className="flex flex-wrap items-center gap-2 pt-1">
                 <button
                   type="button"
-                  onClick={() => handleConfirmAdd(false)}
+                  onClick={() => handleConfirmAdd()}
                   disabled={isSubmitting}
                   className="px-3 py-1.5 bg-amber-500 text-slate-950 font-bold rounded-lg hover:bg-amber-400 transition-colors"
                   data-testid="retry-cover-button"
@@ -110,7 +109,7 @@ export function BookCandidateConfirmation({
                 </button>
                 <button
                   type="button"
-                  onClick={() => handleConfirmAdd(true)}
+                  onClick={() => handleConfirmAdd()}
                   disabled={isSubmitting}
                   className="px-3 py-1.5 bg-slate-800 text-slate-200 font-semibold rounded-lg hover:bg-slate-700 transition-colors border border-slate-700"
                   data-testid="add-without-cover-button"
@@ -246,7 +245,7 @@ export function BookCandidateConfirmation({
 
         <button
           type="button"
-          onClick={() => handleConfirmAdd(!displayCover)}
+          onClick={() => handleConfirmAdd()}
           disabled={isSubmitting}
           className={`inline-flex items-center justify-center gap-2 px-6 py-2.5 text-xs font-bold rounded-xl transition-all disabled:opacity-50 ${
             displayCover

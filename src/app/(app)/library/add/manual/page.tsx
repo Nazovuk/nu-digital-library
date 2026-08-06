@@ -9,12 +9,12 @@ import { AddBookForm } from '@/components/library/add-book-form';
 import { AppPageContainer } from '@/components/layout/app-page-container';
 
 interface PageProps {
-  searchParams: Promise<{ isbn?: string }>;
+  searchParams: Promise<{ isbn?: string; isbn13?: string }>;
 }
 
 export default async function ManualAddPage({ searchParams }: PageProps) {
   const resolvedSearchParams = await searchParams;
-  const initialIsbn = resolvedSearchParams?.isbn || null;
+  const initialIsbn = resolvedSearchParams?.isbn13 || resolvedSearchParams?.isbn || null;
 
   const supabase = await createServerClient();
   const {

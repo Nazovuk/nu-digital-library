@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, Suspense } from 'react';
+import React, { useState, useEffect, useMemo, Suspense } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import {
@@ -10,13 +10,22 @@ import {
   Loader2,
   AlertCircle,
   Search,
+  Barcode,
+  XCircle,
 } from 'lucide-react';
 import { getDictionary, type Locale } from '@/lib/utils/i18n';
 import { createBrowserClient } from '@/lib/supabase/client';
 import { preprocessCoverImage } from '@/lib/services/ocr/image-preprocessing';
 import { recognizeCoverText } from '@/lib/services/ocr/ocr-service';
-import { searchBookCandidatesAction } from '@/lib/actions/library';
-import type { BookCandidate } from '@/lib/services/books/types';
+import {
+  resolveBarcodeEditionContextAction,
+  identifyBookFromCoverAction,
+} from '@/lib/actions/library';
+import type { BookCandidate, BarcodeWorkFallbackResult } from '@/lib/services/books/types';
+import {
+  resolveCurrentBarcodeContext,
+  abandonBarcodeContext,
+} from '@/lib/services/books/barcode-context';
 import { BookCandidateConfirmation } from '@/components/library/book-confirmation';
 import { DuplicateDialog } from '@/components/library/duplicate-dialog';
 import { AppPageContainer } from '@/components/layout/app-page-container';
@@ -24,7 +33,11 @@ import { AppPageContainer } from '@/components/layout/app-page-container';
 function CoverScanForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const preservedIsbn = searchParams.get('isbn') || null;
+
+  // Reconstruct BarcodeResolutionContext: Priority 1 = URL params, Priority 2 = sessionStorage cache
+  const activeUrlContext = useMemo(() => resolveCurrentBarcodeContext(searchParams), [searchParams]);
+  const [abandonedContext, setAbandonedContext] = useState(false);
+  const barcodeContext = abandonedContext ? null : activeUrlContext;
 
   const [locale, setLocale] = useState<Locale>('en');
   const [, setSelectedImage] = useState<File | null>(null);
@@ -35,11 +48,16 @@ function CoverScanForm() {
 
   const [detectedTitle, setDetectedTitle] = useState('');
   const [detectedAuthor, setDetectedAuthor] = useState('');
+  const [ocrConfidenceScore, setOcrConfidenceScore] = useState<number | undefined>(undefined);
   const [isReviewingOcr, setIsReviewingOcr] = useState(false);
 
   const [isSearching, setIsSearching] = useState(false);
   const [candidates, setCandidates] = useState<BookCandidate[]>([]);
+  const [fallbackResults, setFallbackResults] = useState<BarcodeWorkFallbackResult[]>([]);
   const [selectedCandidate, setSelectedCandidate] = useState<BookCandidate | null>(null);
+
+  // Cover Guard Modal state
+  const [noCoverModalCandidate, setNoCoverModalCandidate] = useState<BookCandidate | null>(null);
 
   const [duplicateInfo, setDuplicateInfo] = useState<{
     isOpen: boolean;
@@ -104,9 +122,18 @@ function CoverScanForm() {
       });
 
       setIsProcessing(false);
+      setOcrConfidenceScore(ocrResult.confidence);
 
-      setDetectedTitle(ocrResult.suggestedTitle || '');
-      setDetectedAuthor(ocrResult.suggestedAuthor || '');
+      // Explicit Rule: When BarcodeResolutionContext is locked, OCR cannot modify or discard the locked barcode identity.
+      if (!barcodeContext) {
+        setDetectedTitle(ocrResult.suggestedTitle || '');
+        setDetectedAuthor(ocrResult.suggestedAuthor || '');
+      } else {
+        // Barcode identity wins: OCR only provides initial draft suggestions if title/author fields are empty
+        if (!detectedTitle) setDetectedTitle(ocrResult.suggestedTitle || '');
+        if (!detectedAuthor) setDetectedAuthor(ocrResult.suggestedAuthor || '');
+      }
+
       setIsReviewingOcr(true);
 
       if (!ocrResult.suggestedTitle && ocrResult.lines.length === 0) {
@@ -128,29 +155,46 @@ function CoverScanForm() {
 
   const handleFindCandidates = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!detectedTitle.trim()) return;
-
     setIsSearching(true);
     setOcrError(null);
 
-    const searchQuery = `${detectedTitle} ${detectedAuthor}`.trim();
-
     try {
-      const res = await searchBookCandidatesAction(searchQuery);
-      setIsSearching(false);
+      if (barcodeContext && barcodeContext.identityLocked) {
+        // Product A: Barcode-linked Cover Scan Service API
+        const res = await resolveBarcodeEditionContextAction(barcodeContext.scannedIsbn13, {
+          title: detectedTitle,
+          author: detectedAuthor,
+        });
+        setIsSearching(false);
 
-      if (!res.success || res.candidates.length === 0) {
-        setOcrError(dict.search.noResultsTitle);
-        return;
+        if (!res.success || res.results.length === 0) {
+          setOcrError(`No matching catalog record found for scanned ISBN ${barcodeContext.scannedIsbn13}.`);
+          setCandidates([]);
+          setFallbackResults([]);
+          return;
+        }
+
+        setFallbackResults(res.results);
+        setCandidates(res.results.map((r) => r.providerCandidate));
+      } else {
+        // Product B: Standalone Cover-only Identification Service API
+        const res = await identifyBookFromCoverAction({
+          title: detectedTitle,
+          author: detectedAuthor,
+          ocrConfidence: ocrConfidenceScore,
+        });
+        setIsSearching(false);
+
+        if (!res.success || res.candidates.length === 0) {
+          setOcrError('No reliable match found.');
+          setCandidates([]);
+          setFallbackResults([]);
+          return;
+        }
+
+        setCandidates(res.candidates);
+        setFallbackResults([]);
       }
-
-      // Attach preserved ISBN if missing from work-level candidates
-      const enrichedCandidates: BookCandidate[] = res.candidates.map((c) => ({
-        ...c,
-        isbn13: c.isbn13 || preservedIsbn || null,
-      }));
-
-      setCandidates(enrichedCandidates);
     } catch (err: unknown) {
       setIsSearching(false);
       const msg = err instanceof Error ? err.message : dict.search.providerError;
@@ -159,13 +203,17 @@ function CoverScanForm() {
   };
 
   const handleCandidateSelect = (cand: BookCandidate) => {
-    setSelectedCandidate({
-      ...cand,
-      isbn13: cand.isbn13 || preservedIsbn || null,
-    });
+    // Cover Availability Guard: If provider candidate has no front cover, present explicit 3 options modal
+    if (!cand.coverUrl && !imagePreviewUrl) {
+      setNoCoverModalCandidate(cand);
+      return;
+    }
+
+    setSelectedCandidate(cand);
   };
 
   const handleConfirmationSuccess = (res: { entryId: string; alreadyInLibrary: boolean }) => {
+    abandonBarcodeContext();
     if (res.alreadyInLibrary && selectedCandidate) {
       setDuplicateInfo({
         isOpen: true,
@@ -179,6 +227,12 @@ function CoverScanForm() {
     }
   };
 
+  const handleAbandonContext = () => {
+    abandonBarcodeContext();
+    setAbandonedContext(true);
+    router.replace('/library/add/cover');
+  };
+
   const resetAll = () => {
     if (imagePreviewUrl) {
       URL.revokeObjectURL(imagePreviewUrl);
@@ -187,6 +241,7 @@ function CoverScanForm() {
     setImagePreviewUrl(null);
     setIsReviewingOcr(false);
     setCandidates([]);
+    setFallbackResults([]);
     setSelectedCandidate(null);
     setOcrError(null);
   };
@@ -205,10 +260,69 @@ function CoverScanForm() {
         entryId={duplicateInfo.entryId}
       />
 
-      {/* Preserved ISBN Banner */}
-      {preservedIsbn && (
-        <div className="inline-flex items-center gap-2 px-3 py-1.5 bg-amber-500/10 border border-amber-500/30 rounded-xl text-xs font-semibold text-amber-300">
-          <span>Scanned ISBN Preserved: {preservedIsbn}</span>
+      {/* Cover Guard Modal */}
+      {noCoverModalCandidate && (
+        <div className="fixed inset-0 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4 z-50">
+          <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 max-w-sm w-full space-y-4 shadow-2xl text-center">
+            <h3 className="text-base font-bold text-white">No Cover Image Available</h3>
+            <p className="text-xs text-slate-400">
+              Selected candidate &quot;{noCoverModalCandidate.title}&quot; has no usable provider cover. Please choose an option:
+            </p>
+            <div className="space-y-2">
+              <button
+                onClick={() => {
+                  setNoCoverModalCandidate(null);
+                  handleFindCandidates({ preventDefault: () => {} } as React.FormEvent);
+                }}
+                className="w-full py-2 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs rounded-xl"
+              >
+                1. Find another provider cover
+              </button>
+              <label className="block w-full py-2 bg-slate-800 hover:bg-slate-700 text-white font-semibold text-xs rounded-xl cursor-pointer text-center border border-slate-700">
+                2. Scan front cover
+                <input
+                  type="file"
+                  accept="image/*"
+                  capture="environment"
+                  onChange={(e) => {
+                    setNoCoverModalCandidate(null);
+                    handleFileChange(e);
+                  }}
+                  className="hidden"
+                />
+              </label>
+              <label className="block w-full py-2 bg-slate-900 hover:bg-slate-800 text-slate-300 font-semibold text-xs rounded-xl cursor-pointer text-center border border-slate-800">
+                3. Upload front cover
+                <input
+                  type="file"
+                  accept="image/*"
+                  onChange={(e) => {
+                    setNoCoverModalCandidate(null);
+                    handleFileChange(e);
+                  }}
+                  className="hidden"
+                />
+              </label>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Locked Barcode Context Banner */}
+      {barcodeContext && barcodeContext.identityLocked && (
+        <div className="flex items-center justify-between gap-3 p-3 bg-amber-500/10 border border-amber-500/30 rounded-xl text-xs font-semibold text-amber-300">
+          <div className="flex items-center gap-2">
+            <Barcode className="w-4 h-4 text-amber-400" />
+            <span>Locked Barcode Identity: {barcodeContext.scannedIsbn13}</span>
+          </div>
+          <button
+            type="button"
+            onClick={handleAbandonContext}
+            className="inline-flex items-center gap-1 px-2.5 py-1 bg-amber-500/20 hover:bg-amber-500/30 text-amber-200 rounded-lg text-[11px] transition-colors"
+          >
+            <XCircle className="w-3.5 h-3.5" />
+            <span>Abandon Barcode Context</span>
+          </button>
         </div>
       )}
 
@@ -229,7 +343,9 @@ function CoverScanForm() {
                 <Camera className="w-8 h-8" />
               </div>
               <div className="space-y-1 max-w-sm mx-auto">
-                <h3 className="text-base font-bold text-white">{dict.coverScan.title}</h3>
+                <h3 className="text-base font-bold text-white">
+                  {barcodeContext ? 'Attach Cover to Scanned Edition' : dict.coverScan.title}
+                </h3>
                 <p className="text-xs text-slate-400">{dict.coverScan.instruction}</p>
               </div>
 
@@ -284,7 +400,6 @@ function CoverScanForm() {
                           onChange={(e) => setDetectedTitle(e.target.value)}
                           placeholder="e.g. The Great Gatsby"
                           className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-amber-500"
-                          required
                         />
                       </div>
 
@@ -304,7 +419,7 @@ function CoverScanForm() {
 
                     <button
                       type="submit"
-                      disabled={!detectedTitle.trim() || isSearching}
+                      disabled={isSearching}
                       className="w-full py-2.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs rounded-xl shadow-lg transition-all flex items-center justify-center gap-2 disabled:opacity-50"
                     >
                       {isSearching ? (

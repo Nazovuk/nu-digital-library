@@ -23,6 +23,7 @@ import { getDictionary, type Locale } from '@/lib/utils/i18n';
 import { createBrowserClient } from '@/lib/supabase/client';
 import { parseDecodedBarcode, type DecodedBookCode } from '@/lib/services/books/barcode-parser';
 import { lookupIsbnAction } from '@/lib/actions/library';
+import { buildBarcodeContextUrl } from '@/lib/services/books/barcode-context';
 import type { BookCandidate } from '@/lib/services/books/types';
 import { BookCandidateConfirmation } from '@/components/library/book-confirmation';
 import { DuplicateDialog } from '@/components/library/duplicate-dialog';
@@ -539,19 +540,19 @@ export default function BarcodeScanPage() {
             {unsupportedCode.kind === 'isbn' ? (
               <>
                 <Link
-                  href={`/library/add/cover?isbn=${unsupportedCode.isbn13}`}
+                  href={buildBarcodeContextUrl('/library/add/cover', { scannedIsbn13: unsupportedCode.isbn13 })}
                   className="px-4 py-2.5 bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold rounded-xl transition-all shadow-md"
                 >
                   {dict.barcodeScan.btnScanCover}
                 </Link>
                 <Link
-                  href={`/library/add/manual?isbn=${unsupportedCode.isbn13}`}
+                  href={buildBarcodeContextUrl('/library/add/manual', { scannedIsbn13: unsupportedCode.isbn13 })}
                   className="px-4 py-2.5 bg-slate-800 hover:bg-slate-700 text-white text-xs font-semibold rounded-xl border border-slate-700 transition-colors"
                 >
                   {dict.barcodeScan.btnAddWithIsbn}
                 </Link>
                 <Link
-                  href={`/library/add/search?isbn=${unsupportedCode.isbn13}`}
+                  href={buildBarcodeContextUrl('/library/add/search', { scannedIsbn13: unsupportedCode.isbn13 })}
                   className="px-4 py-2.5 bg-slate-900 hover:bg-slate-800 text-slate-300 hover:text-white text-xs font-medium rounded-xl border border-slate-800 transition-colors"
                 >
                   {dict.barcodeScan.btnSearchTitle}

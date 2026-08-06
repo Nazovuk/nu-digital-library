@@ -45,7 +45,7 @@ describe('ISBN Utilities', () => {
     const res13 = normalizeIsbn('978-0-13-235088-4');
     expect(res13.isValid).toBe(true);
     expect(res13.canonicalIsbn13).toBe('9780132350884');
-    expect(res13.isbn10).toBeNull();
+    expect(res13.isbn10).toBe('0132350882');
   });
 
   it('returns clean error codes for invalid inputs', () => {

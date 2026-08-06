@@ -1,13 +1,14 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { ArrowLeft, Search, Loader2, AlertCircle, BookOpen, ChevronRight } from 'lucide-react';
 import { getDictionary, type Locale } from '@/lib/utils/i18n';
 import { createBrowserClient } from '@/lib/supabase/client';
 import { searchBookCandidatesAction } from '@/lib/actions/library';
 import type { BookCandidate } from '@/lib/services/books/types';
+import { resolveCurrentBarcodeContext } from '@/lib/services/books/barcode-context';
 import { MatchConfidenceBadge } from '@/components/library/confidence-badge';
 import { BookCandidateConfirmation } from '@/components/library/book-confirmation';
 import { DuplicateDialog } from '@/components/library/duplicate-dialog';
@@ -15,6 +16,9 @@ import { AppPageContainer } from '@/components/layout/app-page-container';
 
 export default function CatalogSearchPage() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const barcodeContext = useMemo(() => resolveCurrentBarcodeContext(searchParams), [searchParams]);
+
   const [locale, setLocale] = useState<Locale>('en');
   const [query, setQuery] = useState('');
   const [isSearching, setIsSearching] = useState(false);
@@ -119,6 +123,28 @@ export default function CatalogSearchPage() {
     }
   };
 
+  const workGroups = useMemo(() => {
+    const map = new Map<string, { workKey: string; title: string; author: string; primaryCandidate: BookCandidate; editions: BookCandidate[] }>();
+    for (const cand of candidates) {
+      const key = `${cand.title.toLowerCase().trim()}::${(cand.authors[0] || '').toLowerCase().trim()}`;
+      if (!map.has(key)) {
+        map.set(key, {
+          workKey: key,
+          title: cand.title,
+          author: cand.authors[0] || 'Unknown Author',
+          primaryCandidate: cand,
+          editions: [cand],
+        });
+      } else {
+        const grp = map.get(key)!;
+        grp.editions.push(cand);
+      }
+    }
+    return Array.from(map.values());
+  }, [candidates]);
+
+  const [expandedWorkKey, setExpandedWorkKey] = useState<string | null>(null);
+
   return (
     <AppPageContainer testId="search-page">
       {/* Back Link */}
@@ -196,64 +222,127 @@ export default function CatalogSearchPage() {
             </div>
           )}
 
-          {/* Candidates Results List */}
-          {candidates.length > 0 && (
-            <div className="space-y-3">
+          {/* Work-First Grouped Candidates List */}
+          {workGroups.length > 0 && (
+            <div className="space-y-4">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-bold uppercase tracking-wider text-slate-400">
-                  {candidates.length} {dict.library.booksCount} Found
+                  {workGroups.length} Works Found ({candidates.length} Editions)
                 </span>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {candidates.map((candidate, idx) => (
-                  <div
-                    key={idx}
-                    onClick={() => setSelectedCandidate(candidate)}
-                    className="group relative flex items-start gap-4 p-4 bg-slate-900/80 hover:bg-slate-900 border border-slate-800 hover:border-amber-500/50 rounded-2xl cursor-pointer transition-all duration-200 shadow-md hover:shadow-xl"
-                  >
-                    {candidate.coverUrl ? (
-                      <img
-                        src={candidate.coverUrl}
-                        alt={candidate.title}
-                        className="w-16 h-24 object-cover rounded-lg border border-slate-700/60 shadow-md flex-shrink-0 group-hover:scale-105 transition-transform"
-                      />
-                    ) : (
-                      <div className="w-16 h-24 bg-slate-800 rounded-lg border border-slate-700/60 flex flex-col items-center justify-center text-slate-500 text-xs flex-shrink-0">
-                        <BookOpen className="w-6 h-6 mb-1" />
-                        <span>No Cover</span>
-                      </div>
-                    )}
+              <div className="space-y-3">
+                {workGroups.map((group) => {
+                  const isExpanded = expandedWorkKey === group.workKey;
+                  const hasMultipleEditions = group.editions.length > 1;
 
-                    <div className="flex-1 min-w-0 space-y-1.5">
-                      <div className="flex items-start justify-between gap-2">
-                        <h3 className="text-sm font-bold text-white group-hover:text-amber-400 transition-colors line-clamp-1">
-                          {candidate.title}
-                        </h3>
-                        <ChevronRight className="w-4 h-4 text-slate-500 group-hover:text-amber-400 group-hover:translate-x-0.5 transition-all flex-shrink-0" />
+                  return (
+                    <div
+                      key={group.workKey}
+                      className="bg-slate-900/80 border border-slate-800 rounded-2xl p-4 space-y-3 shadow-md"
+                    >
+                      <div className="flex items-start justify-between gap-4">
+                        <div
+                          onClick={() => setSelectedCandidate(group.primaryCandidate)}
+                          className="flex items-start gap-4 flex-1 cursor-pointer group"
+                        >
+                          {group.primaryCandidate.coverUrl ? (
+                            <img
+                              src={group.primaryCandidate.coverUrl}
+                              alt={group.title}
+                              className="w-14 h-20 object-cover rounded-lg border border-slate-700/60 shadow-md flex-shrink-0 group-hover:scale-105 transition-transform"
+                            />
+                          ) : (
+                            <div className="w-14 h-20 bg-slate-800 rounded-lg border border-slate-700/60 flex flex-col items-center justify-center text-slate-500 text-xs flex-shrink-0">
+                              <BookOpen className="w-5 h-5 mb-1" />
+                              <span>No Cover</span>
+                            </div>
+                          )}
+
+                          <div className="space-y-1 min-w-0">
+                            <h3 className="text-sm font-bold text-white group-hover:text-amber-400 transition-colors line-clamp-1">
+                              {group.title}
+                            </h3>
+                            <p className="text-xs font-medium text-slate-300 truncate">{group.author}</p>
+                            <div className="flex items-center gap-2 text-[11px] text-slate-400 pt-0.5">
+                              <span>Work Record</span>
+                              <span>• {group.editions.length} edition{hasMultipleEditions ? 's' : ''} available</span>
+                            </div>
+                            <div className="pt-1">
+                              <MatchConfidenceBadge
+                                confidence={group.primaryCandidate.confidence}
+                                matchReasons={group.primaryCandidate.matchReasons}
+                                dict={dict}
+                              />
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="flex flex-col items-end gap-2">
+                          <button
+                            type="button"
+                            onClick={() => setSelectedCandidate(group.primaryCandidate)}
+                            className="px-3 py-1.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs rounded-xl shadow transition-all"
+                          >
+                            Select Work
+                          </button>
+                          {hasMultipleEditions && (
+                            <button
+                              type="button"
+                              onClick={() => setExpandedWorkKey(isExpanded ? null : group.workKey)}
+                              className="text-xs text-amber-400 hover:underline flex items-center gap-1"
+                            >
+                              <span>{isExpanded ? 'Hide Editions' : `View ${group.editions.length} Editions`}</span>
+                              <ChevronRight className={`w-3.5 h-3.5 transition-transform ${isExpanded ? 'rotate-90' : ''}`} />
+                            </button>
+                          )}
+                        </div>
                       </div>
 
-                      <p className="text-xs font-medium text-slate-300 truncate">
-                        {candidate.authors.join(', ') || 'Unknown Author'}
-                      </p>
-
-                      <div className="flex items-center gap-2 text-[11px] text-slate-400">
-                        {candidate.publicationYear && <span>{candidate.publicationYear}</span>}
-                        {candidate.publisher && (
-                          <span className="truncate max-w-[120px]">• {candidate.publisher}</span>
-                        )}
-                      </div>
-
-                      <div className="pt-1">
-                        <MatchConfidenceBadge
-                          confidence={candidate.confidence}
-                          matchReasons={candidate.matchReasons}
-                          dict={dict}
-                        />
-                      </div>
+                      {/* Expanded Physical Editions List */}
+                      {isExpanded && (
+                        <div className="pt-3 border-t border-slate-800/80 space-y-2">
+                          <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 block px-1">
+                            Available Physical Editions
+                          </span>
+                          <div className="grid grid-cols-1 gap-2">
+                            {group.editions.map((ed, edIdx) => (
+                              <div
+                                key={edIdx}
+                                onClick={() => setSelectedCandidate(ed)}
+                                className="flex items-center justify-between p-2.5 bg-slate-950 hover:bg-slate-800/60 border border-slate-800/60 rounded-xl cursor-pointer transition-all"
+                              >
+                                <div className="flex items-center gap-3 min-w-0">
+                                  {ed.coverUrl ? (
+                                    <img src={ed.coverUrl} alt={ed.title} className="w-8 h-12 object-cover rounded border border-slate-700/60" />
+                                  ) : (
+                                    <div className="w-8 h-12 bg-slate-800 rounded flex items-center justify-center text-slate-500 text-[10px]">
+                                      <BookOpen className="w-3.5 h-3.5" />
+                                    </div>
+                                  )}
+                                  <div className="text-xs truncate">
+                                    <span className="font-semibold text-slate-200 block truncate">
+                                      {ed.publisher || 'Unknown Publisher'} {ed.publicationYear ? `(${ed.publicationYear})` : ''}
+                                    </span>
+                                    <span className="text-slate-400 text-[11px] truncate block">
+                                      ISBN: {ed.isbn13 || ed.isbn10 || 'N/A'} • Provider: {ed.provider}
+                                    </span>
+                                  </div>
+                                </div>
+                                <button
+                                  type="button"
+                                  className="px-2.5 py-1 bg-slate-800 text-slate-200 text-xs font-semibold rounded-lg hover:bg-amber-500 hover:text-slate-950 transition-colors"
+                                >
+                                  Select Edition
+                                </button>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      )}
                     </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             </div>
           )}

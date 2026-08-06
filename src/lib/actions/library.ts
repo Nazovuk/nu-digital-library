@@ -4,11 +4,18 @@ import { revalidatePath } from 'next/cache';
 import { createServerClient } from '@/lib/supabase/server';
 import { z } from 'zod';
 import type { Database } from '@/types/database';
-import { lookupBookByIsbn, searchBookCandidates, mirrorProviderCoverToStorage } from '@/lib/services/books/provider';
+import {
+  lookupBookByIsbn,
+  searchBookCandidates,
+  mirrorProviderCoverToStorage,
+  resolveBarcodeEditionContext,
+  identifyBookFromCover,
+} from '@/lib/services/books/provider';
 import { checkRateLimit } from '@/lib/services/rate-limit';
 import { normalizeBookTitle } from '@/lib/utils/title-normalization';
 import { normalizeCoverUrl, isAllowedCoverUrl } from '@/lib/services/books/ssrf-guard';
-import type { BookCandidate, IdentifiedBookSelection, AddIdentifiedBookResult } from '@/lib/services/books/types';
+import { validateCandidateCover } from '@/lib/services/bookshelf/cover-gate';
+import type { BookCandidate, IdentifiedBookSelection, AddIdentifiedBookResult, BarcodeWorkFallbackResult } from '@/lib/services/books/types';
 
 type BookStatus = Database['public']['Enums']['book_status'];
 
@@ -334,6 +341,45 @@ export async function searchBookCandidatesAction(
 }
 
 // ============================================================
+// 6B. BARCODE & COVER SERVICE ACTIONS
+// ============================================================
+export async function resolveBarcodeEditionContextAction(
+  scannedIsbn13: string,
+  fallbackQuery?: { title?: string; author?: string }
+): Promise<{ success: boolean; results: BarcodeWorkFallbackResult[]; error?: string }> {
+  const supabase = await createServerClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return { success: false, results: [], error: 'Authentication required' };
+
+  try {
+    const results = await resolveBarcodeEditionContext(scannedIsbn13, fallbackQuery);
+    return { success: true, results };
+  } catch (err: unknown) {
+    const msg = err instanceof Error ? err.message : 'Barcode resolution failed.';
+    return { success: false, results: [], error: msg };
+  }
+}
+
+export async function identifyBookFromCoverAction(input: {
+  ocrText?: string | null;
+  title?: string | null;
+  author?: string | null;
+  ocrConfidence?: number;
+}): Promise<{ success: boolean; candidates: BookCandidate[]; error?: string }> {
+  const supabase = await createServerClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return { success: false, candidates: [], error: 'Authentication required' };
+
+  try {
+    const candidates = await identifyBookFromCover(input);
+    return { success: true, candidates };
+  } catch (err: unknown) {
+    const msg = err instanceof Error ? err.message : 'Cover identification failed.';
+    return { success: false, candidates: [], error: msg };
+  }
+}
+
+// ============================================================
 // 7. PHASE 4: ADD IDENTIFIED BOOK WITH COVER MIRRORING & RPC
 // ============================================================
 const selectionSchema = z.object({
@@ -343,7 +389,6 @@ const selectionSchema = z.object({
   status: z.enum(['read', 'reading', 'want_to_read', 'to_buy']).default('want_to_read'),
   userCapturedCoverPath: z.string().nullable().optional(),
   candidateCoverUrl: z.string().nullable().optional(),
-  forceNoCover: z.boolean().optional(),
   overrideTitle: z.string().nullable().optional(),
   overrideAuthor: z.string().nullable().optional(),
 });
@@ -372,7 +417,6 @@ export async function addIdentifiedBookAction(
     status,
     userCapturedCoverPath,
     candidateCoverUrl,
-    forceNoCover,
     overrideTitle,
     overrideAuthor,
   } = parsed.data;
@@ -388,6 +432,48 @@ export async function addIdentifiedBookAction(
   if (!candidate && overrideTitle) {
     const searchRes = await searchBookCandidates(`${overrideTitle} ${overrideAuthor || ''}`);
     candidate = searchRes.find((c) => c.provider === validProvider && c.providerId === providerId) || (providerId ? undefined : searchRes[0]);
+  }
+
+  const isNewWork = !candidate;
+
+  // Server-Side Evidence Guard: Validates evidence (visual quality & identity), not just URL existence.
+  const coverEval = validateCandidateCover(
+    candidate
+      ? {
+          title: candidate.title,
+          subtitle: candidate.subtitle,
+          authors: candidate.authors,
+          description: candidate.description,
+          publishedDate: candidate.publishedDate,
+          isbn10: candidate.isbn10,
+          isbn13: candidate.isbn13,
+          editionKey: candidate.editionKey,
+          publisher: candidate.publisher,
+          publicationYear: candidate.publicationYear,
+          language: candidate.language,
+          provider: candidate.provider as 'google_books' | 'open_library' | 'internal_catalog' | 'isbndb' | 'manual',
+          providerId: candidate.providerId,
+          matchType: 'probable_edition',
+          coverUrl: candidate.coverUrl,
+          score: 90,
+          sourceUrl: candidate.sourceUrl,
+          confidence: candidate.confidence,
+          matchReasons: candidate.matchReasons,
+        }
+      : null,
+    userCapturedCoverPath || candidateCoverUrl || null,
+    overrideTitle || candidate?.title,
+    overrideAuthor || candidate?.authors?.[0]
+  );
+
+  const hasValidatedFrontCover = coverEval.isValid;
+
+  // Strict Product Owner rule: A new work must never be created without a validated permanent front cover. No bypass allowed.
+  if (isNewWork && !hasValidatedFrontCover) {
+    return {
+      success: false,
+      error: 'VALIDATED_FRONT_COVER_REQUIRED',
+    };
   }
 
   const finalCandidate: BookCandidate = candidate || {
@@ -431,7 +517,7 @@ export async function addIdentifiedBookAction(
   if (userCapturedCoverPath) {
     const { data: pData } = supabase.storage.from('book-covers').getPublicUrl(userCapturedCoverPath);
     finalPublicUrl = pData.publicUrl;
-  } else if (targetCoverUrl && !forceNoCover) {
+  } else if (targetCoverUrl) {
     const mirrored = await mirrorProviderCoverToStorage(supabase, user.id, targetCoverUrl);
 
     console.log(
