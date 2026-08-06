@@ -91,3 +91,32 @@ export type BarcodeWorkFallbackResult = {
     | 'fuzzy_work_fallback';
   requiresUserConfirmation: boolean;
 };
+
+export type SingleCoverVisualAnalysis = {
+  title: string | null;
+  author: string | null;
+  translator: string | null;
+  publisher: string | null;
+  visibleText: string[];
+  confidence: number;
+};
+
+export type SingleCoverIdentityEvidence = {
+  visual: SingleCoverVisualAnalysis | null;
+  ocr: {
+    rawText: string;
+    lines: string[];
+    confidence: number;
+  };
+  userCorrections: {
+    title?: string;
+    author?: string;
+    translator?: string;
+  };
+  final: {
+    title: string | null;
+    author: string | null;
+    translator: string | null;
+    confidence: number;
+  };
+};

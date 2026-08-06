@@ -3,7 +3,7 @@ import { lookupByIsbnGoogleBooks, searchGoogleBooks } from './google-books';
 import { lookupByIsbnOpenLibrary, searchOpenLibrary } from './open-library';
 import { IsbnDbProvider } from './isbndb-provider';
 import { normalizeIsbn, convertIsbn13To10 } from './isbn';
-import { rankAndDeduplicateCandidates, normalizeTurkishText } from './normalization';
+import { isSearchableBookText, rankAndDeduplicateCandidates, normalizeTurkishText } from './normalization';
 import { downloadCoverImageSafely, type CoverDownloadErrorCode } from './ssrf-guard';
 import type { BookCandidate, BarcodeWorkFallbackResult } from './types';
 import type { SupabaseClient } from '@supabase/supabase-js';
@@ -62,25 +62,28 @@ export async function resolveBarcodeEditionContext(
     }
   }
 
-  // 3. Stage 3 & Stage 4: Work Fallback (if fallbackQuery title is provided)
-  if (fallbackQuery && fallbackQuery.title && fallbackQuery.title.trim()) {
-    const searchQuery = `${fallbackQuery.title} ${fallbackQuery.author || ''}`.trim();
-    const fallbackCandidates = await searchBookCandidates(searchQuery);
+  // 3. Stage 3 & Stage 4: Work Fallback (if fallbackQuery title/author is provided)
+  if (fallbackQuery && (fallbackQuery.title || fallbackQuery.author)) {
+    const searchQuery = `${fallbackQuery.title || ''} ${fallbackQuery.author || ''}`.trim();
+    if (searchQuery.length >= 2) {
+      const fallbackCandidates = await searchBookCandidates(searchQuery);
 
-    if (fallbackCandidates.length > 0) {
-      const targetNormTitle = normalizeTurkishText(fallbackQuery.title);
-      return fallbackCandidates.map((cand) => {
-        const candNormTitle = normalizeTurkishText(cand.title);
-        const isExactWork = candNormTitle === targetNormTitle || candNormTitle.includes(targetNormTitle);
-        const matchLevel = isExactWork ? 'exact_work_fallback' : 'fuzzy_work_fallback';
-        return {
-          providerCandidate: cand,
-          lockedScannedIsbn13: canonicalIsbn13,
-          lockedScannedIsbn10: equivalentIsbn10,
-          matchLevel,
-          requiresUserConfirmation: true,
-        };
-      });
+      if (fallbackCandidates.length > 0) {
+        const targetNormTitle = normalizeTurkishText(fallbackQuery.title || searchQuery);
+        return fallbackCandidates.map((cand) => {
+          const candNormTitle = normalizeTurkishText(cand.title);
+          const isExactWork = candNormTitle === targetNormTitle || candNormTitle.includes(targetNormTitle) || targetNormTitle.includes(candNormTitle);
+          const matchLevel = isExactWork ? 'exact_work_fallback' : 'fuzzy_work_fallback';
+
+          return {
+            providerCandidate: cand,
+            lockedScannedIsbn13: canonicalIsbn13,
+            lockedScannedIsbn10: equivalentIsbn10,
+            matchLevel,
+            requiresUserConfirmation: true,
+          };
+        });
+      }
     }
   }
 
@@ -104,7 +107,7 @@ export async function identifyBookFromCover(input: {
   author?: string | null;
   ocrConfidence?: number;
 }): Promise<BookCandidate[]> {
-  // Rule: Poor OCR (< 40% confidence) cannot generate a confident match
+  // Rule 1: Poor OCR (< 40% confidence) cannot generate a confident match
   if (input.ocrConfidence !== undefined && input.ocrConfidence < 40) {
     console.log('[CoverIdentify] Rejected due to low OCR confidence:', input.ocrConfidence);
     return [];
@@ -112,6 +115,12 @@ export async function identifyBookFromCover(input: {
 
   const queryTitle = (input.title || input.ocrText || '').trim();
   const queryAuthor = (input.author || '').trim();
+
+  // Rule 2: Query Quality Gate — Noisy OCR strings (e.g. "j A A > A v", "sa SE", "HARD -- ee hd") must be rejected immediately!
+  if (!isSearchableBookText(queryTitle) && !isSearchableBookText(input.ocrText)) {
+    console.log('[CoverIdentify] Rejected due to noisy/unsearchable OCR query:', queryTitle);
+    return [];
+  }
 
   if (!queryTitle || queryTitle.length < 3) {
     return [];
@@ -132,7 +141,12 @@ export async function identifyBookFromCover(input: {
     const candAuthorsStr = (cand.authors || []).join(' ');
     const normCandAuthor = normalizeTurkishText(candAuthorsStr).replace(/[^a-z0-9\s]/g, '');
 
-    // 1. Mandatory author agreement whenever author text exists in OCR
+    // Rule 3: Reject candidates with Unknown Author when an explicit author was provided or expected
+    if (cand.authors.includes('Unknown Author') && normQueryAuthor.length >= 3) {
+      return false;
+    }
+
+    // Rule 4: Mandatory author agreement whenever author text exists in OCR/input
     if (normQueryAuthor.length >= 3 && normCandAuthor.length >= 3) {
       const authorTokens = normQueryAuthor.split(/\s+/).filter((t) => t.length >= 3);
       const candAuthorTokens = new Set(normCandAuthor.split(/\s+/).filter((t) => t.length >= 3));
@@ -143,7 +157,7 @@ export async function identifyBookFromCover(input: {
       }
     }
 
-    // 2. Visible title conflict check
+    // Rule 5: Visible title conflict check
     const titleTokens1 = new Set(normQueryTitle.split(/\s+/).filter((t) => t.length >= 2));
     const titleTokens2 = new Set(normCandTitle.split(/\s+/).filter((t) => t.length >= 2));
 
@@ -155,7 +169,7 @@ export async function identifyBookFromCover(input: {
     }
     const overlapRatio = overlap / Math.max(titleTokens1.size, titleTokens2.size);
 
-    // 3. Short-title protection (e.g. <= 4 chars or 1 short word requires exact token match)
+    // Rule 6: Short-title protection (e.g. <= 4 chars or 1 short word requires exact token match)
     if (normQueryTitle.length <= 4 || titleTokens1.size === 1) {
       if (normQueryTitle !== normCandTitle && overlapRatio < 1.0) {
         console.log(`[CoverIdentify] Short-title conflict rejected: "${queryTitle}" vs "${cand.title}"`);
@@ -163,7 +177,7 @@ export async function identifyBookFromCover(input: {
       }
     }
 
-    // 4. General title disagreement threshold (must have at least 0.40 token overlap or containment)
+    // Rule 7: General title disagreement threshold (must have at least 0.35 token overlap or containment)
     if (overlapRatio < 0.35 && !normCandTitle.includes(normQueryTitle) && !normQueryTitle.includes(normCandTitle)) {
       console.log(`[CoverIdentify] Title conflict rejected: "${queryTitle}" vs "${cand.title}" (overlap: ${overlapRatio})`);
       return false;
@@ -172,7 +186,7 @@ export async function identifyBookFromCover(input: {
     return true;
   });
 
-  return rankAndDeduplicateCandidates(filtered);
+  return rankAndDeduplicateCandidates(filtered, query);
 }
 
 /**

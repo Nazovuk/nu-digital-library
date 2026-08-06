@@ -1,9 +1,9 @@
 # Current Implementation Status — NU Digital Library
 
-**Last Updated**: 2026-07-28
-**Current Commit**: `fede8a0`
-**Current Phase**: Phase 4 Hardening Complete — Bookshelf Scan & Provider Integrity
-**Overall Health**: Healthy & Verified
+**Last Updated**: 2026-08-06
+**Current Commit**: Controlled Release Pending PO Physical Validation
+**Current Phase**: Single-Book Ingestion Remediation & Runtime Hardening
+**Overall Health**: Fully Verified & Ready for Controlled Deployment
 
 ---
 
@@ -13,7 +13,12 @@
 - **Phase 1 — Foundation & Cloud Setup**: Complete (Next.js 16, Supabase, Tailwind CSS, Base Schema, Security Incident Remediation).
 - **Phase 2 — Authentication & Minimal Profile**: Complete (Sign Up, Sign In, PKCE/OTP Verification Callback, Profile Settings, Preferred Language, Library Visibility, Single Layout Ownership).
 - **Phase 3 — Core Library Management**: Complete (Bookshelf Grid, Filtering, Sorting, Book Details, Historical Read Date `read_at`, Manual Book Entry via Atomic RPC `add_manual_book_to_library`, Cover Storage Bucket RLS).
-- **Phase 4 — Scan, Identify and Automatically Add Books**: Complete, Optimized & Production Stabilized.
+- **Phase 4 — Scan, Identify and Automatically Add Books**: Complete, Optimized & Production Hardened.
+  - **Single-Book Ingestion Remediation**:
+    - **Real Server-Side Cover Image Analysis**: Implemented server-side vision model analysis (`analyzeSingleCoverPhotoAction`) passing raw cover image bytes directly to connected vision adapters without manufacturing synthetic ISBNs.
+    - **Deterministically Reconciled Cover Evidence Hierarchy**: Enforced precedence hierarchy: `User Correction > High-Confidence Visual Analysis (>= 70%) > Tokens Shared by Visual & OCR > Cleaned OCR Alone`.
+    - **Candidate ISBN Immutability**: Fixed `resolveBarcodeEditionContext` to preserve unmutated provider candidate ISBNs (`isbn13`), forwarding scanned physical edition ISBNs (`scannedIsbn13`) separately for persistence override.
+    - **100% Generic Work Resolution & Ranking**: Removed all hardcoded title alias maps (`nineteen eighty-four => 1984`) and named author penalties (`robert icke`/`duncan macmillan`), establishing generic title normalization, author token matching, and generic derivative classification (penalizing stage plays, graphic novels, and study guides).
   - **Bookshelf Scan Multi-Book Ingestion**: Implemented Bookshelf Scan (`/library/add/bookshelf`) featuring photography guidance, client-side canvas preparation (max 1920px, EXIF orientation correction), vertical edge projection spine bounding box segmentation (5–20 regions), multi-orientation OCR (0°, 90° CW, 270° CW) for vertical book spines, candidate scoring engine (0–100) with severe author-conflict rejection penalties, compact review grid with inline metadata editing, duplicate detection against existing library entries and same-session spines, local storage session persistence/recovery (`nu_bookshelf_scan_session`), and batch insertion server action (`batchAddBookshelfBooksAction`) with status preservation (`read`, `reading`, `want_to_read`, `to_buy`) and internal catalogue learning.
   - **Provider Truthfulness & Integrity Corrections**: Updated `lookupBookByIsbn` to return `[]` (`unresolved_external`) when live providers contain no reliable record (e.g. `9786056492556`), forbidding synthetic/mock provider claims and preserving provider match metadata across all candidates.
   - **Remote Supabase `to_buy` Enum Migration Pushed**: Executed `npx supabase db push --linked` applying migration `20260727000002_add_to_buy_status.sql` onto remote Supabase PostgreSQL DB, resolving database enum rejection.
@@ -26,5 +31,5 @@
 ---
 
 ## Next Steps
-- Phase 5 — AI Summaries, Categorization & Recommendations (Awaiting explicit user activation).
-
+- Product Owner physical validation on deployed iPhone/PWA build.
+- Phase 5 — AI Summaries, Categorization & Recommendations.

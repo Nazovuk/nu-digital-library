@@ -20,6 +20,7 @@ import { recognizeCoverText } from '@/lib/services/ocr/ocr-service';
 import {
   resolveBarcodeEditionContextAction,
   identifyBookFromCoverAction,
+  analyzeSingleCoverPhotoAction,
 } from '@/lib/actions/library';
 import type { BookCandidate, BarcodeWorkFallbackResult } from '@/lib/services/books/types';
 import {
@@ -121,22 +122,38 @@ function CoverScanForm() {
         setProcessingStatus(`${dict.coverScan.extractingText} (${Math.round(progress * 100)}%)`);
       });
 
-      setIsProcessing(false);
       setOcrConfidenceScore(ocrResult.confidence);
 
-      // Explicit Rule: When BarcodeResolutionContext is locked, OCR cannot modify or discard the locked barcode identity.
-      if (!barcodeContext) {
-        setDetectedTitle(ocrResult.suggestedTitle || '');
-        setDetectedAuthor(ocrResult.suggestedAuthor || '');
-      } else {
-        // Barcode identity wins: OCR only provides initial draft suggestions if title/author fields are empty
-        if (!detectedTitle) setDetectedTitle(ocrResult.suggestedTitle || '');
-        if (!detectedAuthor) setDetectedAuthor(ocrResult.suggestedAuthor || '');
-      }
+      // Convert file blob to base64 representation for server-side vision analysis
+      const reader = new FileReader();
+      const base64Promise = new Promise<string>((resolve) => {
+        reader.onloadend = () => resolve(reader.result as string);
+        reader.readAsDataURL(preprocessed.blob);
+      });
+      const base64Image = await base64Promise;
+
+      // Invoke server-side single cover image analysis & evidence reconciliation
+      const evidenceRes = await analyzeSingleCoverPhotoAction({
+        base64Image,
+        ocrData: {
+          rawText: ocrResult.rawText,
+          lines: ocrResult.lines,
+          confidence: ocrResult.confidence,
+        },
+      });
+
+      setIsProcessing(false);
+
+      const finalTitle = evidenceRes.success ? evidenceRes.evidence.final.title : ocrResult.suggestedTitle;
+      const finalAuthor = evidenceRes.success ? evidenceRes.evidence.final.author : ocrResult.suggestedAuthor;
+
+      // Set reconciled title and author
+      setDetectedTitle(finalTitle || ocrResult.suggestedTitle || '');
+      setDetectedAuthor(finalAuthor || ocrResult.suggestedAuthor || '');
 
       setIsReviewingOcr(true);
 
-      if (!ocrResult.suggestedTitle && ocrResult.lines.length === 0) {
+      if (!finalTitle && !ocrResult.suggestedTitle && ocrResult.lines.length === 0) {
         setOcrError(dict.coverScan.noTextFound);
       }
     } catch (err: unknown) {
@@ -333,6 +350,7 @@ function CoverScanForm() {
           dict={dict}
           onSuccess={handleConfirmationSuccess}
           onCancel={() => setSelectedCandidate(null)}
+          scannedIsbn={barcodeContext?.scannedIsbn13}
         />
       ) : (
         <div className="space-y-6">

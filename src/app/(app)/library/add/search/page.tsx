@@ -11,6 +11,7 @@ import type { BookCandidate } from '@/lib/services/books/types';
 import { resolveCurrentBarcodeContext } from '@/lib/services/books/barcode-context';
 import { MatchConfidenceBadge } from '@/components/library/confidence-badge';
 import { BookCandidateConfirmation } from '@/components/library/book-confirmation';
+import { getCanonicalWorkTitle, normalizeTurkishText } from '@/lib/services/books/normalization';
 import { DuplicateDialog } from '@/components/library/duplicate-dialog';
 import { AppPageContainer } from '@/components/layout/app-page-container';
 
@@ -126,7 +127,9 @@ export default function CatalogSearchPage() {
   const workGroups = useMemo(() => {
     const map = new Map<string, { workKey: string; title: string; author: string; primaryCandidate: BookCandidate; editions: BookCandidate[] }>();
     for (const cand of candidates) {
-      const key = `${cand.title.toLowerCase().trim()}::${(cand.authors[0] || '').toLowerCase().trim()}`;
+      const canonTitleKey = getCanonicalWorkTitle(cand.title) || normalizeTurkishText(cand.title);
+      const canonAuthorKey = normalizeTurkishText(cand.authors[0] || '');
+      const key = `${canonTitleKey}::${canonAuthorKey}`;
       if (!map.has(key)) {
         map.set(key, {
           workKey: key,

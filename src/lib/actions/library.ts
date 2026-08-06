@@ -2,6 +2,10 @@
 
 import { revalidatePath } from 'next/cache';
 import { createServerClient } from '@/lib/supabase/server';
+import { createAdminClient } from '@/lib/supabase/admin';
+import { getProviderAdapter } from '@/lib/providers/registry';
+import type { ProviderId } from '@/lib/providers/types';
+import { decryptProviderSecret } from '@/lib/security/encryption';
 import { z } from 'zod';
 import type { Database } from '@/types/database';
 import {
@@ -13,9 +17,10 @@ import {
 } from '@/lib/services/books/provider';
 import { checkRateLimit } from '@/lib/services/rate-limit';
 import { normalizeBookTitle } from '@/lib/utils/title-normalization';
+import { reconcileSingleCoverEvidence } from '@/lib/services/books/normalization';
 import { normalizeCoverUrl, isAllowedCoverUrl } from '@/lib/services/books/ssrf-guard';
 import { validateCandidateCover } from '@/lib/services/bookshelf/cover-gate';
-import type { BookCandidate, IdentifiedBookSelection, AddIdentifiedBookResult, BarcodeWorkFallbackResult } from '@/lib/services/books/types';
+import type { BookCandidate, IdentifiedBookSelection, AddIdentifiedBookResult, BarcodeWorkFallbackResult, SingleCoverIdentityEvidence, SingleCoverVisualAnalysis } from '@/lib/services/books/types';
 
 type BookStatus = Database['public']['Enums']['book_status'];
 
@@ -377,6 +382,102 @@ export async function identifyBookFromCoverAction(input: {
     const msg = err instanceof Error ? err.message : 'Cover identification failed.';
     return { success: false, candidates: [], error: msg };
   }
+}
+
+export async function analyzeSingleCoverPhotoAction(input: {
+  base64Image?: string | null;
+  ocrData?: {
+    rawText: string;
+    lines: string[];
+    confidence: number;
+  } | null;
+  userCorrections?: {
+    title?: string;
+    author?: string;
+    translator?: string;
+  } | null;
+}): Promise<{
+  success: boolean;
+  evidence: SingleCoverIdentityEvidence;
+  error?: string;
+}> {
+  const supabase = await createServerClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) {
+    return {
+      success: false,
+      evidence: {
+        visual: null,
+        ocr: { rawText: '', lines: [], confidence: 0 },
+        userCorrections: {},
+        final: { title: null, author: 'Unknown Author', translator: null, confidence: 0 },
+      },
+      error: 'Authentication required',
+    };
+  }
+
+  let visualAnalysis: SingleCoverVisualAnalysis | null = null;
+
+  // Server-side image-analysis model execution
+  if (input.base64Image) {
+    try {
+      const adminSupabase = createAdminClient();
+      const { data: providerConfig } = await adminSupabase
+        .from('user_provider_credentials')
+        .select('*')
+        .eq('user_id', user.id)
+        .eq('is_active', true)
+        .single();
+
+      if (providerConfig && providerConfig.encrypted_key && providerConfig.iv && providerConfig.auth_tag) {
+        const decryptedKey = decryptProviderSecret(
+          providerConfig.encrypted_key,
+          providerConfig.iv,
+          providerConfig.auth_tag,
+          providerConfig.key_version
+        );
+        const adapter = getProviderAdapter(providerConfig.provider_id as ProviderId);
+        if (adapter && adapter.descriptor.acceptsImages) {
+          // Instruct model to analyze visible cover text without manufacturing ISBN
+          const imageBuffer = Buffer.from(input.base64Image.replace(/^data:image\/\w+;base64,/, ''), 'base64');
+          const prompt = `Analyze this single front book cover photo. Identify only visible book cover text. Distinguish title, author, translator, publisher, series, and decorativeText. Return JSON object with keys: title, author, translator, publisher, visibleText (array of strings), confidence (0-100). Do NOT manufacture ISBN or edition metadata.`;
+
+          if ('analyzeBookshelfPhoto' in adapter && typeof adapter.analyzeBookshelfPhoto === 'function') {
+            const visionRes = await adapter.analyzeBookshelfPhoto({
+              imageBuffer,
+              apiKey: decryptedKey,
+              promptOverride: prompt,
+            });
+
+            if (visionRes && visionRes.spines && visionRes.spines.length > 0) {
+              const spine = visionRes.spines[0];
+              visualAnalysis = {
+                title: spine.proposedTitle || spine.title || null,
+                author: spine.proposedAuthor || spine.author || null,
+                translator: null,
+                publisher: null,
+                visibleText: spine.visibleText || [],
+                confidence: spine.overallConfidence || 85,
+              };
+            }
+          }
+        }
+      }
+    } catch (err: unknown) {
+      console.warn('[SingleCoverVisionAction] External vision model skipped or unavailable:', err);
+    }
+  }
+
+  const evidence = reconcileSingleCoverEvidence({
+    visual: visualAnalysis,
+    ocr: input.ocrData || null,
+    userCorrections: input.userCorrections || null,
+  });
+
+  return {
+    success: true,
+    evidence,
+  };
 }
 
 // ============================================================

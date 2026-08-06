@@ -19,6 +19,7 @@ interface BookCandidateConfirmationProps {
   onSuccess: (result: { entryId: string; alreadyInLibrary: boolean; existingStatus?: string }) => void;
   onCancel?: () => void;
   userCapturedCoverPath?: string | null;
+  scannedIsbn?: string | null;
 }
 
 export function BookCandidateConfirmation({
@@ -27,6 +28,7 @@ export function BookCandidateConfirmation({
   onSuccess,
   onCancel,
   userCapturedCoverPath,
+  scannedIsbn,
 }: BookCandidateConfirmationProps) {
   const [selectedStatus, setSelectedStatus] = useState<BookStatus>('want_to_read');
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -45,7 +47,7 @@ export function BookCandidateConfirmation({
       const res = await addIdentifiedBookAction({
         provider: candidate.provider,
         providerId: candidate.providerId,
-        selectedIsbn: candidate.isbn13 || candidate.isbn10 || null,
+        selectedIsbn: scannedIsbn || candidate.isbn13 || candidate.isbn10 || null,
         status: selectedStatus,
         userCapturedCoverPath: userCapturedCoverPath || null,
         candidateCoverUrl: candidate.coverUrl || null,

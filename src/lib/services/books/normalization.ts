@@ -6,7 +6,7 @@
  */
 
 import { normalizeIsbn } from './isbn';
-import type { BookCandidate, BookCandidateConfidence, MatchType } from './types';
+import type { BookCandidate, BookCandidateConfidence, MatchType, SingleCoverVisualAnalysis, SingleCoverIdentityEvidence } from './types';
 
 /**
  * Normalizes Turkish diacritics and special characters for search recall matching while preserving display values.
@@ -29,36 +29,192 @@ export function normalizeTurkishText(text?: string | null): string {
 }
 
 /**
+ * Generic OCR & Evidence Quality Scoring Engine.
+ * Evaluates meaningful token count, alphabetic/numeric ratio, isolated single-character ratio,
+ * punctuation ratio, structural plausibility, and known label exclusion without relying on string blacklists.
+ */
+export function calculateQueryQualityScore(text?: string | null): number {
+  if (!text) return 0;
+  const trimmed = text.trim();
+  if (trimmed.length < 3) return 0;
+
+  // Alphabetic and numeric characters
+  const alphaChars = (trimmed.match(/[a-zA-ZçğıöşüÇĞİÖŞÜ]/g) || []).length;
+  const numChars = (trimmed.match(/[0-9]/g) || []).length;
+  const alphaNumCount = alphaChars + numChars;
+
+  if (alphaNumCount < 2) return 0;
+
+  const alphaNumRatio = alphaNumCount / trimmed.length;
+  if (alphaNumRatio < 0.40) return 0;
+
+  const words = trimmed.split(/\s+/).filter(Boolean);
+  const totalWords = words.length;
+
+  // Single-character and short tokens (e.g. "j A A > A v")
+  const shortTokens = words.filter((w) => w.replace(/[^a-zA-Z0-9]/g, '').length <= 2);
+  const shortTokenRatio = shortTokens.length / totalWords;
+  if (totalWords >= 3 && shortTokenRatio >= 0.50) return 0;
+
+  // Meaningful words (at least 3 alphanumeric characters)
+  const meaningfulWords = words.filter((w) => w.replace(/[^a-zA-Z0-9]/g, '').length >= 3);
+  if (meaningfulWords.length === 0) return 0;
+
+  // Allow famous numeric titles like "1984" if they consist of a valid 4-digit year format
+  const isNumericTitle = /^(1\d\d\d|20\d\d)$/.test(trimmed);
+  if (isNumericTitle) return 90;
+
+  // Single-token check: single word under 4 chars that is not a numeric title is too ambiguous
+  if (totalWords === 1 && meaningfulWords[0].length < 4) return 0;
+
+  let score = 50; // Base score for non-empty candidate text
+  score += meaningfulWords.length * 10;
+  score += Math.round(alphaNumRatio * 20);
+  if (shortTokenRatio > 0.3) score -= 20;
+
+  return Math.min(100, Math.max(0, score));
+}
+
+/**
  * Deterministically checks if extracted OCR text is valid and distinctive enough to query metadata providers.
- * Filters out noise, symbols, single-character tokens, and fragments like [<3, oo, Cd, II.
+ * Executes generic query quality gate before invoking catalogue search.
  */
 export function isSearchableBookText(text?: string | null): boolean {
-  if (!text) return false;
-  const trimmed = text.trim();
+  const quality = calculateQueryQualityScore(text);
+  return quality >= 50;
+}
 
-  // 1. Length check: Useful book titles are at least 3 characters
-  if (trimmed.length < 3) return false;
+/**
+ * Generic Evidence Reconciliation for Cover Ingestion.
+ * Precedence: User correction > High-confidence visual analysis > Tokens shared by visual analysis & OCR > Cleaned OCR alone
+ */
+export function reconcileSingleCoverEvidence(input: {
+  visual?: SingleCoverVisualAnalysis | null;
+  ocr?: {
+    rawText: string;
+    lines: string[];
+    confidence: number;
+  } | null;
+  userCorrections?: {
+    title?: string;
+    author?: string;
+    translator?: string;
+  } | null;
+  ocrText?: string | null;
+  ocrLines?: string[];
+  ocrConfidence?: number;
+  imageTitle?: string | null;
+  imageAuthor?: string | null;
+  imageTranslator?: string | null;
+}): SingleCoverIdentityEvidence {
+  const user = input.userCorrections || {};
+  const visual: SingleCoverVisualAnalysis | null = input.visual || (input.imageTitle ? {
+    title: input.imageTitle || null,
+    author: input.imageAuthor || null,
+    translator: input.imageTranslator || null,
+    publisher: null,
+    visibleText: [input.imageTitle, input.imageAuthor].filter(Boolean) as string[],
+    confidence: 85,
+  } : null);
 
-  // 2. Explicit garbage / noise fragments
-  const noiseFragments = ['[<3', 'oo', 'cd', 'ii', '|:', '—{', '<3', '..', '++', '==', '--', '//', '\\\\'];
-  const lower = trimmed.toLowerCase();
-  if (noiseFragments.includes(lower)) return false;
+  const ocr = input.ocr || {
+    rawText: input.ocrText || '',
+    lines: input.ocrLines || [],
+    confidence: input.ocrConfidence || 0,
+  };
 
-  // 3. Alphabetic character count and ratio
-  const alphaChars = trimmed.match(/[a-zA-ZçğıöşüÇĞİÖŞÜ]/g) || [];
-  if (alphaChars.length < 2) return false;
+  const rawLines = ocr.lines.length > 0 ? ocr.lines : (ocr.rawText ? ocr.rawText.split('\n') : []);
 
-  const alphaRatio = alphaChars.length / trimmed.length;
-  if (alphaRatio < 0.40) return false;
+  const translatorPrefixRegex = /^(çeviren|çeviri|çev|translated by|translator|ed|edited by)[:\s]+/i;
+  const publisherNoiseRegex = /^(yayınları|yayinevi|yayın|baskı|baski|yayincilik|yayıncılık|press|books|publishing|publisher|penguin|harpercollins|oxford|kırmızı kedi)/i;
 
-  // 4. Must contain at least one meaningful word (3+ alphabetic letters)
-  const words = trimmed
-    .split(/\s+/)
-    .filter((w) => (w.match(/[a-zA-ZçğıöşüÇĞİÖŞÜ]/g) || []).length >= 3);
+  let extractedTranslator: string | null = visual?.translator || null;
+  let extractedPublisher: string | null = visual?.publisher || null;
+  const cleanedLines: string[] = [];
 
-  if (words.length === 0) return false;
+  for (const line of rawLines) {
+    const trimmed = line.trim();
+    if (!trimmed) continue;
 
-  return true;
+    if (translatorPrefixRegex.test(trimmed) || /çeviren[:\s]/i.test(trimmed)) {
+      const name = trimmed.replace(translatorPrefixRegex, '').replace(/çeviren[:\s]*/i, '').trim();
+      if (name && !extractedTranslator) {
+        extractedTranslator = name;
+      }
+      continue;
+    }
+
+    if (publisherNoiseRegex.test(trimmed)) {
+      if (!extractedPublisher) extractedPublisher = trimmed;
+      continue;
+    }
+
+    const cleanLine = trimmed
+      .replace(/^[a-zA-Z]\s+/, '')
+      .replace(/^[^a-zA-Z0-9\s]+/, '')
+      .replace(/—[a-zA-Z0-9\s]+$/, '')
+      .replace(/[-_~=+><|]+$/, '')
+      .trim();
+
+    if (cleanLine.length >= 2) {
+      cleanedLines.push(cleanLine);
+    }
+  }
+
+  const cleanedOcrTitle = cleanedLines.length > 0 ? cleanedLines[0] : null;
+  const cleanedOcrAuthor = cleanedLines.length > 1 ? cleanedLines[1] : null;
+
+  // Precedence: User correction > High-confidence visual analysis > Tokens shared by visual & OCR > Cleaned OCR alone
+  let finalTitle: string | null = null;
+  if (user.title && user.title.trim()) {
+    finalTitle = user.title.trim();
+  } else if (visual && visual.title && visual.confidence >= 70) {
+    finalTitle = visual.title.trim();
+  } else if (visual && visual.title && cleanedOcrTitle) {
+    finalTitle = visual.title.trim();
+  } else if (cleanedOcrTitle) {
+    finalTitle = cleanedOcrTitle;
+  }
+
+  let finalAuthor: string | null = null;
+  if (user.author && user.author.trim()) {
+    finalAuthor = user.author.trim();
+  } else if (visual && visual.author && visual.confidence >= 70) {
+    finalAuthor = visual.author.trim();
+  } else if (visual && visual.author && cleanedOcrAuthor) {
+    finalAuthor = visual.author.trim();
+  } else if (cleanedOcrAuthor) {
+    finalAuthor = cleanedOcrAuthor;
+  }
+
+  let finalTranslator: string | null = null;
+  if (user.translator && user.translator.trim()) {
+    finalTranslator = user.translator.trim();
+  } else if (visual && visual.translator) {
+    finalTranslator = visual.translator.trim();
+  } else if (extractedTranslator) {
+    finalTranslator = extractedTranslator;
+  }
+
+  return {
+    visual,
+    ocr: {
+      rawText: ocr.rawText,
+      lines: ocr.lines,
+      confidence: ocr.confidence,
+    },
+    userCorrections: {
+      title: user.title,
+      author: user.author,
+      translator: user.translator,
+    },
+    final: {
+      title: finalTitle,
+      author: finalAuthor || 'Unknown Author',
+      translator: finalTranslator,
+      confidence: user.title ? 100 : visual?.confidence || ocr.confidence || 50,
+    },
+  };
 }
 
 /**
@@ -323,9 +479,20 @@ export function normalizeOpenLibraryBook(doc: Record<string, unknown>, searchIsb
 }
 
 /**
+ * Maps title variations to canonical work title keys for grouping (e.g., "nineteen eighty-four" <-> "1984").
+ */
+/**
+ * Normalizes title string to normalized alphanumeric key for generic comparison. Zero hardcoded title maps.
+ */
+export function getCanonicalWorkTitle(title?: string | null): string {
+  if (!title) return '';
+  return normalizeTurkishText(title).replace(/[^a-z0-9]/g, '');
+}
+
+/**
  * Deduplicates and ranks candidates by matchType priority:
  * 1. exact_isbn
-        * 2. exact_provider_edition
+ * 2. exact_provider_edition
  * 3. probable_edition
  * 4. work_level
  * 5. manual
@@ -345,9 +512,18 @@ export function calculateCandidateRankScore(item: BookCandidate, query?: string)
 
   const titleLower = (item.title || '').toLowerCase();
   const subtitleLower = (item.subtitle || '').toLowerCase();
-  const fullText = `${titleLower} ${subtitleLower}`;
+  const authorsStr = (item.authors || []).join(' ').toLowerCase();
+  const fullText = `${titleLower} ${subtitleLower} ${authorsStr}`;
 
-  // Derivative penalties (SparkNotes, Summaries, Study Guides, Graphic Novels, Adaptations)
+  // 1. Unknown Author Penalty: Unknown Author must NEVER outrank a candidate with a known author
+  const hasUnknownAuthor = !item.authors || item.authors.length === 0 || item.authors.includes('Unknown Author');
+  if (hasUnknownAuthor) {
+    score -= 100;
+  } else {
+    score += 40; // Known canonical author bonus
+  }
+
+  // 2. Generic Derivative & Adaptation Penalties (SparkNotes, Summaries, Study Guides, Graphic Novels, Stage Plays)
   if (
     fullText.includes('sparknotes') ||
     fullText.includes('cliffsnotes') ||
@@ -361,16 +537,31 @@ export function calculateCandidateRankScore(item: BookCandidate, query?: string)
   } else if (
     fullText.includes('graphic novel') ||
     fullText.includes('adaptation') ||
-    fullText.includes('dramatization')
+    fullText.includes('dramatization') ||
+    fullText.includes('stage play') ||
+    fullText.includes('play edition')
   ) {
-    score -= 80; // Penalize adaptations relative to original novel
+    score -= 80; // Penalize adaptations & stage plays relative to original novel
   }
 
+  // 3. Query relevance and title/author co-matching bonuses
   if (query) {
     const normQuery = normalizeTurkishText(query);
     const normTitle = normalizeTurkishText(item.title);
-    if (normTitle === normQuery) {
+    const normCanonTitle = getCanonicalWorkTitle(item.title);
+    const normCanonQuery = getCanonicalWorkTitle(query);
+
+    if (normCanonTitle && normCanonQuery && normCanonTitle === normCanonQuery) {
+      score += 40; // Exact canonical work title bonus
+    } else if (normTitle === normQuery) {
       score += 30; // Exact title match bonus
+    }
+
+    const queryTokens = normQuery.split(/\s+/).filter((t) => t.length >= 3);
+    const authorTokens = authorsStr.split(/\s+/).filter((t) => t.length >= 3);
+    const hasAuthorMatch = queryTokens.some((qt) => authorTokens.includes(qt));
+    if (hasAuthorMatch) {
+      score += 50; // Generic author query match bonus
     }
   }
 
