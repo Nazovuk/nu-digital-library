@@ -1,4 +1,4 @@
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, act } from '@testing-library/react';
 import { describe, it, expect, vi } from 'vitest';
 import ProfilePage from '../../src/app/(app)/profile/page';
 import { Header } from '../../src/components/layout/header';
@@ -10,6 +10,11 @@ vi.mock('next/navigation', () => ({
     refresh: vi.fn(),
   }),
   usePathname: () => '/profile',
+}));
+
+vi.mock('@/lib/actions/locale', () => ({
+  setUserLocaleAction: vi.fn().mockResolvedValue({ success: true }),
+  updateLocaleAction: vi.fn().mockResolvedValue({ success: true }),
 }));
 
 // Mock Supabase browser client
@@ -67,17 +72,21 @@ describe('Profile Page & Locale Settings', () => {
     await screen.findByRole('heading', { name: /Profile & Settings/i });
 
     const publicBtn = screen.getByRole('button', { name: /Public/i });
-    fireEvent.click(publicBtn);
+    await act(async () => {
+      fireEvent.click(publicBtn);
+    });
 
     expect(screen.getByText(/Your library can be viewed via shared link/i)).toBeDefined();
   });
 
-  it('handles locale switching in Header component', () => {
+  it('handles locale switching in Header component', async () => {
     const handleLocaleChange = vi.fn();
     render(<Header currentLocale="en" userEmail="user@example.com" onLocaleChange={handleLocaleChange} />);
 
     const langBtn = screen.getByRole('button', { name: /Toggle language/i });
-    fireEvent.click(langBtn);
+    await act(async () => {
+      fireEvent.click(langBtn);
+    });
 
     expect(handleLocaleChange).toHaveBeenCalledWith('tr');
   });
