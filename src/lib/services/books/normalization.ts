@@ -619,7 +619,16 @@ export function rankAndDeduplicateCandidates(candidates: BookCandidate[], query?
       const itemScore = calculateCandidateRankScore(item, query);
 
       if (itemScore > existingScore) {
+        // If the new item lacks a cover but the existing candidate had a valid cover, preserve the cover
+        if (!item.coverUrl && existing.coverUrl) {
+          item.coverUrl = existing.coverUrl;
+        }
         map.set(key, item);
+      } else {
+        // If keeping the existing candidate, enrich its coverUrl from the item if currently missing
+        if (!existing.coverUrl && item.coverUrl) {
+          existing.coverUrl = item.coverUrl;
+        }
       }
     }
   }

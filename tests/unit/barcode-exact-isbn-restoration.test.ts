@@ -233,4 +233,76 @@ describe('Direct Barcode Exact ISBN Restoration & Safety Guarantees Suite', () =
     const res = await resolveBarcodeEditionContext('9786052987490');
     expect(res).toEqual([]);
   });
+
+  it('TEST H: End-to-end lookupIsbnAction("9780670919536") returns The Personal MBA with NON-NULL cover', async () => {
+    vi.spyOn(googleBooksModule, 'lookupByIsbnGoogleBooks').mockResolvedValue([]);
+    vi.spyOn(openLibraryModule, 'lookupByIsbnOpenLibrary').mockResolvedValue([
+      {
+        provider: 'open_library',
+        providerId: 'ol-bib-9780670919536',
+        title: 'The Personal MBA',
+        subtitle: null,
+        authors: ['Josh Kaufman'],
+        publisher: 'Portfolio',
+        publicationYear: 2015,
+        publishedDate: '2015',
+        isbn10: '0670919535',
+        isbn13: '9780670919536',
+        description: null,
+        coverUrl: 'https://covers.openlibrary.org/b/id/8975420-L.jpg',
+        language: null,
+        editionKey: 'OL27519097M',
+        sourceUrl: 'http://openlibrary.org/books/OL27519097M/The_Personal_MBA',
+        confidence: 'high',
+        matchType: 'exact_isbn',
+        matchReasons: ['Source: Open Library Books API'],
+      },
+    ]);
+
+    const { lookupIsbnAction } = await import('@/lib/actions/library');
+    const res = await lookupIsbnAction('9780670919536');
+    expect(res.success).toBe(true);
+    expect(res.results.length).toBeGreaterThan(0);
+    const candidate = res.results[0].providerCandidate;
+    expect(candidate.title).toBe('The Personal MBA');
+    expect(candidate.authors).toContain('Josh Kaufman');
+    expect(candidate.isbn13).toBe('9780670919536');
+    expect(candidate.coverUrl).toBe('https://covers.openlibrary.org/b/id/8975420-L.jpg');
+  });
+
+  it('TEST I: End-to-end lookupIsbnAction("9780141036144") returns Nineteen Eighty-Four with NON-NULL cover', async () => {
+    vi.spyOn(googleBooksModule, 'lookupByIsbnGoogleBooks').mockResolvedValue([]);
+    vi.spyOn(openLibraryModule, 'lookupByIsbnOpenLibrary').mockResolvedValue([
+      {
+        provider: 'open_library',
+        providerId: 'ol-bib-9780141036144',
+        title: 'Nineteen eighty-four',
+        subtitle: null,
+        authors: ['George Orwell'],
+        publisher: 'Penguin Books',
+        publicationYear: 1989,
+        publishedDate: '1989',
+        isbn10: '0141036141',
+        isbn13: '9780141036144',
+        description: null,
+        coverUrl: 'https://covers.openlibrary.org/b/id/14368437-L.jpg',
+        language: null,
+        editionKey: 'OL32693909M',
+        sourceUrl: 'http://openlibrary.org/books/OL32693909M/Nineteen_eighty-four',
+        confidence: 'high',
+        matchType: 'exact_isbn',
+        matchReasons: ['Source: Open Library Books API'],
+      },
+    ]);
+
+    const { lookupIsbnAction } = await import('@/lib/actions/library');
+    const res = await lookupIsbnAction('9780141036144');
+    expect(res.success).toBe(true);
+    expect(res.results.length).toBeGreaterThan(0);
+    const candidate = res.results[0].providerCandidate;
+    expect(candidate.title).toMatch(/1984|Nineteen eighty-four/i);
+    expect(candidate.authors).toContain('George Orwell');
+    expect(candidate.isbn13).toBe('9780141036144');
+    expect(candidate.coverUrl).toBe('https://covers.openlibrary.org/b/id/14368437-L.jpg');
+  });
 });

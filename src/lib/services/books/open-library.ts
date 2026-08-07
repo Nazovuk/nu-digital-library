@@ -21,39 +21,47 @@ function pruneCache() {
   }
 }
 
-async function fetchOpenLibrary(url: string): Promise<Record<string, unknown> | null> {
+async function fetchOpenLibrary(url: string, retries = 1): Promise<Record<string, unknown> | null> {
   const contactEmail = process.env.OPEN_LIBRARY_CONTACT_EMAIL || 'contact@nudigitallibrary.com';
   const userAgent = `NU-Digital-Library/1.0 (${contactEmail})`;
 
-  const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), 5000);
+  for (let attempt = 0; attempt <= retries; attempt++) {
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 10000);
 
-  try {
-    const res = await fetch(url, {
-      headers: {
-        'User-Agent': userAgent,
-        Accept: 'application/json',
-      },
-      signal: controller.signal,
-    });
-    clearTimeout(timeoutId);
+    try {
+      const res = await fetch(url, {
+        headers: {
+          'User-Agent': userAgent,
+          Accept: 'application/json',
+        },
+        signal: controller.signal,
+      });
+      clearTimeout(timeoutId);
 
-    if (!res.ok) {
-      console.warn(`[OpenLibrary] API request returned status ${res.status}`);
+      if (!res.ok) {
+        console.warn(`[OpenLibrary] API request returned status ${res.status}`);
+        if (res.status >= 500 && attempt < retries) continue;
+        return null;
+      }
+      return (await res.json()) as Record<string, unknown>;
+    } catch (error: unknown) {
+      clearTimeout(timeoutId);
+      const errName = error instanceof Error ? error.name : '';
+      const errMsg = error instanceof Error ? error.message : String(error);
+      if (attempt < retries) {
+        console.warn(`[OpenLibrary] Attempt ${attempt + 1} failed (${errName || errMsg}), retrying...`);
+        continue;
+      }
+      if (errName === 'AbortError') {
+        console.warn('[OpenLibrary] API request timed out after 10000ms');
+      } else {
+        console.warn('[OpenLibrary] API fetch error:', errMsg);
+      }
       return null;
     }
-    return (await res.json()) as Record<string, unknown>;
-  } catch (error: unknown) {
-    clearTimeout(timeoutId);
-    const errName = error instanceof Error ? error.name : '';
-    const errMsg = error instanceof Error ? error.message : String(error);
-    if (errName === 'AbortError') {
-      console.warn('[OpenLibrary] API request timed out after 5000ms');
-    } else {
-      console.warn('[OpenLibrary] API fetch error:', errMsg);
-    }
-    return null;
   }
+  return null;
 }
 
 export async function lookupByIsbnOpenLibrary(isbn: string): Promise<BookCandidate[]> {
@@ -69,12 +77,18 @@ export async function lookupByIsbnOpenLibrary(isbn: string): Promise<BookCandida
   }
 
   const fetchPromise = (async () => {
+    const bibUrl = `https://openlibrary.org/api/books?bibkeys=ISBN:${encodeURIComponent(isbn)}&format=json&jscmd=data`;
+    const searchUrl = `https://openlibrary.org/search.json?isbn=${encodeURIComponent(isbn)}&limit=5`;
+
+    // Concurrently fetch direct Books API and Search API to prevent sequential timeout cascades
+    const [bibData, searchData] = await Promise.all([
+      fetchOpenLibrary(bibUrl),
+      fetchOpenLibrary(searchUrl),
+    ]);
+
     const candidates: BookCandidate[] = [];
 
-    // 1. Direct Open Library Books API (exact edition metadata & cover lookup)
-    const bibUrl = `https://openlibrary.org/api/books?bibkeys=ISBN:${encodeURIComponent(isbn)}&format=json&jscmd=data`;
-    const bibData = await fetchOpenLibrary(bibUrl);
-
+    // 1. Process direct Open Library Books API candidate
     if (bibData) {
       const bibKey = `ISBN:${isbn}`;
       const item = bibData[bibKey] as Record<string, unknown> | undefined;
@@ -127,9 +141,6 @@ export async function lookupByIsbnOpenLibrary(isbn: string): Promise<BookCandida
     }
 
     // 2. Open Library Search API fallback/corroboration
-    const searchUrl = `https://openlibrary.org/search.json?isbn=${encodeURIComponent(isbn)}&limit=5`;
-    const searchData = await fetchOpenLibrary(searchUrl);
-
     if (searchData && Array.isArray(searchData.docs)) {
       for (const doc of searchData.docs) {
         const candidate = normalizeOpenLibraryBook(doc, isbn);

@@ -140,9 +140,14 @@ export async function lookupIsbnAction(isbn: string): Promise<{
 }> {
   try {
     const results = await resolveBarcodeEditionContext(isbn);
+    const top = results[0]?.providerCandidate;
+    console.log(
+      `[BarcodeExactResolution] actionName=lookupIsbnAction isbn=${isbn} resultCount=${results.length} topTitle="${top?.title || ''}" topAuthor="${top?.authors?.[0] || ''}" topIsbn13="${top?.isbn13 || ''}" topHasCover=${Boolean(top?.coverUrl)} topCoverUrl="${top?.coverUrl || ''}" topMatchType="${top?.matchType || ''}"`
+    );
     return { success: true, results };
   } catch (err: unknown) {
     const msg = err instanceof Error ? err.message : 'ISBN lookup failed';
+    console.warn(`[BarcodeExactResolution] actionName=lookupIsbnAction isbn=${isbn} ERROR="${msg}"`);
     return { success: false, results: [], error: msg };
   }
 }
@@ -157,9 +162,14 @@ export async function resolveBarcodeEditionContextAction(
 }> {
   try {
     const results = await resolveBarcodeEditionContext(isbn, hints);
+    const top = results[0]?.providerCandidate;
+    console.log(
+      `[BarcodeExactResolution] actionName=resolveBarcodeEditionContextAction isbn=${isbn} resultCount=${results.length} topTitle="${top?.title || ''}" topAuthor="${top?.authors?.[0] || ''}" topIsbn13="${top?.isbn13 || ''}" topHasCover=${Boolean(top?.coverUrl)} topCoverUrl="${top?.coverUrl || ''}" topMatchType="${top?.matchType || ''}"`
+    );
     return { success: true, results };
   } catch (err: unknown) {
     const msg = err instanceof Error ? err.message : 'Barcode edition resolution failed';
+    console.warn(`[BarcodeExactResolution] actionName=resolveBarcodeEditionContextAction isbn=${isbn} ERROR="${msg}"`);
     return { success: false, results: [], error: msg };
   }
 }

@@ -53,3 +53,8 @@ lerna-debug.log*
 /.nyc_output/
 playwright-report/
 test-results/
+
+.wrongstack/
+!/.wrongstack/
+/.wrongstack/*
+!/.wrongstack/project.json
