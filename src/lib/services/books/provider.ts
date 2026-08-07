@@ -147,17 +147,18 @@ export async function identifyBookFromCover(input: {
     }
 
     // Rule 4: Mandatory author agreement whenever author text exists in OCR/input
+    let hasAuthorMatch = false;
     if (normQueryAuthor.length >= 3 && normCandAuthor.length >= 3) {
       const authorTokens = normQueryAuthor.split(/\s+/).filter((t) => t.length >= 3);
       const candAuthorTokens = new Set(normCandAuthor.split(/\s+/).filter((t) => t.length >= 3));
-      const hasAuthorOverlap = authorTokens.some((t) => candAuthorTokens.has(t));
-      if (!hasAuthorOverlap) {
+      hasAuthorMatch = authorTokens.some((t) => candAuthorTokens.has(t));
+      if (!hasAuthorMatch) {
         console.log(`[CoverIdentify] Author conflict rejected: "${queryAuthor}" vs "${candAuthorsStr}"`);
         return false;
       }
     }
 
-    // Rule 5: Visible title conflict check
+    // Rule 5: Visible title conflict check & Title Equivalence (e.g. 1984 <-> Nineteen Eighty-Four <-> Bin Dokuz Yüz Seksen Dört)
     const titleTokens1 = new Set(normQueryTitle.split(/\s+/).filter((t) => t.length >= 2));
     const titleTokens2 = new Set(normCandTitle.split(/\s+/).filter((t) => t.length >= 2));
 
@@ -169,16 +170,27 @@ export async function identifyBookFromCover(input: {
     }
     const overlapRatio = overlap / Math.max(titleTokens1.size, titleTokens2.size);
 
-    // Rule 6: Short-title protection (e.g. <= 4 chars or 1 short word requires exact token match)
+    const norm1 = normQueryTitle
+      .replace(/\b1984\b/g, 'nineteen eighty four')
+      .replace(/\bbin dokuz yuz seksen dort\b/g, 'nineteen eighty four')
+      .replace(/\bnineteen eighty-four\b/g, 'nineteen eighty four');
+    const norm2 = normCandTitle
+      .replace(/\b1984\b/g, 'nineteen eighty four')
+      .replace(/\bbin dokuz yuz seksen dort\b/g, 'nineteen eighty four')
+      .replace(/\bnineteen eighty-four\b/g, 'nineteen eighty four');
+
+    const isTitleEquivalent = norm1 === norm2 || norm1.includes(norm2) || norm2.includes(norm1);
+
+    // Rule 6: Short-title protection (e.g. <= 4 chars or 1 short word requires exact token match or title/author equivalence)
     if (normQueryTitle.length <= 4 || titleTokens1.size === 1) {
-      if (normQueryTitle !== normCandTitle && overlapRatio < 1.0) {
+      if (!isTitleEquivalent && !hasAuthorMatch && normQueryTitle !== normCandTitle && overlapRatio < 1.0) {
         console.log(`[CoverIdentify] Short-title conflict rejected: "${queryTitle}" vs "${cand.title}"`);
         return false;
       }
     }
 
-    // Rule 7: General title disagreement threshold (must have at least 0.35 token overlap or containment)
-    if (overlapRatio < 0.35 && !normCandTitle.includes(normQueryTitle) && !normQueryTitle.includes(normCandTitle)) {
+    // Rule 7: General title disagreement threshold (must have at least 0.35 token overlap, title equivalence, or author match)
+    if (!isTitleEquivalent && !hasAuthorMatch && overlapRatio < 0.35 && !normCandTitle.includes(normQueryTitle) && !normQueryTitle.includes(normCandTitle)) {
       console.log(`[CoverIdentify] Title conflict rejected: "${queryTitle}" vs "${cand.title}" (overlap: ${overlapRatio})`);
       return false;
     }

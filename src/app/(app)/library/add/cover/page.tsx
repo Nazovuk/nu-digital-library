@@ -151,6 +151,10 @@ function CoverScanForm() {
       setDetectedTitle(finalTitle || ocrResult.suggestedTitle || '');
       setDetectedAuthor(finalAuthor || ocrResult.suggestedAuthor || '');
 
+      if (evidenceRes.success && evidenceRes.candidates && evidenceRes.candidates.length > 0) {
+        setCandidates(evidenceRes.candidates);
+      }
+
       setIsReviewingOcr(true);
 
       if (!finalTitle && !ocrResult.suggestedTitle && ocrResult.lines.length === 0) {
