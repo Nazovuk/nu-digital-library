@@ -13,7 +13,7 @@ import {
   searchBookCandidates,
   identifyBookFromCover,
 } from '@/lib/services/books/provider';
-import { reconcileSingleCoverEvidence } from '@/lib/services/books/normalization';
+import { reconcileSingleCoverEvidence, isQualityGatePassed } from '@/lib/services/books/normalization';
 import {
   resolveSingleBookOrchestrated,
   type SingleBookResolutionTrace,
@@ -188,7 +188,21 @@ export async function identifyBookFromCoverAction(input: {
   error?: string;
 }> {
   try {
+    if (!isQualityGatePassed(input.title, input.author)) {
+      return {
+        success: false,
+        candidates: [],
+        error: 'No reliable match found.',
+      };
+    }
     const candidates = await identifyBookFromCover(input);
+    if (candidates.length === 0) {
+      return {
+        success: false,
+        candidates: [],
+        error: 'No reliable match found.',
+      };
+    }
     return { success: true, candidates };
   } catch (err: unknown) {
     const msg = err instanceof Error ? err.message : 'Cover identification failed';

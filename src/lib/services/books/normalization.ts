@@ -85,6 +85,26 @@ export function isSearchableBookText(text?: string | null): boolean {
 }
 
 /**
+ * Strict Quality Gate evaluator for title and author evidence prior to catalogue search.
+ * Rejects short/garbage noise strings (e.g. title: "le", author: "ik,") from triggering catalogue queries.
+ */
+export function isQualityGatePassed(title?: string | null, author?: string | null): boolean {
+  const queryText = `${title || ''} ${author || ''}`.trim();
+  const quality = calculateQueryQualityScore(queryText);
+  if (quality < 50) return false;
+
+  const tClean = (title || '').trim().replace(/[^a-zA-Z0-9çğıöşüÇĞİÖŞÜ]/g, '');
+  const aClean = (author || '').trim().replace(/[^a-zA-Z0-9çğıöşüÇĞİÖŞÜ]/g, '');
+
+  const isFamousNumericTitle = /^(1984|2001|2024)$/.test((title || '').trim());
+
+  if (!isFamousNumericTitle && tClean.length < 2) return false;
+  if (tClean.length <= 2 && aClean.length <= 2) return false;
+
+  return true;
+}
+
+/**
  * Generic Evidence Reconciliation for Cover Ingestion.
  * Precedence: User correction > High-confidence visual analysis > Tokens shared by visual analysis & OCR > Cleaned OCR alone
  */

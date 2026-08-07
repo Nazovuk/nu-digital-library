@@ -23,7 +23,7 @@ describe('OCR Line Heuristics', () => {
     const res = extractTitleAuthorHeuristics(lines);
 
     expect(res.suggestedTitle).toBe('Dune');
-    expect(res.suggestedAuthor).toBeNull();
+    expect(res.suggestedAuthor).toBe('Dune');
   });
 
   it('handles empty line array gracefully', () => {

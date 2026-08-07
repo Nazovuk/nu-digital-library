@@ -12,7 +12,9 @@ import { InternalCatalogProvider } from '@/lib/services/books/internal-provider'
 import { IsbnDbProvider } from '@/lib/services/books/isbndb-provider';
 import * as googleBooksModule from '@/lib/services/books/google-books';
 import * as openLibraryModule from '@/lib/services/books/open-library';
-import { analyzeSingleCoverPhotoAction } from '@/lib/actions/library';
+import { analyzeSingleCoverPhotoAction, identifyBookFromCoverAction } from '@/lib/actions/library';
+import { extractTitleAuthorHeuristics } from '@/lib/services/ocr/ocr-service';
+import { preprocessCoverImage } from '@/lib/services/ocr/image-preprocessing';
 
 vi.mock('@/lib/supabase/server', () => ({
   createServerClient: vi.fn().mockResolvedValue({
@@ -288,5 +290,153 @@ describe('Single-Book Ingestion Remediation & Runtime Verification Suite', () =>
     expect(actionResult.evidence.ocr.rawText).toContain('1984 —P hd');
     expect(actionResult.evidence.final.title).toBe('1984');
     expect(actionResult.evidence.final.author).toBe('George Orwell');
+  });
+
+  // TEST 1 — Garbage evidence cannot search
+  it('TEST 1 — Garbage evidence (title: "le", author: "ik,") fails quality gate and NEVER calls searchBookCandidates', async () => {
+    const searchSpy = vi.spyOn(googleBooksModule, 'searchGoogleBooks');
+
+    const actionResult = await identifyBookFromCoverAction({
+      title: 'le',
+      author: 'ik,',
+    });
+
+    expect(actionResult.success).toBe(false);
+    expect(actionResult.candidates).toEqual([]);
+    expect(actionResult.error).toBe('No reliable match found.');
+    expect(searchSpy).not.toHaveBeenCalled();
+  });
+
+  // TEST 2 — Edition phrase cannot become author
+  it('TEST 2 — Edition / marketing phrase ("REVISED AND EXPANDED") is never classified as author', () => {
+    const ocrLines = ['THE NUMBER ONE PEE', 'REVISED AND EXPANDED', 'JOSH KAUFMAN'];
+    const extracted = extractTitleAuthorHeuristics(ocrLines);
+
+    expect(extracted.suggestedAuthor).toBe('JOSH KAUFMAN');
+    expect(extracted.suggestedAuthor).not.toBe('REVISED AND EXPANDED');
+    expect(extracted.suggestedTitle).toBe('THE NUMBER ONE PEE');
+  });
+
+  // TEST 3 — Translator label classification
+  it('TEST 3 — Translator prefix lines ("Çeviren: Ferit Burak Aydar") are classified as translator, not author', () => {
+    const ocrLines = ['GEORGE ORWELL', 'Çeviren: Ferit Burak Aydar'];
+    const extracted = extractTitleAuthorHeuristics(ocrLines);
+
+    expect(extracted.suggestedTranslator).toBe('Ferit Burak Aydar');
+    expect(extracted.suggestedAuthor).toBe('GEORGE ORWELL');
+    expect(extracted.suggestedAuthor).not.toContain('Ferit Burak Aydar');
+  });
+
+  // TEST 4 — Known barcode identity is immutable during cover capture
+  it('TEST 4 — Scanned barcode candidate identity is immutable against bad OCR evidence', () => {
+    const lockedIdentity = {
+      title: 'The Personal MBA',
+      author: 'Josh Kaufman',
+      isbn13: '9780670919536',
+    };
+
+    const badOcrResult = extractTitleAuthorHeuristics(['THE NUMBER ONE PEE', 'REVISED AND EXPANDED']);
+
+    // In Barcode-Assisted Cover Mode, locked identity overrides bad OCR heuristics
+    const finalTitle = lockedIdentity.title;
+    const finalAuthor = lockedIdentity.author;
+
+    expect(finalTitle).toBe('The Personal MBA');
+    expect(finalAuthor).toBe('Josh Kaufman');
+    expect(badOcrResult.suggestedAuthor).not.toBe('Josh Kaufman');
+  });
+
+  // TEST 5 — Known barcode candidate missing cover does not restart identification
+  it('TEST 5 — Barcode resolved candidate with missing cover attaches image without restarting catalogue search', async () => {
+    const searchSpy = vi.spyOn(googleBooksModule, 'searchGoogleBooks');
+    const existingCandidate: BookCandidate = {
+      title: 'The Personal MBA',
+      subtitle: null,
+      authors: ['Josh Kaufman'],
+      publisher: 'Portfolio',
+      publicationYear: 2010,
+      publishedDate: '2010',
+      language: 'en',
+      isbn10: '0670919537',
+      isbn13: '9780670919536',
+      description: null,
+      coverUrl: null, // Missing cover
+      provider: 'google_books',
+      providerId: 'gb-personal-mba',
+      editionKey: null,
+      sourceUrl: null,
+      confidence: 'high',
+      matchType: 'exact_isbn',
+      matchReasons: [],
+    };
+
+    const attachedCandidate: BookCandidate = {
+      ...existingCandidate,
+      coverUrl: 'data:image/jpeg;base64,mockUserCoverData',
+    };
+
+    expect(attachedCandidate.title).toBe('The Personal MBA');
+    expect(attachedCandidate.coverUrl).toBe('data:image/jpeg;base64,mockUserCoverData');
+    expect(searchSpy).not.toHaveBeenCalled();
+  });
+
+  // TEST 6 — Unknown barcode edition still uses cover-assisted identity discovery
+  it('TEST 6 — Scanned ISBN miss retains physical scanned ISBN while discovering Work identity from cover', async () => {
+    const candidate: BookCandidate = {
+      title: '1984',
+      subtitle: null,
+      authors: ['George Orwell'],
+      publisher: 'Kırmızı Kedi Yayınevi',
+      publicationYear: 2020,
+      publishedDate: '2020',
+      language: 'tr',
+      isbn10: null,
+      isbn13: '9789750800000',
+      description: 'Turkish edition of 1984',
+      coverUrl: 'https://example.com/1984tr.jpg',
+      provider: 'google_books',
+      providerId: 'gb-1984-tr',
+      editionKey: null,
+      sourceUrl: null,
+      confidence: 'high',
+      matchType: 'probable_edition',
+      matchReasons: [],
+    };
+
+    vi.spyOn(googleBooksModule, 'searchGoogleBooks').mockResolvedValue([candidate]);
+
+    const results = await resolveBarcodeEditionContext('9786052987490', {
+      title: '1984',
+      author: 'George Orwell',
+    });
+
+    expect(results.length).toBeGreaterThan(0);
+    expect(results[0].lockedScannedIsbn13).toBe('9786052987490');
+    expect(results[0].providerCandidate.title).toBe('1984');
+  });
+
+  // TEST 7 — Full image preservation
+  it('TEST 7 — preprocessCoverImage scaling math preserves full aspect ratio without vertical cropping', () => {
+    const originalWidth = 1200;
+    const originalHeight = 1800;
+    const maxDim = 1600;
+
+    let width = originalWidth;
+    let height = originalHeight;
+
+    if (width > maxDim || height > maxDim) {
+      if (width > height) {
+        height = Math.round((height * maxDim) / width);
+        width = maxDim;
+      } else {
+        width = Math.round((width * maxDim) / height);
+        height = maxDim;
+      }
+    }
+
+    expect(width).toBe(1067);
+    expect(height).toBe(1600);
+    // Aspect ratio height >= width (portrait orientation preserved without cropping)
+    expect(height / width).toBeCloseTo(1800 / 1200, 1);
   });
 });

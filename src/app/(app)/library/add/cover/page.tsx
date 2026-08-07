@@ -147,12 +147,42 @@ function CoverScanForm() {
       const finalTitle = evidenceRes.success ? evidenceRes.evidence.final.title : ocrResult.suggestedTitle;
       const finalAuthor = evidenceRes.success ? evidenceRes.evidence.final.author : ocrResult.suggestedAuthor;
 
-      // Set reconciled title and author
-      setDetectedTitle(finalTitle || ocrResult.suggestedTitle || '');
-      setDetectedAuthor(finalAuthor || ocrResult.suggestedAuthor || '');
+      // MODE B — BARCODE-ASSISTED COVER CAPTURE: Preserve locked barcode identity against bad OCR overwrites
+      if (barcodeContext && barcodeContext.resolvedTitle) {
+        setDetectedTitle(barcodeContext.resolvedTitle);
+        if (barcodeContext.resolvedAuthor) {
+          setDetectedAuthor(barcodeContext.resolvedAuthor);
+        }
+        const lockedCandidate: BookCandidate = {
+          title: barcodeContext.resolvedTitle,
+          subtitle: null,
+          authors: [barcodeContext.resolvedAuthor || 'Unknown Author'],
+          description: null,
+          publicationYear: null,
+          publishedDate: null,
+          publisher: null,
+          language: null,
+          isbn13: barcodeContext.scannedIsbn13,
+          isbn10: barcodeContext.scannedIsbn10 || null,
+          coverUrl: preprocessed.dataUrl,
+          provider: 'manual',
+          providerId: `barcode-cover-${barcodeContext.scannedIsbn13}`,
+          editionKey: null,
+          sourceUrl: null,
+          confidence: 'high',
+          matchType: 'exact_isbn',
+          matchReasons: [],
+        };
+        setCandidates([lockedCandidate]);
+        setSelectedCandidate(lockedCandidate);
+      } else {
+        // MODE A — STANDALONE COVER IDENTIFICATION
+        setDetectedTitle(finalTitle || ocrResult.suggestedTitle || '');
+        setDetectedAuthor(finalAuthor || ocrResult.suggestedAuthor || '');
 
-      if (evidenceRes.success && evidenceRes.candidates && evidenceRes.candidates.length > 0) {
-        setCandidates(evidenceRes.candidates);
+        if (evidenceRes.success && evidenceRes.candidates && evidenceRes.candidates.length > 0) {
+          setCandidates(evidenceRes.candidates);
+        }
       }
 
       setIsReviewingOcr(true);
@@ -383,7 +413,7 @@ function CoverScanForm() {
               {/* Image Preview */}
               <div className="space-y-3">
                 <div className="relative aspect-[2/3] bg-slate-950 rounded-xl overflow-hidden border border-slate-800 shadow-xl">
-                  <img src={imagePreviewUrl} alt="Cover preview" className="w-full h-full object-cover" />
+                  <img src={imagePreviewUrl} alt="Cover preview" className="w-full h-full object-contain bg-slate-950 p-1" />
                   {isProcessing && (
                     <div className="absolute inset-0 bg-slate-950/80 backdrop-blur-sm flex flex-col items-center justify-center p-4 text-center space-y-3">
                       <Loader2 className="w-8 h-8 text-amber-500 animate-spin" />

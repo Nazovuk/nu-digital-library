@@ -9,69 +9,98 @@ export interface OcrTextResult {
   lines: string[];
   suggestedTitle: string | null;
   suggestedAuthor: string | null;
+  suggestedTranslator?: string | null;
   confidence: number;
 }
 
 /**
- * Extracts title and author heuristics from raw OCR line array.
- * Filters out metadata noise (barcodes, prices, websites, publisher tags).
+  * Edition, subtitle, and marketing phrases that must NEVER be classified as author.
+  */
+const EDITION_MARKETING_REGEX = /^(revised|expanded|edition|bestseller|number\s+one|volume|part|a\s+novel|special\s+edition|updated|in\s+a\s+single\s+volume|baskı|baski|cilt|yayınları|yayinevi)/i;
+const TRANSLATOR_PREFIX_REGEX = /^(çeviren|çeviri|çev|translated by|translator|ed\.?|edited by)[:\s]+/i;
+const NOISE_REGEX = /^(isbn|www\.|http|edition|published|printed|price|by\s*$|\$|\d{10,13}|yayinevi|yayinlari|baski)/i;
+const EXPLICIT_AUTHOR_PREFIX_REGEX = /^(by|yazan|yazar|author)[:\s]+/i;
+
+/**
+ * Extracts title, author, and translator heuristics from raw OCR line array.
+ * Filters out metadata noise (barcodes, prices, websites, publisher tags, edition statements).
  */
 export function extractTitleAuthorHeuristics(lines: string[]): {
   suggestedTitle: string | null;
   suggestedAuthor: string | null;
+  suggestedTranslator: string | null;
 } {
   if (!lines || lines.length === 0) {
-    return { suggestedTitle: null, suggestedAuthor: null };
+    return { suggestedTitle: null, suggestedAuthor: null, suggestedTranslator: null };
   }
 
-  // Filter out metadata noise lines (barcodes, prices, websites, publisher tags)
-  const noiseRegex = /^(isbn|www\.|http|edition|published|printed|price|by\s*$|\$|\d{10,13}|yayinevi|yayinlari|baski)/i;
-  const authorPrefixRegex = /^(by|yazan|yazar|author|edited by|translated by)[:\s]+/i;
+  let suggestedTranslator: string | null = null;
+  const filteredLines: string[] = [];
 
-  const cleanLines = lines
-    .map((l) => l.trim())
-    .filter((l) => l.length >= 2 && !noiseRegex.test(l));
+  for (const l of lines) {
+    const trimmed = l.trim();
+    if (trimmed.length < 2 || NOISE_REGEX.test(trimmed)) continue;
 
-  if (cleanLines.length === 0) {
-    return { suggestedTitle: null, suggestedAuthor: null };
+    if (TRANSLATOR_PREFIX_REGEX.test(trimmed) || /çeviren[:\s]/i.test(trimmed)) {
+      const name = trimmed.replace(TRANSLATOR_PREFIX_REGEX, '').replace(/çeviren[:\s]*/i, '').trim();
+      if (name && !suggestedTranslator) {
+        suggestedTranslator = name;
+      }
+      continue;
+    }
+
+    filteredLines.push(trimmed);
+  }
+
+  if (filteredLines.length === 0) {
+    return { suggestedTitle: null, suggestedAuthor: null, suggestedTranslator };
   }
 
   let suggestedTitle: string | null = null;
   let suggestedAuthor: string | null = null;
 
-  // 1. Look for explicit author prefix
-  const authorLineIdx = cleanLines.findIndex((l) => authorPrefixRegex.test(l));
+  // 1. Look for explicit author prefix (e.g. "By Josh Kaufman", "Yazan: George Orwell")
+  const authorLineIdx = filteredLines.findIndex((l) => EXPLICIT_AUTHOR_PREFIX_REGEX.test(l));
   if (authorLineIdx !== -1) {
-    suggestedAuthor = cleanLines[authorLineIdx].replace(authorPrefixRegex, '').trim();
-    const titleLines = cleanLines.filter((_, idx) => idx !== authorLineIdx);
+    suggestedAuthor = filteredLines[authorLineIdx].replace(EXPLICIT_AUTHOR_PREFIX_REGEX, '').trim();
+    const titleLines = filteredLines.filter((_, idx) => idx !== authorLineIdx && !EDITION_MARKETING_REGEX.test(filteredLines[idx]));
     if (titleLines.length > 0) {
       suggestedTitle = titleLines[0];
     }
-  } else if (cleanLines.length === 1) {
-    // Single line: might contain both title and author or title only
-    suggestedTitle = cleanLines[0];
+  } else if (filteredLines.length === 1) {
+    if (!EDITION_MARKETING_REGEX.test(filteredLines[0])) {
+      suggestedTitle = filteredLines[0];
+      suggestedAuthor = filteredLines[0];
+    }
   } else {
     // Multi-line layout:
-    // Identify author line (typically 2-3 words, proper case/all caps, often at bottom or top)
-    const authorIndex = cleanLines.findIndex((l, idx) => {
+    // Identify author line (1-4 words, no digits, NOT an edition/marketing phrase)
+    // Search from bottom up because author names typically appear at the bottom or top of covers
+    const candidatesForAuthor = filteredLines.map((l, idx) => {
       const words = l.split(/\s+/);
       const isAuthorLength = words.length >= 1 && words.length <= 4;
       const noDigits = !/\d/.test(l);
-      // Give preference to line 1 or last line if it matches author name pattern
-      return isAuthorLength && noDigits && (idx === 0 || idx === cleanLines.length - 1);
+      const isMarketing = EDITION_MARKETING_REGEX.test(l);
+      return { line: l, idx, isValid: isAuthorLength && noDigits && !isMarketing };
     });
 
-    if (authorIndex !== -1 && cleanLines.length > 1) {
-      suggestedAuthor = cleanLines[authorIndex];
-      const titleLines = cleanLines.filter((_, idx) => idx !== authorIndex);
-      suggestedTitle = titleLines.join(' ');
+    // Prefer last line (bottom of cover), then first line
+    const bottomMatch = candidatesForAuthor.find((c) => c.isValid && c.idx === filteredLines.length - 1);
+    const topMatch = candidatesForAuthor.find((c) => c.isValid && c.idx === 0);
+    const authorMatch = bottomMatch || topMatch || candidatesForAuthor.find((c) => c.isValid);
+
+    if (authorMatch && filteredLines.length > 1) {
+      suggestedAuthor = authorMatch.line;
+      const titleLines = filteredLines.filter((_, idx) => idx !== authorMatch.idx && !EDITION_MARKETING_REGEX.test(filteredLines[idx]));
+      suggestedTitle = titleLines.length > 0 ? titleLines[0] : authorMatch.line;
     } else {
-      suggestedTitle = cleanLines[0];
-      suggestedAuthor = cleanLines[1];
+      const nonMarketingLines = filteredLines.filter((l) => !EDITION_MARKETING_REGEX.test(l));
+      suggestedTitle = nonMarketingLines[0] || null;
+      suggestedAuthor = nonMarketingLines[1] || nonMarketingLines[0] || null;
     }
   }
 
-  return { suggestedTitle, suggestedAuthor };
+  return { suggestedTitle, suggestedAuthor, suggestedTranslator };
 }
 
 /**
@@ -108,6 +137,7 @@ export async function terminateReusableWorker(worker: unknown): Promise<void> {
 
 /**
  * Runs OCR on an image Blob using an existing reusable Tesseract.js worker instance.
+ * Preserves raw line breaks without concatenating all words into one line.
  */
 export async function recognizeWithWorker(
   worker: unknown,
@@ -115,36 +145,24 @@ export async function recognizeWithWorker(
 ): Promise<OcrTextResult> {
   try {
     const ret = await (worker as { recognize: (b: Blob) => Promise<{ data: unknown }> }).recognize(imageBlob);
+    const rawData = ret.data as { text?: string; confidence?: number };
+    const rawText = rawData.text || '';
 
-    // Filter low confidence words (< 35) to eliminate OCR symbol noise
-    const rawData = ret.data as unknown as { text?: string; confidence?: number; words?: Array<{ text: string; confidence: number }> };
-    const validWords = (rawData.words || [])
-      .filter((w: { confidence: number; text: string }) => w.confidence >= 35 && w.text.trim().length > 0)
-      .map((w: { confidence: number; text: string }) => w.text.trim());
-
-    const rawText = (ret.data as { text?: string }).text || '';
-
-    // Reconstruct lines from high-confidence words if available, else raw lines
-    let lines = rawText
+    // Preserve actual line breaks from OCR engine
+    const lines = rawText
       .split(/\r?\n/)
       .map((l: string) => l.trim())
-      .filter(Boolean);
+      .filter((l: string) => l.length >= 2);
 
-    if (validWords.length > 0) {
-      const cleanLine = validWords.join(' ');
-      if (cleanLine.length >= 3) {
-        lines = [cleanLine, ...lines.filter((l: string) => l !== cleanLine)];
-      }
-    }
-
-    const confidence = (ret.data as { confidence?: number }).confidence || 0;
-    const { suggestedTitle, suggestedAuthor } = extractTitleAuthorHeuristics(lines);
+    const confidence = rawData.confidence || 0;
+    const { suggestedTitle, suggestedAuthor, suggestedTranslator } = extractTitleAuthorHeuristics(lines);
 
     return {
       rawText,
       lines,
       suggestedTitle,
       suggestedAuthor,
+      suggestedTranslator,
       confidence,
     };
   } catch (error: unknown) {
@@ -155,6 +173,7 @@ export async function recognizeWithWorker(
       lines: [],
       suggestedTitle: null,
       suggestedAuthor: null,
+      suggestedTranslator: null,
       confidence: 0,
     };
   }
