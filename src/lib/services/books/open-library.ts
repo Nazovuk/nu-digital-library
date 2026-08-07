@@ -4,6 +4,7 @@
  */
 
 import { normalizeOpenLibraryBook } from './normalization';
+import { normalizeIsbn } from './isbn';
 import type { BookCandidate } from './types';
 
 // Simple in-memory LRU cache for search results (expires after 10 minutes)
@@ -68,18 +69,73 @@ export async function lookupByIsbnOpenLibrary(isbn: string): Promise<BookCandida
   }
 
   const fetchPromise = (async () => {
-    const url = `https://openlibrary.org/search.json?isbn=${encodeURIComponent(isbn)}&limit=5`;
-    const data = await fetchOpenLibrary(url);
+    const candidates: BookCandidate[] = [];
 
-    if (!data || !Array.isArray(data.docs) || data.docs.length === 0) {
-      return [];
+    // 1. Direct Open Library Books API (exact edition metadata & cover lookup)
+    const bibUrl = `https://openlibrary.org/api/books?bibkeys=ISBN:${encodeURIComponent(isbn)}&format=json&jscmd=data`;
+    const bibData = await fetchOpenLibrary(bibUrl);
+
+    if (bibData) {
+      const bibKey = `ISBN:${isbn}`;
+      const item = bibData[bibKey] as Record<string, unknown> | undefined;
+      if (item && typeof item === 'object' && item.title) {
+        const title = String(item.title).trim();
+        const rawAuthors = Array.isArray(item.authors)
+          ? item.authors.map((a: Record<string, unknown>) => (a && typeof a.name === 'string' ? a.name.trim() : '')).filter(Boolean)
+          : [];
+        const authors = rawAuthors.length > 0 ? rawAuthors : ['Unknown Author'];
+
+        let coverUrl: string | null = null;
+        if (item.cover && typeof item.cover === 'object') {
+          const c = item.cover as Record<string, string>;
+          coverUrl = c.large || c.medium || c.small || null;
+        }
+
+        const publishers = Array.isArray(item.publishers)
+          ? item.publishers.map((p: Record<string, unknown>) => (p && typeof p.name === 'string' ? p.name.trim() : '')).filter(Boolean)
+          : [];
+
+        const pubDateStr = typeof item.publish_date === 'string' ? item.publish_date : null;
+        let publicationYear: number | null = null;
+        if (pubDateStr) {
+          const m = pubDateStr.match(/\b(1\d\d\d|20\d\d)\b/);
+          if (m) publicationYear = parseInt(m[1], 10);
+        }
+
+        const normIsbn = normalizeIsbn(isbn);
+        candidates.push({
+          provider: 'open_library',
+          providerId: `ol-bib-${isbn}`,
+          title,
+          subtitle: typeof item.subtitle === 'string' ? item.subtitle.trim() : null,
+          authors,
+          publisher: publishers[0] || null,
+          publicationYear,
+          publishedDate: pubDateStr,
+          isbn10: normIsbn.isbn10 || null,
+          isbn13: normIsbn.canonicalIsbn13 || null,
+          description: null,
+          coverUrl,
+          language: null,
+          editionKey: typeof item.url === 'string' ? (item.url.match(/OL\d+M/)?.[0] || null) : null,
+          sourceUrl: typeof item.url === 'string' ? item.url : `https://openlibrary.org/isbn/${isbn}`,
+          confidence: 'high',
+          matchType: 'exact_isbn',
+          matchReasons: ['Source: Open Library Books API', 'Exact ISBN match in Open Library'],
+        });
+      }
     }
 
-    const candidates: BookCandidate[] = [];
-    for (const doc of data.docs) {
-      const candidate = normalizeOpenLibraryBook(doc, isbn);
-      if (candidate) {
-        candidates.push(candidate);
+    // 2. Open Library Search API fallback/corroboration
+    const searchUrl = `https://openlibrary.org/search.json?isbn=${encodeURIComponent(isbn)}&limit=5`;
+    const searchData = await fetchOpenLibrary(searchUrl);
+
+    if (searchData && Array.isArray(searchData.docs)) {
+      for (const doc of searchData.docs) {
+        const candidate = normalizeOpenLibraryBook(doc, isbn);
+        if (candidate) {
+          candidates.push(candidate);
+        }
       }
     }
 

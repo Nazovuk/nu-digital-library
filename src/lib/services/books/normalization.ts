@@ -435,10 +435,24 @@ export function normalizeOpenLibraryBook(doc: Record<string, unknown>, searchIsb
 
   if (searchIsbn) {
     const normSearch = normalizeIsbn(searchIsbn);
-    if (
-      (normSearch.canonicalIsbn13 && normSearch.canonicalIsbn13 === isbn13) ||
-      (normSearch.isbn10 && normSearch.isbn10 === isbn10)
-    ) {
+    let isExactMatchInDoc = false;
+
+    if (Array.isArray(doc.isbn)) {
+      for (const raw of doc.isbn as string[]) {
+        const norm = normalizeIsbn(raw);
+        if (
+          (normSearch.canonicalIsbn13 && norm.canonicalIsbn13 === normSearch.canonicalIsbn13) ||
+          (normSearch.isbn10 && norm.isbn10 === normSearch.isbn10)
+        ) {
+          isExactMatchInDoc = true;
+          if (normSearch.canonicalIsbn13) isbn13 = normSearch.canonicalIsbn13;
+          if (normSearch.isbn10) isbn10 = normSearch.isbn10;
+          break;
+        }
+      }
+    }
+
+    if (isExactMatchInDoc) {
       confidence = 'high';
       matchType = 'exact_isbn';
       matchReasons.push('Exact ISBN match in Open Library');

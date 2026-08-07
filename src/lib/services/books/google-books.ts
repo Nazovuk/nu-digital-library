@@ -39,11 +39,22 @@ async function fetchGoogleBooks(url: string): Promise<Record<string, unknown> | 
   }
 }
 
+function getGoogleBooksApiKey(): string {
+  const envKey = process.env.GOOGLE_BOOKS_API_KEY || process.env.GOOGLE_AI_API_KEY || process.env.AI_API_KEY || process.env.GEMINI_API_KEY;
+  if (envKey && envKey.trim().startsWith('AIzaSy')) {
+    return envKey.trim();
+  }
+  if (process.env.GOOGLE_BOOKS_API_KEY && !process.env.GOOGLE_BOOKS_API_KEY.startsWith('AQ.')) {
+    return process.env.GOOGLE_BOOKS_API_KEY.trim();
+  }
+  return '';
+}
+
 /**
  * Exact ISBN lookup via Google Books API
  */
 export async function lookupByIsbnGoogleBooks(isbn: string): Promise<BookCandidate[]> {
-  const apiKey = process.env.GOOGLE_BOOKS_API_KEY;
+  const apiKey = getGoogleBooksApiKey();
   const keyParam = apiKey ? `&key=${apiKey}` : '';
   const url = `https://www.googleapis.com/books/v1/volumes?q=isbn:${encodeURIComponent(isbn)}${keyParam}`;
   const data = await fetchGoogleBooks(url);
@@ -69,7 +80,7 @@ export async function lookupByIsbnGoogleBooks(isbn: string): Promise<BookCandida
 export async function searchGoogleBooks(query: string): Promise<BookCandidate[]> {
   if (!query || query.trim().length < 2) return [];
 
-  const apiKey = process.env.GOOGLE_BOOKS_API_KEY;
+  const apiKey = getGoogleBooksApiKey();
   const keyParam = apiKey ? `&key=${apiKey}` : '';
   const url = `https://www.googleapis.com/books/v1/volumes?q=${encodeURIComponent(query.trim())}&maxResults=20${keyParam}`;
   const data = await fetchGoogleBooks(url);
