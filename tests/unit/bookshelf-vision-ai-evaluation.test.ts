@@ -1,7 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { normalizedToSourceBox, type NormalizedBox } from '@/lib/services/bookshelf/coordinates';
 import { trimSpineCropCanvas } from '@/lib/services/bookshelf/image-pipeline';
-import { isSearchableBookText } from '@/lib/services/books/normalization';
 import type { VisionSpineEvidence } from '@/lib/providers/types';
 
 describe('Vision AI Bookshelf Analysis & Bounds Safety Evaluation', () => {

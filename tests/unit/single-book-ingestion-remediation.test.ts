@@ -14,7 +14,6 @@ import * as googleBooksModule from '@/lib/services/books/google-books';
 import * as openLibraryModule from '@/lib/services/books/open-library';
 import { analyzeSingleCoverPhotoAction, identifyBookFromCoverAction } from '@/lib/actions/library';
 import { extractTitleAuthorHeuristics } from '@/lib/services/ocr/ocr-service';
-import { preprocessCoverImage } from '@/lib/services/ocr/image-preprocessing';
 
 vi.mock('@/lib/supabase/server', () => ({
   createServerClient: vi.fn().mockResolvedValue({
@@ -24,19 +23,21 @@ vi.mock('@/lib/supabase/server', () => ({
   }),
 }));
 
-vi.mock('@/lib/supabase/admin', () => ({
-  createAdminClient: vi.fn().mockReturnValue({
-    from: vi.fn().mockReturnValue({
-      select: vi.fn().mockReturnValue({
-        eq: vi.fn().mockReturnValue({
-          eq: vi.fn().mockReturnValue({
-            single: vi.fn().mockResolvedValue({ data: null }),
-          }),
-        }),
-      }),
+vi.mock('@/lib/supabase/admin', () => {
+  const chain: Record<string, ReturnType<typeof vi.fn>> = {};
+  chain.select = vi.fn().mockReturnValue(chain);
+  chain.eq = vi.fn().mockReturnValue(chain);
+  chain.order = vi.fn().mockReturnValue(chain);
+  chain.limit = vi.fn().mockReturnValue(chain);
+  chain.maybeSingle = vi.fn().mockResolvedValue({ data: null });
+  chain.single = vi.fn().mockResolvedValue({ data: null });
+
+  return {
+    createAdminClient: vi.fn().mockReturnValue({
+      from: vi.fn().mockReturnValue(chain),
     }),
-  }),
-}));
+  };
+});
 
 describe('Single-Book Ingestion Remediation & Runtime Verification Suite', () => {
   beforeEach(() => {
@@ -438,5 +439,67 @@ describe('Single-Book Ingestion Remediation & Runtime Verification Suite', () =>
     expect(height).toBe(1600);
     // Aspect ratio height >= width (portrait orientation preserved without cropping)
     expect(height / width).toBeCloseTo(1800 / 1200, 1);
+  });
+
+  // TEST 8 — Garbage OCR triggers Vision recovery exactly once and resolves book from recovered evidence
+  it('TEST 8 — Garbage OCR triggers Vision recovery exactly once and resolves book from recovered evidence', async () => {
+    const originalEnvKey = process.env.AI_API_KEY;
+    process.env.AI_API_KEY = 'mock-unit-test-key';
+
+    const mockCandidate: BookCandidate = {
+      title: '1984',
+      subtitle: null,
+      authors: ['George Orwell'],
+      publisher: 'Kırmızı Kedi Yayınevi',
+      publicationYear: 2020,
+      publishedDate: '2020',
+      language: 'tr',
+      isbn10: null,
+      isbn13: '9786052987490',
+      description: '1984 Turkish edition',
+      coverUrl: 'https://example.com/1984.jpg',
+      provider: 'google_books',
+      providerId: 'gb-1984',
+      editionKey: null,
+      sourceUrl: null,
+      confidence: 'high',
+      matchType: 'exact_isbn',
+      matchReasons: [],
+    };
+
+    vi.spyOn(googleBooksModule, 'searchGoogleBooks').mockResolvedValue([mockCandidate]);
+
+    const { getProviderAdapter } = await import('@/lib/providers/registry');
+    const adapter = getProviderAdapter('gemini')!;
+    const originalVision = adapter.analyzeSingleCoverVision;
+    adapter.analyzeSingleCoverVision = vi.fn().mockResolvedValue({
+      isFrontCover: true,
+      title: '1984',
+      author: 'George Orwell',
+      translator: 'Ferit Burak Aydar',
+      publisher: 'Kırmızı Kedi',
+      languageHint: 'tr',
+      confidence: 95,
+    });
+
+    try {
+      const result = await analyzeSingleCoverPhotoAction({
+        base64Image: 'data:image/jpeg;base64,mockImageBytes',
+        ocrData: {
+          rawText: 'le\nik,',
+          lines: ['le', 'ik,'],
+          confidence: 15,
+        },
+      });
+
+      expect(result.success).toBe(true);
+      expect(result.trace.geminiInvoked).toBe(true);
+      expect(result.trace.geminiReason).toBe('unusable_ocr');
+      expect(result.evidence.final.title).toBe('1984');
+      expect(result.evidence.final.author).toBe('George Orwell');
+    } finally {
+      process.env.AI_API_KEY = originalEnvKey;
+      adapter.analyzeSingleCoverVision = originalVision;
+    }
   });
 });

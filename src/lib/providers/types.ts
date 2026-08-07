@@ -156,12 +156,30 @@ export interface VisionBookshelfResult {
     | 'unsupported_capability';
 }
 
+export type SingleCoverVisionResult = {
+  isFrontCover: boolean | null;
+  title: string | null;
+  author: string | null;
+  translator: string | null;
+  publisher: string | null;
+  languageHint: string | null;
+  confidence: number;
+};
+
 export interface ProviderAdapter {
   descriptor: ProviderDescriptor;
   healthCheck(apiKey?: string, endpointUrl?: string, modelId?: string): Promise<{ ok: boolean; message: string }>;
   analyzeBookshelfVision?(
-    imageBlob: Blob | ArrayBuffer,
+    imageBlob: Blob | ArrayBuffer | Uint8Array,
     apiKey: string,
     options?: { endpointUrl?: string; modelId?: string; scanRequestId?: string; imageMimeType?: string; dataUrlLength?: number }
   ): Promise<VisionBookshelfResult>;
+  analyzeSingleCoverVision?(
+    imageBlob: Blob | ArrayBuffer | Uint8Array,
+    apiKey: string,
+    options?: {
+      scanRequestId?: string;
+      imageMimeType?: string;
+    }
+  ): Promise<SingleCoverVisionResult | null>;
 }

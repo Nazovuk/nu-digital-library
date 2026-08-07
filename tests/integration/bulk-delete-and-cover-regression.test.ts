@@ -1,8 +1,6 @@
 // @vitest-environment node
 import { describe, it, expect, vi } from 'vitest';
 import { bulkRemoveLibraryEntriesAction, repairExistingMissingCoversAction } from '@/lib/actions/library';
-import { searchBookCandidates } from '@/lib/services/books/provider';
-import { downloadCoverImageSafely } from '@/lib/services/books/ssrf-guard';
 
 vi.mock('next/headers', () => ({
   cookies: vi.fn(() => ({

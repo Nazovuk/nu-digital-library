@@ -274,36 +274,46 @@ export async function analyzeSingleCoverPhotoAction(input: {
     if (!apiKey) return null;
 
     try {
-      const adapter = getProviderAdapter(providerId) as { analyzeBookshelfPhoto?: (opts: unknown) => Promise<unknown> } | undefined;
-      if (!adapter || typeof adapter.analyzeBookshelfPhoto !== 'function') return null;
+      const adapter = getProviderAdapter(providerId);
+      if (!adapter) return null;
 
       const cleanBase64 = recoveryInput.base64Image.replace(/^data:image\/\w+;base64,/, '');
       const imageBuffer = Buffer.from(cleanBase64, 'base64');
 
-      const visionResult = await adapter.analyzeBookshelfPhoto({
-        imageBuffer,
-        apiKey,
-        promptOverride: `Analyze this single book cover photo. Extract strictly:
-1. Title
-2. Author
-3. Translator
-4. Publisher
-5. Language
+      if (typeof adapter.analyzeSingleCoverVision === 'function') {
+        const coverRes = await adapter.analyzeSingleCoverVision(imageBuffer, apiKey);
+        if (coverRes && (coverRes.title || coverRes.author)) {
+          return {
+            title: coverRes.title,
+            author: coverRes.author,
+            translator: coverRes.translator,
+            publisher: coverRes.publisher,
+            language: coverRes.languageHint,
+            visibleText: coverRes.title ? [coverRes.title] : [],
+            confidence: coverRes.confidence,
+          };
+        }
+      }
 
-Return valid JSON with keys: title, author, translator, publisher, language, confidence.`,
-      }) as { books?: Array<{ title?: string; authors?: string[]; translator?: string; publisher?: string; language?: string; detectedSpineText?: string; confidenceScore?: number }> } | null;
-
-      if (visionResult && visionResult.books && visionResult.books.length > 0) {
-        const b = visionResult.books[0];
-        return {
-          title: b.title || null,
-          author: b.authors ? b.authors[0] : null,
-          translator: b.translator || null,
-          publisher: b.publisher || null,
-          language: b.language || null,
-          visibleText: b.detectedSpineText ? [b.detectedSpineText] : [],
-          confidence: b.confidenceScore || 80,
-        };
+      if (typeof adapter.analyzeBookshelfVision === 'function') {
+        const shelfRes = await adapter.analyzeBookshelfVision(imageBuffer, apiKey);
+        if (shelfRes && shelfRes.spines && shelfRes.spines.length > 0) {
+          const topSpine = shelfRes.spines[0];
+          const spineText = Array.isArray(topSpine.visibleText)
+            ? topSpine.visibleText
+            : typeof topSpine.visibleText === 'string'
+            ? [topSpine.visibleText]
+            : [];
+          return {
+            title: topSpine.proposedTitle || topSpine.title || null,
+            author: topSpine.proposedAuthor || topSpine.author || null,
+            translator: null,
+            publisher: topSpine.proposedPublisher || null,
+            language: topSpine.proposedLanguage || null,
+            visibleText: spineText,
+            confidence: topSpine.overallConfidence || 80,
+          };
+        }
       }
     } catch {
       // Vision recovery error safely returns null
@@ -318,6 +328,17 @@ Return valid JSON with keys: title, author, translator, publisher, language, con
       userCorrections: input.userCorrections,
       base64Image: input.base64Image,
       visionRecovery,
+    });
+
+    console.log('[SingleCoverResolution]', {
+      event: 'single_cover_resolution',
+      source: 'cover',
+      ocrTitleLength: input.ocrData?.lines?.[0]?.length || 0,
+      recoveryRequired: outcome.trace.geminiInvoked,
+      recoveryReason: outcome.trace.geminiReason,
+      visionInvoked: outcome.trace.geminiInvoked,
+      postVisionCandidateCount: outcome.candidates.length,
+      finalStrategy: outcome.trace.finalStrategy,
     });
 
     return {

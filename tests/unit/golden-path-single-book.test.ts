@@ -19,19 +19,21 @@ vi.mock('@/lib/supabase/server', () => ({
   }),
 }));
 
-vi.mock('@/lib/supabase/admin', () => ({
-  createAdminClient: vi.fn().mockReturnValue({
-    from: vi.fn().mockReturnValue({
-      select: vi.fn().mockReturnValue({
-        eq: vi.fn().mockReturnValue({
-          eq: vi.fn().mockReturnValue({
-            single: vi.fn().mockResolvedValue({ data: null }),
-          }),
-        }),
-      }),
+vi.mock('@/lib/supabase/admin', () => {
+  const chain: Record<string, ReturnType<typeof vi.fn>> = {};
+  chain.select = vi.fn().mockReturnValue(chain);
+  chain.eq = vi.fn().mockReturnValue(chain);
+  chain.order = vi.fn().mockReturnValue(chain);
+  chain.limit = vi.fn().mockReturnValue(chain);
+  chain.maybeSingle = vi.fn().mockResolvedValue({ data: null });
+  chain.single = vi.fn().mockResolvedValue({ data: null });
+
+  return {
+    createAdminClient: vi.fn().mockReturnValue({
+      from: vi.fn().mockReturnValue(chain),
     }),
-  }),
-}));
+  };
+});
 
 describe('Golden Path Single-Book Ingestion Regression Test Suite (P0)', () => {
   beforeEach(() => {

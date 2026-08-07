@@ -3,6 +3,7 @@ import type {
   ProviderAdapter,
   ProviderDescriptor,
   RejectedItemDiagnostic,
+  SingleCoverVisionResult,
   VisionBookshelfResult,
   VisionDiagnostics,
   VisionSpineEvidence,
@@ -759,5 +760,92 @@ Rules:
       latencyMs: Date.now() - startTime,
       diagnostics,
     };
+  }
+
+  async analyzeSingleCoverVision(
+    imageBlob: Blob | ArrayBuffer,
+    apiKey: string,
+    options?: {
+      scanRequestId?: string;
+      imageMimeType?: string;
+    }
+  ): Promise<SingleCoverVisionResult | null> {
+    const available = await this.getAvailableVisionModels(apiKey).catch(() => ['gemini-3.6-flash']);
+    const model = available[0] || 'gemini-3.6-flash';
+
+    const imageBuffer = Buffer.from(imageBlob instanceof Blob ? await imageBlob.arrayBuffer() : imageBlob);
+    const base64Image = imageBuffer.toString('base64');
+    const mimeType = options?.imageMimeType || 'image/jpeg';
+
+    const prompt = `Analyze this single book cover photograph. Extract strictly the text and metadata visible on the front cover.
+
+Return ONLY a JSON object conforming strictly to this schema:
+{
+  "isFrontCover": true,
+  "title": "string or null",
+  "author": "string or null",
+  "translator": "string or null",
+  "publisher": "string or null",
+  "languageHint": "string or null",
+  "confidence": 90
+}
+
+Rules:
+1. Read ONLY physically visible evidence from the front cover image.
+2. Do NOT invent ISBNs, publication years, or missing edition details.
+3. Do NOT classify translators or editors as author.
+4. Do NOT classify marketing subheads (e.g. "REVISED AND EXPANDED", "BESTSELLER", "NUMBER ONE") as title or author.
+5. Preserve Turkish characters (e.g. ı, İ, ş, Ş, ğ, Ğ, ü, Ü, ö, Ö, ç, Ç) exactly as visible on the cover.
+6. Return null for title or author if uncertain.`;
+
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey.trim()}`;
+    let attempts = 0;
+    while (attempts < 2) {
+      attempts++;
+      try {
+        const res = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contents: [
+              {
+                parts: [
+                  { text: prompt },
+                  { inline_data: { mime_type: mimeType, data: base64Image } },
+                ],
+              },
+            ],
+          }),
+        });
+
+        if (!res.ok) continue;
+
+        const data = (await res.json()) as {
+          candidates?: Array<{
+            content?: {
+              parts?: Array<{ text?: string }>;
+            };
+          }>;
+        };
+
+        const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+        const jsonMatch = rawText.match(/\{[\s\S]*\}/);
+        if (jsonMatch) {
+          const parsed = JSON.parse(jsonMatch[0]) as Partial<SingleCoverVisionResult>;
+          return {
+            isFrontCover: typeof parsed.isFrontCover === 'boolean' ? parsed.isFrontCover : true,
+            title: parsed.title || null,
+            author: parsed.author || null,
+            translator: parsed.translator || null,
+            publisher: parsed.publisher || null,
+            languageHint: parsed.languageHint || null,
+            confidence: typeof parsed.confidence === 'number' ? parsed.confidence : 80,
+          };
+        }
+      } catch {
+        // Fall back or retry
+      }
+    }
+    return null;
   }
 }
