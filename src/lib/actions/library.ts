@@ -496,6 +496,10 @@ export async function enrichBookMetadataAction(
   return { success: true };
 }
 
-export async function repairExistingMissingCoversAction(): Promise<{ success: boolean; repairedCount: number }> {
+export async function repairExistingMissingCoversAction(): Promise<{ success: boolean; repairedCount: number; error?: string }> {
+  const supabase = await createServerClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return { success: false, repairedCount: 0, error: 'Authentication required' };
+
   return { success: true, repairedCount: 0 };
 }
