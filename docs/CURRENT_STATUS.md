@@ -1,9 +1,9 @@
 # CURRENT STATUS — NU Digital Library
 
 **Last Updated**: 2026-08-08  
-**Current Phase**: Phase 3 (Book Detail, Deduplication & Share UX Cleanup Completed)  
-**Production Deployment**: Live on Vercel (`https://nu-digital-library-iqqrk2tdt-nazovuks-projects.vercel.app` -> `nu-digital-library.vercel.app`)  
-**Production Commit**: `844a039` (Main branch, green CI run `31274661304`)
+**Current Phase**: Phase 4 (ISBN Provenance & Physical Edition Persistence Hardened)  
+**Production Deployment**: Live on Vercel (`https://nu-digital-library-iia1j5tw1-nazovuks-projects.vercel.app` -> `nu-digital-library.vercel.app`)  
+**Production Commit**: `7dc5a4b` (Main branch, green CI run `31278745872`)
 
 ---
 
