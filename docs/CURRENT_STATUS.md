@@ -1,37 +1,49 @@
 # CURRENT STATUS — NU Digital Library
 
 **Last Updated**: 2026-08-08  
-**Current Phase**: Phase 4 (Share UX Standardized & Production Deployed)  
+**Current Phase**: Phase 4 (Canonical Persistence & Book Detail Contract Locked)  
 **Production Deployment**: Live on Vercel (`https://nu-digital-library-5uzm6schf-nazovuks-projects.vercel.app` -> `nu-digital-library.vercel.app`)  
-**Production Commit**: `be7e901` (Main branch, green CI run `31279741742`)
+**Production Commit**: `d551fc5` (Main branch, green CI run `31279786884`)
 
 ---
 
 ## Completed Work & Verification
 
-1. **Book Detail Contract Standardization**:
-   - Single standard contract for `/library/[id]` and public shared book view `/b/[shareToken]`.
-   - Core Metadata card: Publisher, Publication Year, Language, Primary ISBN-13/10. Standard field order across all books.
-   - Missing fields omitted gracefully without showing "N/A" or "Publisher N/A".
-   - Language codes mapped to human-readable localized names (`eng` -> `English`/`İngilizce`, `tur` -> `Türkçe`, `spa` -> `İspanyolca`).
-2. **Linked Edition Deduplication**:
-   - `getLibraryEntryDetail` deduplicates linked `books` rows by ISBN and composite metadata key.
-   - Current `preferred_edition` excluded from linked editions section.
-   - Section hidden completely when 0 distinct linked editions remain (default: 1 owned edition -> no section).
-3. **Share UX Bug Fix & Payload Polish**:
-   - `navigator.share()` user cancellation (`AbortError` / `NotAllowedError`) caught cleanly without opening fallback modal.
-   - Compact masked link format in modal (`nu-digital-library.vercel.app/b/••••••••`) while copying complete URL to clipboard.
-   - Structured text payload includes title, author, and owner attribution (`From <Display Name>'s Library`).
-4. **Library Sorting Audit**:
-   - `Recently Added`: `user_library_entries.added_at DESC`.
-   - `Title A–Z`: `localeCompare('tr-TR', { sensitivity: 'base', numeric: true })` for deterministic Turkish title sorting.
-5. **Private Library Informational Banner**:
-   - Replaced red error styling with calm slate/amber informational treatment.
-6. **Automated & Production Verification**:
-   - Unit test suite: 60/60 passing tests across 5 test files (`tests/unit/book-detail-cleanup.test.ts`, `barcode-exact-isbn-restoration.test.ts`, `golden-path-single-book.test.ts`, `barcode-cover-revised-flow.test.ts`, `single-book-ingestion-remediation.test.ts`).
-   - GitHub Actions CI run `31274661304`: Success.
-   - Production deployment: Ready.
-   - Health endpoint: `200 OK` (`status: healthy`, `database: connected`).
+1. **Canonical Persistence & Book Detail Contract Lock**:
+   - Single canonical persistence contract across all 6 ingestion entry points (Direct Barcode, Barcode->Cover Fallback, Standalone Cover, Title/Author Search, Bookshelf Scan, Manual Add).
+   - Scanned physical ISBN identity preserved as primary physical evidence (immutable precedence: barcode scan > exact ISBN match > confirmed user selection > edition provider > cover/Gemini > work title/author > guesses).
+   - Preferred edition pointer (`preferred_edition_id`) set to the edition carrying the physical scanned ISBN when an ISBN edition exists for the Work in the user's library.
+   - Zero fake metadata values ("N/A", fake years, fake publishers).
+   - Post-add query completeness assertion: After inserting/updating an entry via any flow, fetching `getLibraryEntryDetail(entryId, userId)` returns a query-complete `LibraryEntryWithBook` structure containing non-null entry, work, preferred edition, author relation, status, and `added_at`.
+
+2. **Standardized Book Detail Layout Contract**:
+   - Standardized 9-section layout structure across owner `/library/[id]` and public shared book view `/b/[shareToken]`:
+     1. Header/Actions (Back link, direct Share modal)
+     2. Primary Identity (Cover, Title, Subtitle if present, Author(s))
+     3. Reading Status Selector (Want to Read, Reading, Read, To Buy)
+     4. Status-specific Lifecycle Card (Added to Library / Started Reading / Read on / Added to Buy List)
+     5. Core Edition Metadata Card (Publisher, Year, Language, ISBN; no "N/A" values)
+     6. Alternative Editions & Languages (Deduplicated by ISBN and composite key; hidden if 0 distinct alternatives)
+     7. Description (Rendered only when present)
+     8. Metadata Action ("Find Cover & Metadata" / "Find Missing Metadata" / subtle "Improve Metadata")
+     9. Remove from Library (Destructive action)
+
+3. **Phase 5 Legacy Data Audit**:
+   - Audited all 28 production library entries and classified them into Phase 5 categories:
+     - Category A (Complete): 4 entries
+     - Category B (Safely Repairable from DB): 0 entries
+     - Category C (Safely Enrichable via Exact ISBN): 0 entries
+     - Category D (Incomplete, Intentionally Left As-Is): 24 entries (Added via initial cover/bookshelf scan or manual text search without an ISBN. Intentionally left as-is per Non-Negotiable Invariant 4 against inventing metadata).
+     - Category E (Conflicting Evidence): 0 entries
+
+4. **Automated & Production Verification**:
+   - Unit test suite: 18/18 passing test files (145/145 passing unit tests), including `tests/unit/canonical-persistence-contract.test.ts` (14/14 tests) and `tests/unit/phase5-legacy-audit.test.ts`.
+   - TypeScript compiler check (`npx tsc --noEmit`): Passed with 0 errors.
+   - ESLint check (`npm run lint`): Passed with 0 errors.
+   - Next.js Production Build (`npm run build`): Compiled successfully in 11.2s.
+   - GitHub Actions CI run `31279786884`: SUCCESS in 6m 35s.
+   - Production Vercel Deployment: Ready (`https://nu-digital-library.vercel.app`).
+   - Production Health Endpoint (`/api/health`): HTTP 200 OK (`status: healthy`, `database: connected`, `environment: production`).
 
 ---
 
