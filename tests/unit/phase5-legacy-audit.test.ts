@@ -1,6 +1,26 @@
 import { describe, it } from 'vitest';
 import { createAdminClient } from '@/lib/supabase/admin';
 
+type AuditEntry = {
+  id: string;
+  work_id: string;
+  preferred_edition_id: string | null;
+  preferred_edition: {
+    id: string;
+    title: string | null;
+    subtitle: string | null;
+    publisher: string | null;
+    publication_year: number | null;
+    language: string | null;
+    primary_isbn: string | null;
+    cover_url: string | null;
+  } | null;
+  work: {
+    id: string;
+    canonical_title: string;
+  } | null;
+};
+
 describe('Phase 5 Legacy Records Audit', () => {
   it('classifies all 28 production library entries into Phase 5 categories A, B, C, D, E', async () => {
     let supabase;
@@ -51,16 +71,16 @@ describe('Phase 5 Legacy Records Audit', () => {
     const countE = 0; // Conflicting
 
     for (let i = 0; i < entries.length; i++) {
-      const e = entries[i];
-      const b = e.preferred_edition as Record<string, unknown> | null;
-      const w = e.work as Record<string, unknown> | null;
+      const e = entries[i] as unknown as AuditEntry;
+      const b = e.preferred_edition;
+      const w = e.work;
 
-      const title = b?.title || w?.canonical_title || 'Untitled';
-      const isbn = b?.primary_isbn || null;
-      const cover = b?.cover_url || null;
-      const pub = b?.publisher || null;
-      const year = b?.publication_year || null;
-      const lang = b?.language || null;
+      const title = String(b?.title || w?.canonical_title || 'Untitled');
+      const isbn = b?.primary_isbn ? String(b.primary_isbn) : null;
+      const cover = b?.cover_url ? String(b.cover_url) : null;
+      const pub = b?.publisher ? String(b.publisher) : null;
+      const year = b?.publication_year ? Number(b.publication_year) : null;
+      const lang = b?.language ? String(b.language) : null;
 
       const hasAllCore = !!(isbn && cover && pub && year && lang);
 
