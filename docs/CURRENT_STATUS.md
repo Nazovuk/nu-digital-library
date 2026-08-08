@@ -2,8 +2,8 @@
 
 **Last Updated**: 2026-08-08  
 **Current Phase**: Phase 4 (Share UX Standardized & Production Deployed)  
-**Production Deployment**: Live on Vercel (`https://nu-digital-library-cru0mjaxo-nazovuks-projects.vercel.app` -> `nu-digital-library.vercel.app`)  
-**Production Commit**: `066676e` (Main branch, green CI run `31279319994`)
+**Production Deployment**: Live on Vercel (`https://nu-digital-library-5uzm6schf-nazovuks-projects.vercel.app` -> `nu-digital-library.vercel.app`)  
+**Production Commit**: `be7e901` (Main branch, green CI run `31279741742`)
 
 ---
 
