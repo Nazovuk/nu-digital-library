@@ -188,11 +188,17 @@ export async function getUserLibraryEntries(
     };
   });
 
-  if (params.sort === 'author') {
+  if (params.sort === 'title') {
+    result.sort((a, b) => {
+      const titleA = a.book.title || '';
+      const titleB = b.book.title || '';
+      return titleA.localeCompare(titleB, 'tr-TR', { sensitivity: 'base', numeric: true });
+    });
+  } else if (params.sort === 'author') {
     result.sort((a, b) => {
       const authorA = a.authors[0]?.name || '';
       const authorB = b.authors[0]?.name || '';
-      return authorA.localeCompare(authorB);
+      return authorA.localeCompare(authorB, 'tr-TR', { sensitivity: 'base', numeric: true });
     });
   }
 
@@ -286,11 +292,6 @@ export async function getLibraryEntryDetail(
     name: wa.author.name,
   }));
 
-  const { data: linkedEditions } = await supabase
-    .from('books')
-    .select('id, title, subtitle, cover_url, publication_year, language, publisher, primary_isbn')
-    .eq('work_id', workId);
-
   const prefEd = entry.preferred_edition || {
     id: entry.id,
     title: entry.work?.canonical_title || 'Untitled',
@@ -303,6 +304,41 @@ export async function getLibraryEntryDetail(
     primary_isbn: null,
   };
 
+  const { data: rawLinkedEditions } = await supabase
+    .from('books')
+    .select('id, title, subtitle, cover_url, publication_year, language, publisher, primary_isbn')
+    .eq('work_id', workId);
+
+  // Deduplicate linked editions and remove current preferred edition
+  const distinctEditions: LinkedEdition[] = [];
+  const seenKeys = new Set<string>();
+
+  // Add preferred edition key to seenKeys so it is excluded from linked editions
+  const prefKey = prefEd.primary_isbn
+    ? `isbn_${prefEd.primary_isbn}`
+    : `comp_${(prefEd.title || '').trim().toLowerCase()}_${(prefEd.publisher || '').trim().toLowerCase()}_${prefEd.publication_year || ''}_${(prefEd.language || '').trim().toLowerCase()}`;
+
+  seenKeys.add(prefEd.id);
+  seenKeys.add(prefKey);
+
+  if (rawLinkedEditions) {
+    for (const ed of rawLinkedEditions as LinkedEdition[]) {
+      if (ed.id === prefEd.id) continue;
+
+      const edKey = ed.primary_isbn
+        ? `isbn_${ed.primary_isbn}`
+        : `comp_${(ed.title || '').trim().toLowerCase()}_${(ed.publisher || '').trim().toLowerCase()}_${ed.publication_year || ''}_${(ed.language || '').trim().toLowerCase()}`;
+
+      if (!seenKeys.has(edKey)) {
+        seenKeys.add(edKey);
+        // Only include if it has at least one meaningful metadata field or cover
+        if (ed.primary_isbn || ed.publisher || ed.language || ed.cover_url || (ed.publication_year && ed.publication_year !== prefEd.publication_year)) {
+          distinctEditions.push(ed);
+        }
+      }
+    }
+  }
+
   return {
     id: entry.id,
     work_id: entry.work_id,
@@ -314,7 +350,7 @@ export async function getLibraryEntryDetail(
     is_shared: entry.is_shared,
     book: prefEd,
     authors,
-    editions: (linkedEditions || []) as LinkedEdition[],
+    editions: distinctEditions,
   };
 }
 

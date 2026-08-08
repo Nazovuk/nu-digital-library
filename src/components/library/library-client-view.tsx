@@ -208,8 +208,10 @@ export function LibraryClientView({
               onClick={() => {
                 if (!isPublic) {
                   setToastMessage({
-                    type: 'error',
-                    text: 'Your library is currently Private. Enable "Public Library" in Profile Settings to share your library.',
+                    type: 'success', // Calm slate/info toast treatment
+                    text: userLocale === 'tr'
+                      ? 'Kütüphane paylaşımı kapalı. Tüm koleksiyonunuzu paylaşmak için Profil Ayarlarından kütüphanenizi herkese açık yapın.'
+                      : 'Library sharing is off. Make your library public in Profile Settings to share the full collection.',
                   });
                   return;
                 }

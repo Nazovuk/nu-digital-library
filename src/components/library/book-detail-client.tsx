@@ -9,6 +9,7 @@ import { StatusSelector } from '@/components/library/status-selector';
 import { EnrichMetadataModal } from '@/components/library/enrich-metadata-modal';
 import { ShareModal } from '@/components/library/share-modal';
 import { normalizeBookTitle } from '@/lib/utils/title-normalization';
+import { formatLanguageName } from '@/lib/utils/language';
 import type { LibraryEntryWithBook } from '@/lib/queries/library';
 import type { Dictionary } from '@/lib/utils/i18n';
 import type { Database } from '@/types/database';
@@ -38,6 +39,7 @@ function formatFullReadDate(dateStr: string, isTr: boolean): string {
 export function BookDetailClient({ entry, dict }: BookDetailClientProps) {
   const router = useRouter();
   const isTr = dict.library.title === 'Kütüphanem';
+  const { book, authors } = entry;
 
   const [status, setStatus] = useState<BookStatus>(entry.status);
   const [readAt, setReadAt] = useState<string>(
@@ -54,6 +56,8 @@ export function BookDetailClient({ entry, dict }: BookDetailClientProps) {
 
   const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
+  const formattedLang = formatLanguageName(book.language, isTr);
+
   const handleShareClick = async () => {
     // Explicitly toggle is_shared = true for individual sharing
     const shareRes = await toggleBookShareAction(entry.id, true);
@@ -69,8 +73,10 @@ export function BookDetailClient({ entry, dict }: BookDetailClientProps) {
           url: shareUrl,
         });
         return;
-      } catch {
-        // Web Share fallback
+      } catch (err: unknown) {
+        if (err && typeof err === 'object' && 'name' in err && (err.name === 'AbortError' || err.name === 'NotAllowedError')) {
+          return;
+        }
       }
     }
     setShowShareModal(true);
@@ -129,8 +135,21 @@ export function BookDetailClient({ entry, dict }: BookDetailClientProps) {
     }
   };
 
-  const { book, authors } = entry;
   const displayTitle = normalizeBookTitle(book.title);
+
+  // Metadata completeness checks for Find Metadata button
+  const hasCover = !!book.cover_url;
+  const hasCoreMetadata = !!(book.primary_isbn && book.publisher && book.language);
+
+  let metadataButtonLabel = dict.bookDetail.findMetadataButton; // "Find Cover & Metadata"
+  if (hasCover && !hasCoreMetadata) {
+    metadataButtonLabel = isTr ? 'Eksik Bilgileri Tamamla' : 'Find Missing Metadata';
+  } else if (hasCover && hasCoreMetadata) {
+    metadataButtonLabel = isTr ? 'Bilgileri İyileştir' : 'Improve Metadata';
+  }
+
+  // Check if there are metadata fields to render in Core Metadata card
+  const hasAnyCoreField = !!(book.publisher || book.publication_year || formattedLang || book.primary_isbn);
 
   return (
     <div className="space-y-8" data-testid="book-detail-page">
@@ -263,61 +282,66 @@ export function BookDetailClient({ entry, dict }: BookDetailClientProps) {
             </div>
           )}
 
-          {/* Metadata Grid */}
-          <div className="grid grid-cols-2 gap-4 rounded-2xl border border-slate-800 bg-slate-900/40 p-4 text-xs">
-            {book.publication_year && (
-              <div>
-                <span className="block font-medium text-slate-500">{dict.bookDetail.publicationYearLabel}</span>
-                <span className="font-semibold text-slate-200">{book.publication_year}</span>
-              </div>
-            )}
-            {book.publisher && (
-              <div>
-                <span className="block font-medium text-slate-500">{dict.bookDetail.publisherLabel}</span>
-                <span className="font-semibold text-slate-200">{book.publisher}</span>
-              </div>
-            )}
-            {book.primary_isbn && (
-              <div>
-                <span className="block font-medium text-slate-500">{dict.bookDetail.isbnLabel}</span>
-                <span className="font-semibold text-slate-200">{book.primary_isbn}</span>
-              </div>
-            )}
-            {book.language && (
-              <div>
-                <span className="block font-medium text-slate-500">{dict.bookDetail.languageLabel}</span>
-                <span className="font-semibold text-slate-200">{book.language.toUpperCase()}</span>
-              </div>
-            )}
-          </div>
+          {/* Standardized Core Metadata Card */}
+          {hasAnyCoreField && (
+            <div className="grid grid-cols-2 gap-4 rounded-2xl border border-slate-800 bg-slate-900/40 p-4 text-xs" data-testid="core-metadata-card">
+              {book.publisher && (
+                <div>
+                  <span className="block font-medium text-slate-500">{dict.bookDetail.publisherLabel}</span>
+                  <span className="font-semibold text-slate-200">{book.publisher}</span>
+                </div>
+              )}
+              {book.publication_year && (
+                <div>
+                  <span className="block font-medium text-slate-500">{dict.bookDetail.publicationYearLabel}</span>
+                  <span className="font-semibold text-slate-200">{book.publication_year}</span>
+                </div>
+              )}
+              {formattedLang && (
+                <div>
+                  <span className="block font-medium text-slate-500">{dict.bookDetail.languageLabel}</span>
+                  <span className="font-semibold text-slate-200">{formattedLang}</span>
+                </div>
+              )}
+              {book.primary_isbn && (
+                <div>
+                  <span className="block font-medium text-slate-500">{dict.bookDetail.isbnLabel}</span>
+                  <span className="font-semibold text-slate-200">{book.primary_isbn}</span>
+                </div>
+              )}
+            </div>
+          )}
 
-          {/* Linked Editions & Languages Section */}
+          {/* Linked Editions & Languages Section (Hidden if 0 distinct linked editions) */}
           {entry.editions && entry.editions.length > 0 && (
             <div className="space-y-3 pt-4 border-t border-slate-800" data-testid="editions-languages-section">
               <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
                 Editions & Languages ({entry.editions.length})
               </h3>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                {entry.editions.map((ed) => (
-                  <div key={ed.id} className="bg-slate-900/80 border border-slate-800 rounded-xl p-3 space-y-1">
-                    <div className="flex items-center justify-between text-xs font-semibold text-white">
-                      <span className="truncate">{ed.publisher || ed.title}</span>
-                      {ed.language && (
-                        <span className="px-1.5 py-0.5 rounded bg-slate-800 text-[10px] text-amber-400 font-mono">
-                          {ed.language.toUpperCase()}
-                        </span>
-                      )}
+                {entry.editions.map((ed) => {
+                  const edLang = formatLanguageName(ed.language, isTr);
+                  return (
+                    <div key={ed.id} className="bg-slate-900/80 border border-slate-800 rounded-xl p-3 space-y-1">
+                      <div className="flex items-center justify-between text-xs font-semibold text-white">
+                        <span className="truncate">{ed.publisher || ed.title}</span>
+                        {edLang && (
+                          <span className="px-1.5 py-0.5 rounded bg-slate-800 text-[10px] text-amber-400 font-mono">
+                            {edLang}
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-[11px] text-slate-400">
+                        {[
+                          ed.publication_year ? `Year: ${ed.publication_year}` : null,
+                          ed.primary_isbn ? `ISBN: ${ed.primary_isbn}` : null,
+                        ]
+                          .filter(Boolean)
+                          .join(' • ')}
+                      </p>
                     </div>
-                    <p className="text-[11px] text-slate-400">
-                      {[
-                        ed.publication_year ? `Year: ${ed.publication_year}` : null,
-                        ed.primary_isbn ? `ISBN: ${ed.primary_isbn}` : null,
-                      ]
-                        .filter(Boolean)
-                        .join(' • ')}
-                    </p>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             </div>
           )}
@@ -337,11 +361,15 @@ export function BookDetailClient({ entry, dict }: BookDetailClientProps) {
             <button
               type="button"
               onClick={() => setShowEnrichModal(true)}
-              className="inline-flex items-center gap-2 px-4 py-2.5 bg-amber-500/10 hover:bg-amber-500/20 text-amber-400 font-semibold text-xs rounded-xl border border-amber-500/30 transition-all cursor-pointer shadow-sm"
+              className={`inline-flex items-center gap-2 px-4 py-2.5 font-semibold text-xs rounded-xl border transition-all cursor-pointer shadow-sm ${
+                hasCover && hasCoreMetadata
+                  ? 'bg-slate-900 hover:bg-slate-800 text-slate-400 hover:text-white border-slate-800'
+                  : 'bg-amber-500/10 hover:bg-amber-500/20 text-amber-400 border-amber-500/30'
+              }`}
               data-testid="find-metadata-button"
             >
               <Sparkles className="h-4 w-4" />
-              <span>{dict.bookDetail.findMetadataButton}</span>
+              <span>{metadataButtonLabel}</span>
             </button>
           </div>
 

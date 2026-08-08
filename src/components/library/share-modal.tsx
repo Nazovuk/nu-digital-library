@@ -28,20 +28,25 @@ export function ShareModal({ isOpen, onClose, title, text, url, dict }: ShareMod
     }
   };
 
+  const displayUrl = url.replace(/^https?:\/\//, '');
+  const urlParts = displayUrl.split('/');
+  const domainAndPath = urlParts.length > 1 ? `${urlParts[0]}/${urlParts[1]}/••••••••` : displayUrl;
+
+  const fullShareMessage = text ? `${title}\n${text}` : title;
   const encodedUrl = encodeURIComponent(url);
-  const encodedText = encodeURIComponent(`${title} — ${text}`);
+  const encodedMessage = encodeURIComponent(fullShareMessage);
 
   const shareLinks = [
     {
       name: dict.share.shareOnWhatsApp,
       icon: MessageCircle,
-      href: `https://api.whatsapp.com/send?text=${encodedText}%20${encodedUrl}`,
+      href: `https://api.whatsapp.com/send?text=${encodedMessage}%0A%0A${encodedUrl}`,
       bgColor: 'bg-emerald-500/10 border-emerald-500/30 text-emerald-400 hover:bg-emerald-500/20',
     },
     {
       name: dict.share.shareOnX,
       icon: Globe,
-      href: `https://twitter.com/intent/tweet?text=${encodedText}&url=${encodedUrl}`,
+      href: `https://twitter.com/intent/tweet?text=${encodeURIComponent(fullShareMessage)}&url=${encodedUrl}`,
       bgColor: 'bg-sky-500/10 border-sky-500/30 text-sky-400 hover:bg-sky-500/20',
     },
     {
@@ -89,27 +94,23 @@ export function ShareModal({ isOpen, onClose, title, text, url, dict }: ShareMod
           <label className="block text-xs font-semibold text-slate-400 uppercase tracking-wider">
             {dict.share.copyLinkButton}
           </label>
-          <div className="flex items-center gap-2">
-            <input
-              type="text"
-              readOnly
-              value={url}
-              className="flex-1 bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs font-mono text-slate-300 truncate focus:outline-none"
-              data-testid="share-url-input"
-            />
+          <div className="flex items-center gap-2 bg-slate-950 border border-slate-800 rounded-xl p-1.5">
+            <div className="flex-1 px-2 text-xs font-mono text-slate-300 truncate" title={url}>
+              {domainAndPath}
+            </div>
             <button
               onClick={handleCopyLink}
-              className="px-4 py-2 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs rounded-xl transition-all flex items-center gap-1.5 flex-shrink-0"
+              className="px-3.5 py-1.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs rounded-lg transition-all flex items-center gap-1.5 flex-shrink-0 cursor-pointer"
               data-testid="copy-share-link-button"
             >
               {copied ? (
                 <>
-                  <Check className="w-4 h-4" />
+                  <Check className="w-3.5 h-3.5" />
                   <span>Copied!</span>
                 </>
               ) : (
                 <>
-                  <Copy className="w-4 h-4" />
+                  <Copy className="w-3.5 h-3.5" />
                   <span>{dict.share.copyLinkButton}</span>
                 </>
               )}

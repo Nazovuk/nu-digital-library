@@ -6,6 +6,7 @@ import { BookOpen, Share2, User, Library } from 'lucide-react';
 import type { LibraryEntryWithBook, PublicOwnerProfile } from '@/lib/queries/library';
 import type { Dictionary } from '@/lib/utils/i18n';
 import { normalizeBookTitle } from '@/lib/utils/title-normalization';
+import { formatLanguageName } from '@/lib/utils/language';
 import { ShareModal } from '@/components/library/share-modal';
 
 interface PublicBookClientProps {
@@ -24,9 +25,12 @@ export function PublicBookClient({ entry, owner, dict }: PublicBookClientProps) 
 
   const sharedPrefix = dict.share.sharedFromOwnerPrefix.replace('{name}', ownerName);
 
+  const isTr = dict.library.title === 'Kütüphanem';
+  const formattedLang = formatLanguageName(book.language, isTr);
+
   const handleShareClick = async () => {
     const url = typeof window !== 'undefined' ? window.location.href : '';
-    const shareText = `${displayTitle} ${authors.length > 0 ? `by ${authors.map((a) => a.name).join(', ')}` : ''}`;
+    const shareText = `${displayTitle} ${authors.length > 0 ? `by ${authors.map((a) => a.name).join(', ')}` : ''}\n\n${sharedPrefix}`;
 
     if (typeof navigator !== 'undefined' && navigator.share) {
       try {
@@ -36,12 +40,16 @@ export function PublicBookClient({ entry, owner, dict }: PublicBookClientProps) 
           url,
         });
         return;
-      } catch {
-        // Fallback
+      } catch (err: unknown) {
+        if (err && typeof err === 'object' && 'name' in err && (err.name === 'AbortError' || err.name === 'NotAllowedError')) {
+          return;
+        }
       }
     }
     setShowShareModal(true);
   };
+
+  const hasAnyCoreField = !!(book.publisher || book.publication_year || formattedLang || book.primary_isbn);
 
   return (
     <div className="space-y-8" data-testid="public-book-view">
@@ -115,33 +123,35 @@ export function PublicBookClient({ entry, owner, dict }: PublicBookClientProps) 
             </p>
           </div>
 
-          {/* Metadata Grid */}
-          <div className="grid grid-cols-2 gap-4 rounded-2xl border border-slate-800 bg-slate-900/40 p-4 text-xs">
-            {book.publication_year && (
-              <div>
-                <span className="block font-medium text-slate-500">{dict.bookDetail.publicationYearLabel}</span>
-                <span className="font-semibold text-slate-200">{book.publication_year}</span>
-              </div>
-            )}
-            {book.publisher && (
-              <div>
-                <span className="block font-medium text-slate-500">{dict.bookDetail.publisherLabel}</span>
-                <span className="font-semibold text-slate-200">{book.publisher}</span>
-              </div>
-            )}
-            {book.primary_isbn && (
-              <div>
-                <span className="block font-medium text-slate-500">{dict.bookDetail.isbnLabel}</span>
-                <span className="font-semibold text-slate-200">{book.primary_isbn}</span>
-              </div>
-            )}
-            {book.language && (
-              <div>
-                <span className="block font-medium text-slate-500">{dict.bookDetail.languageLabel}</span>
-                <span className="font-semibold text-slate-200">{book.language.toUpperCase()}</span>
-              </div>
-            )}
-          </div>
+          {/* Standardized Core Metadata Card */}
+          {hasAnyCoreField && (
+            <div className="grid grid-cols-2 gap-4 rounded-2xl border border-slate-800 bg-slate-900/40 p-4 text-xs" data-testid="core-metadata-card">
+              {book.publisher && (
+                <div>
+                  <span className="block font-medium text-slate-500">{dict.bookDetail.publisherLabel}</span>
+                  <span className="font-semibold text-slate-200">{book.publisher}</span>
+                </div>
+              )}
+              {book.publication_year && (
+                <div>
+                  <span className="block font-medium text-slate-500">{dict.bookDetail.publicationYearLabel}</span>
+                  <span className="font-semibold text-slate-200">{book.publication_year}</span>
+                </div>
+              )}
+              {formattedLang && (
+                <div>
+                  <span className="block font-medium text-slate-500">{dict.bookDetail.languageLabel}</span>
+                  <span className="font-semibold text-slate-200">{formattedLang}</span>
+                </div>
+              )}
+              {book.primary_isbn && (
+                <div>
+                  <span className="block font-medium text-slate-500">{dict.bookDetail.isbnLabel}</span>
+                  <span className="font-semibold text-slate-200">{book.primary_isbn}</span>
+                </div>
+              )}
+            </div>
+          )}
 
           {/* Linked Editions */}
           {entry.editions && entry.editions.length > 0 && (
@@ -150,22 +160,29 @@ export function PublicBookClient({ entry, owner, dict }: PublicBookClientProps) 
                 Editions & Languages ({entry.editions.length})
               </h3>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                {entry.editions.map((ed) => (
-                  <div key={ed.id} className="bg-slate-900/80 border border-slate-800 rounded-xl p-3 space-y-1">
-                    <div className="flex items-center justify-between text-xs font-semibold text-white">
-                      <span className="truncate">{ed.publisher || 'Publisher N/A'}</span>
-                      {ed.language && (
-                        <span className="px-1.5 py-0.5 rounded bg-slate-800 text-[10px] text-amber-400 font-mono">
-                          {ed.language.toUpperCase()}
-                        </span>
-                      )}
+                {entry.editions.map((ed) => {
+                  const edLang = formatLanguageName(ed.language, isTr);
+                  return (
+                    <div key={ed.id} className="bg-slate-900/80 border border-slate-800 rounded-xl p-3 space-y-1">
+                      <div className="flex items-center justify-between text-xs font-semibold text-white">
+                        <span className="truncate">{ed.publisher || ed.title}</span>
+                        {edLang && (
+                          <span className="px-1.5 py-0.5 rounded bg-slate-800 text-[10px] text-amber-400 font-mono">
+                            {edLang}
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-[11px] text-slate-400">
+                        {[
+                          ed.publication_year ? `Year: ${ed.publication_year}` : null,
+                          ed.primary_isbn ? `ISBN: ${ed.primary_isbn}` : null,
+                        ]
+                          .filter(Boolean)
+                          .join(' • ')}
+                      </p>
                     </div>
-                    <p className="text-[11px] text-slate-400">
-                      {ed.publication_year ? `Year: ${ed.publication_year}` : 'Year N/A'}
-                      {ed.primary_isbn ? ` • ISBN: ${ed.primary_isbn}` : ''}
-                    </p>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             </div>
           )}
