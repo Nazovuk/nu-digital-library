@@ -226,61 +226,93 @@ export function BookDetailClient({ entry, dict }: BookDetailClientProps) {
             />
           </div>
 
-          {/* Read Date (Visible when status === 'read') */}
-          {status === 'read' && (
-            <div className="space-y-2 bg-slate-900/60 border border-slate-800 rounded-xl p-4" data-testid="read-date-section">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-slate-400">
-                  <Calendar className="h-4 w-4 text-amber-500" />
-                  <span>{dict.bookDetail.readDateLabel}</span>
+          {/* Status-specific Lifecycle Information Card */}
+          <div className="space-y-2 bg-slate-900/60 border border-slate-800 rounded-xl p-4" data-testid="status-lifecycle-card">
+            {status === 'want_to_read' && (
+              <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-purple-400">
+                <Calendar className="h-4 w-4 text-purple-400" />
+                <span>{isTr ? 'Kütüphaneye Eklendi:' : 'Added to Library:'}</span>
+                <span className="text-slate-200 normal-case font-medium ml-1">
+                  {formatFullReadDate(entry.added_at, isTr)}
+                </span>
+              </div>
+            )}
+
+            {status === 'reading' && (
+              <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-blue-400">
+                <Calendar className="h-4 w-4 text-blue-400" />
+                <span>{isTr ? 'Okunmaya Başlandı:' : 'Started Reading:'}</span>
+                <span className="text-slate-400 normal-case font-medium ml-1">
+                  {isTr ? 'Belirtilmedi' : 'Not set'}
+                </span>
+              </div>
+            )}
+
+            {status === 'to_buy' && (
+              <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-rose-400">
+                <Calendar className="h-4 w-4 text-rose-400" />
+                <span>{isTr ? 'Satın Alma Listesine Eklendi:' : 'Added to Buy List:'}</span>
+                <span className="text-slate-200 normal-case font-medium ml-1">
+                  {formatFullReadDate(entry.added_at, isTr)}
+                </span>
+              </div>
+            )}
+
+            {status === 'read' && (
+              <div className="space-y-2" data-testid="read-date-section">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-emerald-400">
+                    <Calendar className="h-4 w-4 text-emerald-400" />
+                    <span>{dict.bookDetail.readDateLabel}</span>
+                  </div>
+
+                  {!isEditingDate && (
+                    <button
+                      type="button"
+                      onClick={() => setIsEditingDate(true)}
+                      className="text-xs font-semibold text-emerald-400 hover:text-emerald-300 transition-colors"
+                    >
+                      {dict.bookDetail.readDateEdit}
+                    </button>
+                  )}
                 </div>
 
-                {!isEditingDate && (
-                  <button
-                    type="button"
-                    onClick={() => setIsEditingDate(true)}
-                    className="text-xs font-semibold text-amber-500 hover:text-amber-400 transition-colors"
-                  >
-                    {dict.bookDetail.readDateEdit}
-                  </button>
+                {isEditingDate ? (
+                  <div className="flex items-center gap-2 pt-2">
+                    <input
+                      type="date"
+                      value={readAt}
+                      onChange={(e) => setReadAt(e.target.value)}
+                      disabled={updatingDate}
+                      className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-1.5 text-sm text-white focus:border-emerald-500 focus:outline-none"
+                      data-testid="read-date-input"
+                    />
+                    <button
+                      type="button"
+                      onClick={handleSaveDate}
+                      disabled={updatingDate}
+                      className="inline-flex items-center gap-1 rounded-lg bg-emerald-500 px-3 py-1.5 text-xs font-semibold text-slate-950 hover:bg-emerald-400 transition-colors"
+                    >
+                      {updatingDate ? <Loader2 className="h-3 w-3 animate-spin" /> : <Check className="h-3 w-3" />}
+                      <span>{dict.bookDetail.readDateSave}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setIsEditingDate(false)}
+                      disabled={updatingDate}
+                      className="rounded-lg border border-slate-800 px-3 py-1.5 text-xs font-semibold text-slate-400 hover:text-white transition-colors"
+                    >
+                      {dict.bookDetail.readDateCancel}
+                    </button>
+                  </div>
+                ) : (
+                  <p className="text-sm font-medium text-slate-200">
+                    {entry.read_at ? formatFullReadDate(entry.read_at, isTr) : 'Not set'}
+                  </p>
                 )}
               </div>
-
-              {isEditingDate ? (
-                <div className="flex items-center gap-2 pt-2">
-                  <input
-                    type="date"
-                    value={readAt}
-                    onChange={(e) => setReadAt(e.target.value)}
-                    disabled={updatingDate}
-                    className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-1.5 text-sm text-white focus:border-amber-500 focus:outline-none"
-                    data-testid="read-date-input"
-                  />
-                  <button
-                    type="button"
-                    onClick={handleSaveDate}
-                    disabled={updatingDate}
-                    className="inline-flex items-center gap-1 rounded-lg bg-amber-500 px-3 py-1.5 text-xs font-semibold text-slate-950 hover:bg-amber-400 transition-colors"
-                  >
-                    {updatingDate ? <Loader2 className="h-3 w-3 animate-spin" /> : <Check className="h-3 w-3" />}
-                    <span>{dict.bookDetail.readDateSave}</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setIsEditingDate(false)}
-                    disabled={updatingDate}
-                    className="rounded-lg border border-slate-800 px-3 py-1.5 text-xs font-semibold text-slate-400 hover:text-white transition-colors"
-                  >
-                    {dict.bookDetail.readDateCancel}
-                  </button>
-                </div>
-              ) : (
-                <p className="text-sm font-medium text-slate-200">
-                  {entry.read_at ? formatFullReadDate(entry.read_at, isTr) : 'Not set'}
-                </p>
-              )}
-            </div>
-          )}
+            )}
+          </div>
 
           {/* Standardized Core Metadata Card */}
           {hasAnyCoreField && (

@@ -17,8 +17,8 @@ const STATUSES: BookStatus[] = ['want_to_read', 'reading', 'read', 'to_buy'];
 
 const STATUS_ACTIVE: Record<BookStatus, string> = {
   read: 'bg-emerald-500/20 text-emerald-400 border-emerald-500/40',
-  reading: 'bg-amber-500/20 text-amber-400 border-amber-500/40',
-  want_to_read: 'bg-indigo-500/20 text-indigo-400 border-indigo-500/40',
+  reading: 'bg-blue-500/20 text-blue-400 border-blue-500/40',
+  want_to_read: 'bg-purple-500/20 text-purple-400 border-purple-500/40',
   to_buy: 'bg-rose-500/20 text-rose-400 border-rose-500/40',
 };
 
