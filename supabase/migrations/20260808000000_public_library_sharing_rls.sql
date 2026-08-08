@@ -96,3 +96,20 @@ CREATE POLICY "profiles_select_policy"
     OR is_public = true
     OR public.user_has_shared_books(id) = true
   );
+
+-- 6. Row Level Security Policies for Catalog Metadata (books, authors, book_authors)
+-- Allows public reading of general catalog metadata so public libraries and shared books render metadata properly
+ALTER TABLE public.books ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "books_select_authenticated" ON public.books;
+DROP POLICY IF EXISTS "books_select_public" ON public.books;
+CREATE POLICY "books_select_public" ON public.books FOR SELECT USING (true);
+
+ALTER TABLE public.authors ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "authors_select_authenticated" ON public.authors;
+DROP POLICY IF EXISTS "authors_select_public" ON public.authors;
+CREATE POLICY "authors_select_public" ON public.authors FOR SELECT USING (true);
+
+ALTER TABLE public.book_authors ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "book_authors_select_authenticated" ON public.book_authors;
+DROP POLICY IF EXISTS "book_authors_select_public" ON public.book_authors;
+CREATE POLICY "book_authors_select_public" ON public.book_authors FOR SELECT USING (true);
