@@ -394,6 +394,9 @@ export async function addIdentifiedBookAction(
   const readingStatus = selection.readingStatus || 'want_to_read';
   const readAt = selection.readAt || undefined;
   const selectedIsbn = selection.selectedIsbn || cand.isbn13 || cand.isbn10 || null;
+  const isbn13 = cand.isbn13 || (selectedIsbn && selectedIsbn.length === 13 ? selectedIsbn : null);
+  const isbn10 = cand.isbn10 || (selectedIsbn && selectedIsbn.length === 10 ? selectedIsbn : null);
+  const finalIsbn13 = isbn13 || (selectedIsbn && selectedIsbn.length !== 10 ? selectedIsbn : null);
 
   let validatedCoverUrl: string | null = null;
   if (cand.coverUrl) {
@@ -414,7 +417,8 @@ export async function addIdentifiedBookAction(
       p_status: readingStatus as BookStatus,
       p_publication_year: cand.publicationYear || undefined,
       p_cover_url: validatedCoverUrl ?? undefined,
-      p_isbn: selectedIsbn ?? undefined,
+      p_isbn_13: finalIsbn13 ?? undefined,
+      p_isbn_10: isbn10 ?? undefined,
       p_publisher: cand.publisher || undefined,
       p_language: cand.language || undefined,
       p_description: cand.description || undefined,
