@@ -31,7 +31,7 @@ describe('ISBN Provenance & Physical Edition Persistence Rules', () => {
         candidate: {
           title: 'The Prisoner of Zenda',
           authors: ['Anthony Hope'],
-          isbn13: null, // Provider missed ISBN
+          isbn13: null,
           isbn10: null,
           coverUrl: 'https://example.com/cover.jpg',
         },
@@ -42,7 +42,7 @@ describe('ISBN Provenance & Physical Edition Persistence Rules', () => {
     });
 
     it('standalone cover scan without barcode does not invent an ISBN', () => {
-      const barcodeContext: { scannedIsbn13: string } | null = null;
+      const barcodeContext = null as { scannedIsbn13: string } | null;
       const candidate = {
         title: 'Kürk Mantolu Madonna',
         authors: ['Sabahattin Ali'],
@@ -50,7 +50,7 @@ describe('ISBN Provenance & Physical Edition Persistence Rules', () => {
         isbn10: null,
       };
 
-      const selectedIsbn = barcodeContext ? barcodeContext.scannedIsbn13 : candidate.isbn13 || candidate.isbn10 || null;
+      const selectedIsbn = barcodeContext ? (barcodeContext as { scannedIsbn13: string }).scannedIsbn13 : candidate.isbn13 || candidate.isbn10 || null;
 
       expect(selectedIsbn).toBeNull();
     });
