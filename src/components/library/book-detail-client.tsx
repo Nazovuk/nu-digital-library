@@ -136,8 +136,6 @@ export function BookDetailClient({ entry, dict, ownerDisplayName }: BookDetailCl
     }
   };
 
-  const displayTitle = normalizeBookTitle(book.title);
-
   // Metadata completeness checks for Find Metadata button
   const hasCover = !!book.cover_url;
   const hasCoreMetadata = !!(book.primary_isbn && book.publisher && book.language);
