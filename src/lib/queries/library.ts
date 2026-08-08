@@ -21,6 +21,8 @@ export type LibraryEntryWithBook = {
   read_at: string | null;
   added_at: string;
   updated_at: string;
+  share_token: string;
+  is_shared: boolean;
   book: {
     id: string;
     title: string;
@@ -58,6 +60,8 @@ interface RawEntryJoinRow {
   read_at: string | null;
   added_at: string;
   updated_at: string;
+  share_token: string;
+  is_shared: boolean;
   preferred_edition: LinkedEdition & { description: string | null } | null;
   work: {
     id: string;
@@ -81,6 +85,8 @@ export async function getUserLibraryEntries(
       read_at,
       added_at,
       updated_at,
+      share_token,
+      is_shared,
       preferred_edition:books!user_library_entries_preferred_edition_id_fkey (
         id,
         title,
@@ -175,6 +181,8 @@ export async function getUserLibraryEntries(
       read_at: entry.read_at,
       added_at: entry.added_at,
       updated_at: entry.updated_at,
+      share_token: entry.share_token,
+      is_shared: entry.is_shared,
       book: prefEd,
       authors: authorMap.get(entry.work_id) || [],
     };
@@ -204,6 +212,8 @@ export async function getLibraryEntryDetail(
     read_at,
     added_at,
     updated_at,
+    share_token,
+    is_shared,
     preferred_edition:books!user_library_entries_preferred_edition_id_fkey (
       id,
       title,
@@ -300,8 +310,123 @@ export async function getLibraryEntryDetail(
     read_at: entry.read_at,
     added_at: entry.added_at,
     updated_at: entry.updated_at,
+    share_token: entry.share_token,
+    is_shared: entry.is_shared,
     book: prefEd,
     authors,
     editions: (linkedEditions || []) as LinkedEdition[],
+  };
+}
+
+export type PublicOwnerProfile = {
+  id: string;
+  username: string | null;
+  public_slug: string | null;
+  full_name: string | null;
+  avatar_url: string | null;
+  is_public: boolean;
+};
+
+export type PublicLibraryResult = {
+  owner: PublicOwnerProfile;
+  entries: LibraryEntryWithBook[];
+} | null;
+
+export async function getPublicLibraryBySlug(
+  identifier: string,
+  params: LibraryQueryParams = {}
+): Promise<PublicLibraryResult> {
+  const supabase = await createServerClient();
+
+  const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(identifier);
+
+  let profileQuery = supabase.from('profiles').select('id, username, public_slug, full_name, avatar_url, is_public');
+  if (isUuid) {
+    profileQuery = profileQuery.or(`id.eq.${identifier},public_slug.eq.${identifier}`);
+  } else {
+    profileQuery = profileQuery.or(`username.eq.${identifier},public_slug.eq.${identifier}`);
+  }
+
+  const { data: profile } = await profileQuery.maybeSingle();
+  if (!profile) return null;
+
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  const isOwner = user?.id === profile.id;
+
+  if (!profile.is_public && !isOwner) {
+    return {
+      owner: profile,
+      entries: [],
+    };
+  }
+
+  const entries = await getUserLibraryEntries(profile.id, params);
+
+  return {
+    owner: profile,
+    entries,
+  };
+}
+
+export type PublicBookDetailResult = {
+  entry: LibraryEntryWithBook;
+  owner: PublicOwnerProfile;
+} | null;
+
+export async function getPublicSharedBookDetail(
+  tokenOrId: string
+): Promise<PublicBookDetailResult> {
+  const supabase = await createServerClient();
+
+  const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(tokenOrId);
+  if (!isUuid) return null;
+
+  // Query entry by share_token OR id
+  let { data: entryRow } = await supabase
+    .from('user_library_entries')
+    .select('id, user_id, share_token, is_shared')
+    .eq('share_token', tokenOrId)
+    .maybeSingle();
+
+  if (!entryRow) {
+    const { data: idEntry } = await supabase
+      .from('user_library_entries')
+      .select('id, user_id, share_token, is_shared')
+      .eq('id', tokenOrId)
+      .maybeSingle();
+    entryRow = idEntry;
+  }
+
+  if (!entryRow) return null;
+
+  const { data: profile } = await supabase
+    .from('profiles')
+    .select('id, username, public_slug, full_name, avatar_url, is_public')
+    .eq('id', entryRow.user_id)
+    .maybeSingle();
+
+  if (!profile) return null;
+
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  const isOwner = user?.id === profile.id;
+
+  // SECURITY MANDATE: Public book view is allowed ONLY IF:
+  // 1. Caller is owner
+  // 2. Profile is public (is_public = true)
+  // 3. Book is explicitly shared (is_shared = true)
+  if (!isOwner && !profile.is_public && !entryRow.is_shared) {
+    return null; // DENIED: Private unshared book
+  }
+
+  const entry = await getLibraryEntryDetail(entryRow.id, profile.id);
+  if (!entry) return null;
+
+  return {
+    entry,
+    owner: profile,
   };
 }

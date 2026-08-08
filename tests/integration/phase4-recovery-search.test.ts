@@ -79,6 +79,8 @@ describe('Phase 4 Recovery, Coverage, Search & To Buy Acceptance Suite', () => {
         read_at: '2024-01-01',
         added_at: '2024-01-01T00:00:00Z',
         updated_at: '2024-01-01T00:00:00Z',
+        share_token: 'st-1',
+        is_shared: false,
         book: {
           id: 'b-1',
           title: 'Kürk Mantolu Madonna',
@@ -99,6 +101,8 @@ describe('Phase 4 Recovery, Coverage, Search & To Buy Acceptance Suite', () => {
         read_at: null,
         added_at: '2024-01-02T00:00:00Z',
         updated_at: '2024-01-02T00:00:00Z',
+        share_token: 'st-2',
+        is_shared: false,
         book: {
           id: 'b-2',
           title: 'İçimizdeki Şeytan',
@@ -119,6 +123,8 @@ describe('Phase 4 Recovery, Coverage, Search & To Buy Acceptance Suite', () => {
         read_at: null,
         added_at: '2024-01-03T00:00:00Z',
         updated_at: '2024-01-03T00:00:00Z',
+        share_token: 'st-3',
+        is_shared: false,
         book: {
           id: 'b-3',
           title: 'Outliers',

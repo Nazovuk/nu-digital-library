@@ -334,6 +334,25 @@ export interface Dictionary {
   footer: {
     attribution: string;
   };
+  share: {
+    shareBookTitle: string;
+    shareLibraryTitle: string;
+    shareButton: string;
+    shareLibraryButton: string;
+    copyLinkButton: string;
+    linkCopiedToast: string;
+    sharedFromOwnerPrefix: string;
+    ownerLibraryTitle: string;
+    privateLibraryNoticeTitle: string;
+    privateLibraryNoticeMessage: string;
+    shareMenuTitle: string;
+    shareOnWhatsApp: string;
+    shareOnX: string;
+    shareOnFacebook: string;
+    shareOnLinkedIn: string;
+    viewOwnerLibrary: string;
+    backToOwnLibrary: string;
+  };
 }
 
 export const dictionaries: Record<Locale, Dictionary> = {
@@ -670,6 +689,25 @@ export const dictionaries: Record<Locale, Dictionary> = {
     footer: {
       attribution: 'NU Digital Library · by Nazov Ventures',
     },
+    share: {
+      shareBookTitle: 'Share Book',
+      shareLibraryTitle: 'Share Library',
+      shareButton: 'Share',
+      shareLibraryButton: 'Share Library',
+      copyLinkButton: 'Copy Link',
+      linkCopiedToast: 'Link copied to clipboard!',
+      sharedFromOwnerPrefix: 'From {name}’s Library',
+      ownerLibraryTitle: '{name}’s Library',
+      privateLibraryNoticeTitle: 'This library is private',
+      privateLibraryNoticeMessage: 'The owner has not made their library public.',
+      shareMenuTitle: 'Share via',
+      shareOnWhatsApp: 'WhatsApp',
+      shareOnX: 'X (Twitter)',
+      shareOnFacebook: 'Facebook',
+      shareOnLinkedIn: 'LinkedIn',
+      viewOwnerLibrary: 'View Full Library',
+      backToOwnLibrary: 'Back to My Library',
+    },
   },
   tr: {
     branding: {
@@ -1003,6 +1041,25 @@ export const dictionaries: Record<Locale, Dictionary> = {
     },
     footer: {
       attribution: 'NU Digital Library · by Nazov Ventures',
+    },
+    share: {
+      shareBookTitle: 'Kitabı Paylaş',
+      shareLibraryTitle: 'Kütüphaneyi Paylaş',
+      shareButton: 'Paylaş',
+      shareLibraryButton: 'Kütüphaneyi Paylaş',
+      copyLinkButton: 'Bağlantıyı Kopyala',
+      linkCopiedToast: 'Bağlantı panoya kopyalandı!',
+      sharedFromOwnerPrefix: '{name} kullanıcısının Kütüphanesinden',
+      ownerLibraryTitle: '{name} kullanıcısının Kütüphanesi',
+      privateLibraryNoticeTitle: 'Bu kütüphane gizli',
+      privateLibraryNoticeMessage: 'Kütüphane sahibi kütüphanesini herkese açık yapmamış.',
+      shareMenuTitle: 'Şununla paylaş',
+      shareOnWhatsApp: 'WhatsApp',
+      shareOnX: 'X (Twitter)',
+      shareOnFacebook: 'Facebook',
+      shareOnLinkedIn: 'LinkedIn',
+      viewOwnerLibrary: 'Tüm Kütüphaneyi Görüntüle',
+      backToOwnLibrary: 'Kütüphaneme Dön',
     },
   },
 };

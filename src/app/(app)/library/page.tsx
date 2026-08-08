@@ -51,6 +51,12 @@ export default async function LibraryPage({ searchParams }: PageProps) {
     .select('status')
     .eq('user_id', user.id);
 
+  const { data: profile } = await supabase
+    .from('profiles')
+    .select('username, is_public')
+    .eq('id', user.id)
+    .maybeSingle();
+
   const counts = {
     all: allEntries?.length || 0,
     read: allEntries?.filter((e) => e.status === 'read').length || 0,
@@ -69,6 +75,8 @@ export default async function LibraryPage({ searchParams }: PageProps) {
         currentSort={currentSort}
         userLocale={userLocale}
         dict={dict}
+        profileUsername={profile?.username || user.id}
+        isPublic={profile?.is_public ?? false}
       />
     </AppPageContainer>
   );

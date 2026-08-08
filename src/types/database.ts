@@ -290,6 +290,7 @@ export type Database = {
           id: string
           is_public: boolean
           preferred_language: string
+          public_slug: string | null
           updated_at: string
           username: string | null
         }
@@ -300,6 +301,7 @@ export type Database = {
           id: string
           is_public?: boolean
           preferred_language?: string
+          public_slug?: string | null
           updated_at?: string
           username?: string | null
         }
@@ -310,6 +312,7 @@ export type Database = {
           id?: string
           is_public?: boolean
           preferred_language?: string
+          public_slug?: string | null
           updated_at?: string
           username?: string | null
         }
@@ -320,8 +323,10 @@ export type Database = {
           added_at: string
           book_id: string
           id: string
+          is_shared: boolean
           preferred_edition_id: string | null
           read_at: string | null
+          share_token: string
           status: Database["public"]["Enums"]["book_status"]
           updated_at: string
           user_id: string
@@ -331,8 +336,10 @@ export type Database = {
           added_at?: string
           book_id: string
           id?: string
+          is_shared?: boolean
           preferred_edition_id?: string | null
           read_at?: string | null
+          share_token?: string
           status?: Database["public"]["Enums"]["book_status"]
           updated_at?: string
           user_id: string
@@ -342,8 +349,10 @@ export type Database = {
           added_at?: string
           book_id?: string
           id?: string
+          is_shared?: boolean
           preferred_edition_id?: string | null
           read_at?: string | null
+          share_token?: string
           status?: Database["public"]["Enums"]["book_status"]
           updated_at?: string
           user_id?: string

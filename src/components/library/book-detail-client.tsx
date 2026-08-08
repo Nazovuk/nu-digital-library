@@ -2,11 +2,12 @@
 
 import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Calendar, Trash2, BookOpen, Check, Loader2, ArrowLeft, Sparkles } from 'lucide-react';
+import { Calendar, Trash2, BookOpen, Check, Loader2, ArrowLeft, Sparkles, Share2 } from 'lucide-react';
 import Link from 'next/link';
-import { updateEntryStatus, updateEntryReadDate, removeLibraryEntry } from '@/lib/actions/library';
+import { updateEntryStatus, updateEntryReadDate, removeLibraryEntry, toggleBookShareAction } from '@/lib/actions/library';
 import { StatusSelector } from '@/components/library/status-selector';
 import { EnrichMetadataModal } from '@/components/library/enrich-metadata-modal';
+import { ShareModal } from '@/components/library/share-modal';
 import { normalizeBookTitle } from '@/lib/utils/title-normalization';
 import type { LibraryEntryWithBook } from '@/lib/queries/library';
 import type { Dictionary } from '@/lib/utils/i18n';
@@ -48,9 +49,32 @@ export function BookDetailClient({ entry, dict }: BookDetailClientProps) {
   const [updatingDate, setUpdatingDate] = useState(false);
   const [showRemoveConfirm, setShowRemoveConfirm] = useState(false);
   const [showEnrichModal, setShowEnrichModal] = useState(false);
+  const [showShareModal, setShowShareModal] = useState(false);
   const [removing, setRemoving] = useState(false);
 
   const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+
+  const handleShareClick = async () => {
+    // Explicitly toggle is_shared = true for individual sharing
+    const shareRes = await toggleBookShareAction(entry.id, true);
+    const token = shareRes.shareToken || entry.share_token || entry.id;
+    const shareUrl = typeof window !== 'undefined' ? `${window.location.origin}/b/${token}` : '';
+    const shareText = `${displayTitle} ${authors.length > 0 ? `by ${authors.map((a) => a.name).join(', ')}` : ''}`;
+
+    if (typeof navigator !== 'undefined' && navigator.share) {
+      try {
+        await navigator.share({
+          title: displayTitle,
+          text: shareText,
+          url: shareUrl,
+        });
+        return;
+      } catch {
+        // Web Share fallback
+      }
+    }
+    setShowShareModal(true);
+  };
 
   const handleStatusChange = async (newStatus: BookStatus) => {
     if (newStatus === status || updatingStatus) return;
@@ -110,8 +134,8 @@ export function BookDetailClient({ entry, dict }: BookDetailClientProps) {
 
   return (
     <div className="space-y-8" data-testid="book-detail-page">
-      {/* Back Link */}
-      <div>
+      {/* Top Header: Back Link & Share Action */}
+      <div className="flex items-center justify-between">
         <Link
           href="/library"
           className="inline-flex items-center gap-2 text-sm font-medium text-slate-400 hover:text-white transition-colors"
@@ -119,6 +143,16 @@ export function BookDetailClient({ entry, dict }: BookDetailClientProps) {
           <ArrowLeft className="h-4 w-4" />
           <span>{dict.bookDetail.backToLibrary}</span>
         </Link>
+
+        <button
+          type="button"
+          onClick={handleShareClick}
+          className="inline-flex items-center gap-2 px-3.5 py-1.5 bg-amber-500/10 hover:bg-amber-500/20 text-amber-400 font-semibold text-xs rounded-xl border border-amber-500/30 transition-all cursor-pointer shadow-sm"
+          data-testid="share-book-button"
+        >
+          <Share2 className="h-4 w-4" />
+          <span>{dict.share.shareButton}</span>
+        </button>
       </div>
 
       {/* Message Banner */}
@@ -267,7 +301,7 @@ export function BookDetailClient({ entry, dict }: BookDetailClientProps) {
                 {entry.editions.map((ed) => (
                   <div key={ed.id} className="bg-slate-900/80 border border-slate-800 rounded-xl p-3 space-y-1">
                     <div className="flex items-center justify-between text-xs font-semibold text-white">
-                      <span className="truncate">{ed.publisher || 'Publisher N/A'}</span>
+                      <span className="truncate">{ed.publisher || ed.title}</span>
                       {ed.language && (
                         <span className="px-1.5 py-0.5 rounded bg-slate-800 text-[10px] text-amber-400 font-mono">
                           {ed.language.toUpperCase()}
@@ -275,8 +309,12 @@ export function BookDetailClient({ entry, dict }: BookDetailClientProps) {
                       )}
                     </div>
                     <p className="text-[11px] text-slate-400">
-                      {ed.publication_year ? `Year: ${ed.publication_year}` : 'Year N/A'}
-                      {ed.primary_isbn ? ` • ISBN: ${ed.primary_isbn}` : ''}
+                      {[
+                        ed.publication_year ? `Year: ${ed.publication_year}` : null,
+                        ed.primary_isbn ? `ISBN: ${ed.primary_isbn}` : null,
+                      ]
+                        .filter(Boolean)
+                        .join(' • ')}
                     </p>
                   </div>
                 ))}
@@ -361,6 +399,16 @@ export function BookDetailClient({ entry, dict }: BookDetailClientProps) {
           setMessage({ type: 'success', text: dict.bookDetail.enrichSuccess });
           router.refresh();
         }}
+      />
+
+      {/* Share Modal */}
+      <ShareModal
+        isOpen={showShareModal}
+        onClose={() => setShowShareModal(false)}
+        title={displayTitle}
+        text={authors.length > 0 ? `by ${authors.map((a) => a.name).join(', ')}` : ''}
+        url={typeof window !== 'undefined' ? `${window.location.origin}/b/${entry.id}` : ''}
+        dict={dict}
       />
     </div>
   );

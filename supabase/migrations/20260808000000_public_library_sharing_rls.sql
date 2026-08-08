@@ -1,0 +1,80 @@
+-- Public Library & Individual Book Sharing RLS Policies
+-- Enables public reading of user_library_entries ONLY when the owner's profile is public OR for explicitly shared books (is_shared = true)
+
+-- 1. Add share_token and is_shared to user_library_entries if not present
+ALTER TABLE public.user_library_entries
+  ADD COLUMN IF NOT EXISTS share_token UUID NOT NULL DEFAULT gen_random_uuid(),
+  ADD COLUMN IF NOT EXISTS is_shared BOOLEAN NOT NULL DEFAULT false;
+
+-- Unique constraint & index for unguessable share_token lookups
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint WHERE conname = 'uq_user_library_share_token'
+  ) THEN
+    ALTER TABLE public.user_library_entries
+      ADD CONSTRAINT uq_user_library_share_token UNIQUE (share_token);
+  END IF;
+END $$;
+
+CREATE INDEX IF NOT EXISTS idx_user_library_share_token
+  ON public.user_library_entries(share_token);
+
+-- 2. Add public_slug to profiles if not present
+ALTER TABLE public.profiles
+  ADD COLUMN IF NOT EXISTS public_slug TEXT;
+
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint WHERE conname = 'uq_profiles_public_slug'
+  ) THEN
+    ALTER TABLE public.profiles
+      ADD CONSTRAINT uq_profiles_public_slug UNIQUE (public_slug);
+  END IF;
+END $$;
+
+-- Populate public_slug for existing profiles if NULL
+UPDATE public.profiles
+SET public_slug = COALESCE(username, 'user_' || SUBSTRING(id::text FROM 1 FOR 8))
+WHERE public_slug IS NULL;
+
+CREATE INDEX IF NOT EXISTS idx_profiles_public_slug
+  ON public.profiles(public_slug);
+
+-- 3. Row Level Security Policies for user_library_entries
+ALTER TABLE public.user_library_entries ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "user_library_select_own" ON public.user_library_entries;
+DROP POLICY IF EXISTS "user_library_select_public" ON public.user_library_entries;
+DROP POLICY IF EXISTS "user_library_select_policy" ON public.user_library_entries;
+
+CREATE POLICY "user_library_select_policy"
+  ON public.user_library_entries FOR SELECT
+  USING (
+    -- Owner can select their own entries
+    auth.uid() = user_id
+    -- OR if owner's profile is public
+    OR EXISTS (
+      SELECT 1 FROM public.profiles p
+      WHERE p.id = user_library_entries.user_id AND p.is_public = true
+    )
+    -- OR if the individual book entry is explicitly shared
+    OR (is_shared = true AND share_token IS NOT NULL)
+  );
+
+-- 4. Row Level Security Policies for profiles
+ALTER TABLE public.profiles ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "profiles_select_policy" ON public.profiles;
+
+CREATE POLICY "profiles_select_policy"
+  ON public.profiles FOR SELECT
+  USING (
+    auth.uid() = id
+    OR is_public = true
+    OR EXISTS (
+      SELECT 1 FROM public.user_library_entries e
+      WHERE e.user_id = profiles.id AND e.is_shared = true
+    )
+  );

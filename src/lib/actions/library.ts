@@ -548,3 +548,43 @@ export async function repairExistingMissingCoversAction(): Promise<{ success: bo
 
   return { success: true, repairedCount: 0 };
 }
+
+export async function toggleBookShareAction(
+  entryId: string,
+  shareStatus: boolean
+): Promise<{ success: boolean; shareToken?: string; error?: string }> {
+  const supabase = await createServerClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return { success: false, error: 'Authentication required' };
+
+  const { data: entry, error: fetchErr } = await supabase
+    .from('user_library_entries')
+    .select('id, share_token, is_shared')
+    .eq('id', entryId)
+    .eq('user_id', user.id)
+    .single();
+
+  if (fetchErr || !entry) {
+    return { success: false, error: 'Library entry not found' };
+  }
+
+  const { error: updateErr } = await supabase
+    .from('user_library_entries')
+    .update({ is_shared: shareStatus })
+    .eq('id', entry.id)
+    .eq('user_id', user.id);
+
+  if (updateErr) {
+    return { success: false, error: updateErr.message };
+  }
+
+  revalidatePath(`/library/${entryId}`);
+  revalidatePath('/library');
+
+  return {
+    success: true,
+    shareToken: entry.share_token,
+  };
+}

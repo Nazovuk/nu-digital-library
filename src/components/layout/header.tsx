@@ -10,10 +10,11 @@ import { createBrowserClient } from '@/lib/supabase/client';
 interface HeaderProps {
   currentLocale?: Locale;
   userEmail?: string | null;
+  avatarUrl?: string | null;
   onLocaleChange?: (locale: Locale) => void;
 }
 
-export function Header({ currentLocale = 'en', userEmail = null, onLocaleChange }: HeaderProps) {
+export function Header({ currentLocale = 'en', userEmail = null, avatarUrl = null, onLocaleChange }: HeaderProps) {
   const pathname = usePathname();
   const router = useRouter();
   const [internalLocale, setInternalLocale] = React.useState<Locale | null>(null);
@@ -53,9 +54,18 @@ export function Header({ currentLocale = 'en', userEmail = null, onLocaleChange 
           href={isAuthenticated ? '/library' : '/'}
           className="flex items-center space-x-3 transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 rounded-md"
         >
-          <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-gradient-to-br from-amber-500 to-amber-700 text-slate-950 shadow-md shadow-amber-950">
-            <BookOpen className="h-5 w-5" />
-          </div>
+          {isAuthenticated && avatarUrl ? (
+            <img
+              src={avatarUrl}
+              alt="Profile Avatar"
+              className="h-9 w-9 rounded-full object-cover border border-amber-500/60 shadow-md"
+              data-testid="header-user-avatar"
+            />
+          ) : (
+            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-gradient-to-br from-amber-500 to-amber-700 text-slate-950 shadow-md shadow-amber-950" data-testid="header-nu-icon">
+              <BookOpen className="h-5 w-5" />
+            </div>
+          )}
           <div className="flex flex-col">
             <span className="text-base font-bold tracking-tight text-white">
               {dict.branding.title}

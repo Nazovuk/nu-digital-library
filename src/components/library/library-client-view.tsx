@@ -13,6 +13,7 @@ import {
   Loader2,
   AlertCircle,
   CheckCircle2,
+  Share2,
 } from 'lucide-react';
 import type { LibraryEntryWithBook, LibraryQueryParams } from '@/lib/queries/library';
 import type { Dictionary, Locale } from '@/lib/utils/i18n';
@@ -25,6 +26,7 @@ import { SortSelect } from './sort-select';
 import { EmptyState } from './empty-state';
 import { bulkRemoveLibraryEntriesAction } from '@/lib/actions/library';
 import { filterAndRankLibraryEntries } from '@/lib/utils/search-utils';
+import { ShareModal } from '@/components/library/share-modal';
 
 type BookStatus = Database['public']['Enums']['book_status'];
 
@@ -36,6 +38,8 @@ interface LibraryClientViewProps {
   currentSort: LibraryQueryParams['sort'];
   userLocale: Locale;
   dict: Dictionary;
+  profileUsername?: string;
+  isPublic?: boolean;
 }
 
 export function LibraryClientView({
@@ -46,8 +50,11 @@ export function LibraryClientView({
   currentSort,
   userLocale,
   dict,
+  profileUsername,
+  isPublic = false,
 }: LibraryClientViewProps) {
   const router = useRouter();
+  const [showShareModal, setShowShareModal] = useState(false);
   const [entries, setEntries] = useState<LibraryEntryWithBook[]>(initialEntries);
   const [counts, setCounts] = useState(initialCounts);
   const [prevInitialEntries, setPrevInitialEntries] = useState(initialEntries);
@@ -195,6 +202,36 @@ export function LibraryClientView({
         </div>
 
         <div className="flex items-center gap-3">
+          {profileUsername && (
+            <button
+              type="button"
+              onClick={() => {
+                if (!isPublic) {
+                  setToastMessage({
+                    type: 'error',
+                    text: 'Your library is currently Private. Enable "Public Library" in Profile Settings to share your library.',
+                  });
+                  return;
+                }
+                const url = `${window.location.origin}/u/${encodeURIComponent(profileUsername)}`;
+                if (typeof navigator !== 'undefined' && navigator.share) {
+                  navigator.share({
+                    title: dict.share.shareLibraryTitle,
+                    text: 'Explore my digital library collection.',
+                    url,
+                  }).catch(() => setShowShareModal(true));
+                } else {
+                  setShowShareModal(true);
+                }
+              }}
+              className="inline-flex items-center gap-2 px-3.5 py-2 text-xs font-semibold rounded-xl border bg-amber-500/10 hover:bg-amber-500/20 text-amber-400 border-amber-500/30 transition-all cursor-pointer shadow-sm"
+              data-testid="share-library-button"
+            >
+              <Share2 className="w-4 h-4" />
+              <span className="hidden sm:inline">{dict.share.shareLibraryButton}</span>
+            </button>
+          )}
+
           {hasAnyBooks && (
             <button
               type="button"
@@ -393,6 +430,16 @@ export function LibraryClientView({
           </div>
         </div>
       )}
+
+      {/* Share Library Modal */}
+      <ShareModal
+        isOpen={showShareModal}
+        onClose={() => setShowShareModal(false)}
+        title={dict.share.shareLibraryTitle}
+        text="Explore my digital book library collection."
+        url={typeof window !== 'undefined' ? `${window.location.origin}/u/${encodeURIComponent(profileUsername || '')}` : ''}
+        dict={dict}
+      />
     </div>
   );
 }
