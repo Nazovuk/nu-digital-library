@@ -12,7 +12,6 @@ describe('Share UX & Contract Verification Tests', () => {
   describe('TEST 1 & 2 & 12: No navigator.share Calls & Direct ShareModal Invocation', () => {
     it('proves that book share flow does NOT invoke navigator.share even if available', () => {
       const mockShare = vi.fn();
-      const mockNavigator = { share: mockShare };
 
       // Simulate the new handleShareClick logic:
       // navigator.share is completely absent from the flow
@@ -170,7 +169,7 @@ describe('Share UX & Contract Verification Tests', () => {
     });
 
     it('TEST 14: Clicking Share Library on private library does NOT toggle is_public to true', () => {
-      let isPublic = false;
+      const isPublic = false;
       let toastMessage = '';
 
       const handleShareLibrary = () => {
