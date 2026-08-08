@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { X, Copy, Check, Share2, MessageCircle, Globe } from 'lucide-react';
 import type { Dictionary } from '@/lib/utils/i18n';
 
@@ -16,6 +16,20 @@ interface ShareModalProps {
 export function ShareModal({ isOpen, onClose, title, text, url, dict }: ShareModalProps) {
   const [copied, setCopied] = useState(false);
 
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        onClose();
+      }
+    };
+    if (isOpen) {
+      window.addEventListener('keydown', handleKeyDown);
+    }
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [isOpen, onClose]);
+
   if (!isOpen) return null;
 
   const handleCopyLink = async () => {
@@ -24,13 +38,13 @@ export function ShareModal({ isOpen, onClose, title, text, url, dict }: ShareMod
       setCopied(true);
       setTimeout(() => setCopied(false), 3000);
     } catch {
-      // Fallback
+      // Fallback for clipboard write
     }
   };
 
   const displayUrl = url.replace(/^https?:\/\//, '');
   const urlParts = displayUrl.split('/');
-  const domainAndPath = urlParts.length > 1 ? `${urlParts[0]}/${urlParts[1]}/••••••••` : displayUrl;
+  const domainAndPath = urlParts.length > 2 ? `${urlParts[0]}/${urlParts[1]}/••••••••` : displayUrl;
 
   const fullShareMessage = text ? `${title}\n${text}` : title;
   const encodedUrl = encodeURIComponent(url);
@@ -42,24 +56,28 @@ export function ShareModal({ isOpen, onClose, title, text, url, dict }: ShareMod
       icon: MessageCircle,
       href: `https://api.whatsapp.com/send?text=${encodedMessage}%0A%0A${encodedUrl}`,
       bgColor: 'bg-emerald-500/10 border-emerald-500/30 text-emerald-400 hover:bg-emerald-500/20',
+      testId: 'share-whatsapp-link',
     },
     {
       name: dict.share.shareOnX,
       icon: Globe,
       href: `https://twitter.com/intent/tweet?text=${encodeURIComponent(fullShareMessage)}&url=${encodedUrl}`,
       bgColor: 'bg-sky-500/10 border-sky-500/30 text-sky-400 hover:bg-sky-500/20',
+      testId: 'share-x-link',
     },
     {
       name: dict.share.shareOnFacebook,
       icon: Share2,
       href: `https://www.facebook.com/sharer/sharer.php?u=${encodedUrl}`,
       bgColor: 'bg-blue-500/10 border-blue-500/30 text-blue-400 hover:bg-blue-500/20',
+      testId: 'share-facebook-link',
     },
     {
       name: dict.share.shareOnLinkedIn,
       icon: Globe,
       href: `https://www.linkedin.com/sharing/share-offsite/?url=${encodedUrl}`,
       bgColor: 'bg-indigo-500/10 border-indigo-500/30 text-indigo-400 hover:bg-indigo-500/20',
+      testId: 'share-linkedin-link',
     },
   ];
 
@@ -75,8 +93,9 @@ export function ShareModal({ isOpen, onClose, title, text, url, dict }: ShareMod
       >
         <button
           onClick={onClose}
-          className="absolute top-4 right-4 p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
+          className="absolute top-4 right-4 p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors cursor-pointer"
           aria-label="Close"
+          data-testid="close-share-modal-button"
         >
           <X className="w-5 h-5" />
         </button>
@@ -86,7 +105,7 @@ export function ShareModal({ isOpen, onClose, title, text, url, dict }: ShareMod
             <Share2 className="w-5 h-5 text-amber-500" />
             <span>{dict.share.shareMenuTitle}</span>
           </h3>
-          <p className="text-xs text-slate-400 truncate">{title}</p>
+          <p className="text-xs text-slate-400 truncate" data-testid="share-modal-title">{title}</p>
         </div>
 
         {/* Copy Link Bar */}
@@ -95,7 +114,7 @@ export function ShareModal({ isOpen, onClose, title, text, url, dict }: ShareMod
             {dict.share.copyLinkButton}
           </label>
           <div className="flex items-center gap-2 bg-slate-950 border border-slate-800 rounded-xl p-1.5">
-            <div className="flex-1 px-2 text-xs font-mono text-slate-300 truncate" title={url}>
+            <div className="flex-1 px-2 text-xs font-mono text-slate-300 truncate" title={url} data-testid="masked-share-url">
               {domainAndPath}
             </div>
             <button
@@ -133,6 +152,7 @@ export function ShareModal({ isOpen, onClose, title, text, url, dict }: ShareMod
                 href={item.href}
                 target="_blank"
                 rel="noopener noreferrer"
+                data-testid={item.testId}
                 className={`flex items-center justify-center gap-2 p-3 rounded-xl border text-xs font-semibold transition-all ${item.bgColor}`}
               >
                 <Icon className="w-4 h-4" />

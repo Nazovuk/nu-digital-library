@@ -19,6 +19,7 @@ type BookStatus = Database['public']['Enums']['book_status'];
 interface BookDetailClientProps {
   entry: LibraryEntryWithBook;
   dict: Dictionary;
+  ownerDisplayName?: string;
 }
 
 function formatFullReadDate(dateStr: string, isTr: boolean): string {
@@ -36,10 +37,11 @@ function formatFullReadDate(dateStr: string, isTr: boolean): string {
   });
 }
 
-export function BookDetailClient({ entry, dict }: BookDetailClientProps) {
+export function BookDetailClient({ entry, dict, ownerDisplayName }: BookDetailClientProps) {
   const router = useRouter();
   const isTr = dict.library.title === 'Kütüphanem';
   const { book, authors } = entry;
+  const displayTitle = normalizeBookTitle(book.title);
 
   const [status, setStatus] = useState<BookStatus>(entry.status);
   const [readAt, setReadAt] = useState<string>(
@@ -52,6 +54,11 @@ export function BookDetailClient({ entry, dict }: BookDetailClientProps) {
   const [showRemoveConfirm, setShowRemoveConfirm] = useState(false);
   const [showEnrichModal, setShowEnrichModal] = useState(false);
   const [showShareModal, setShowShareModal] = useState(false);
+  const [shareData, setShareData] = useState<{ title: string; text: string; url: string }>({
+    title: '',
+    text: '',
+    url: '',
+  });
   const [removing, setRemoving] = useState(false);
 
   const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
@@ -63,22 +70,16 @@ export function BookDetailClient({ entry, dict }: BookDetailClientProps) {
     const shareRes = await toggleBookShareAction(entry.id, true);
     const token = shareRes.shareToken || entry.share_token || entry.id;
     const shareUrl = typeof window !== 'undefined' ? `${window.location.origin}/b/${token}` : '';
-    const shareText = `${displayTitle} ${authors.length > 0 ? `by ${authors.map((a) => a.name).join(', ')}` : ''}`;
+    
+    const authorText = authors.length > 0 ? (isTr ? `${authors.map((a) => a.name).join(', ')}` : `by ${authors.map((a) => a.name).join(', ')}`) : '';
+    const ownerAttr = ownerDisplayName ? (isTr ? `${ownerDisplayName} kullanıcısının Kütüphanesinden` : `From ${ownerDisplayName}’s Library`) : '';
+    const shareText = [authorText, ownerAttr].filter(Boolean).join('\n\n');
 
-    if (typeof navigator !== 'undefined' && navigator.share) {
-      try {
-        await navigator.share({
-          title: displayTitle,
-          text: shareText,
-          url: shareUrl,
-        });
-        return;
-      } catch (err: unknown) {
-        if (err && typeof err === 'object' && 'name' in err && (err.name === 'AbortError' || err.name === 'NotAllowedError')) {
-          return;
-        }
-      }
-    }
+    setShareData({
+      title: displayTitle,
+      text: shareText,
+      url: shareUrl,
+    });
     setShowShareModal(true);
   };
 
@@ -465,9 +466,9 @@ export function BookDetailClient({ entry, dict }: BookDetailClientProps) {
       <ShareModal
         isOpen={showShareModal}
         onClose={() => setShowShareModal(false)}
-        title={displayTitle}
-        text={authors.length > 0 ? `by ${authors.map((a) => a.name).join(', ')}` : ''}
-        url={typeof window !== 'undefined' ? `${window.location.origin}/b/${entry.id}` : ''}
+        title={shareData.title || displayTitle}
+        text={shareData.text}
+        url={shareData.url || (typeof window !== 'undefined' ? `${window.location.origin}/b/${entry.share_token || entry.id}` : '')}
         dict={dict}
       />
     </div>

@@ -36,22 +36,7 @@ export function PublicLibraryClient({
 
   const libraryTitle = dict.share.ownerLibraryTitle.replace('{name}', ownerName);
 
-  const handleShareClick = async () => {
-    const url = typeof window !== 'undefined' ? window.location.href : '';
-    const shareText = `Explore ${ownerName}'s digital book library.`;
-
-    if (typeof navigator !== 'undefined' && navigator.share) {
-      try {
-        await navigator.share({
-          title: libraryTitle,
-          text: shareText,
-          url,
-        });
-        return;
-      } catch {
-        // Fallback
-      }
-    }
+  const handleShareClick = () => {
     setShowShareModal(true);
   };
 

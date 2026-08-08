@@ -215,16 +215,7 @@ export function LibraryClientView({
                   });
                   return;
                 }
-                const url = `${window.location.origin}/u/${encodeURIComponent(profileUsername)}`;
-                if (typeof navigator !== 'undefined' && navigator.share) {
-                  navigator.share({
-                    title: dict.share.shareLibraryTitle,
-                    text: 'Explore my digital library collection.',
-                    url,
-                  }).catch(() => setShowShareModal(true));
-                } else {
-                  setShowShareModal(true);
-                }
+                setShowShareModal(true);
               }}
               className="inline-flex items-center gap-2 px-3.5 py-2 text-xs font-semibold rounded-xl border bg-amber-500/10 hover:bg-amber-500/20 text-amber-400 border-amber-500/30 transition-all cursor-pointer shadow-sm"
               data-testid="share-library-button"

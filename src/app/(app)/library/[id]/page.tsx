@@ -34,9 +34,17 @@ export default async function BookDetailPage({ params }: PageProps) {
     notFound();
   }
 
+  const { data: profile } = await supabase
+    .from('profiles')
+    .select('full_name, username')
+    .eq('id', user.id)
+    .maybeSingle();
+
+  const ownerDisplayName = profile?.full_name || profile?.username || undefined;
+
   return (
     <AppPageContainer testId="book-detail-page">
-      <BookDetailClient entry={entry} dict={dict} />
+      <BookDetailClient entry={entry} dict={dict} ownerDisplayName={ownerDisplayName} />
     </AppPageContainer>
   );
 }

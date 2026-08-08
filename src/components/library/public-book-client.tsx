@@ -28,24 +28,7 @@ export function PublicBookClient({ entry, owner, dict }: PublicBookClientProps) 
   const isTr = dict.library.title === 'Kütüphanem';
   const formattedLang = formatLanguageName(book.language, isTr);
 
-  const handleShareClick = async () => {
-    const url = typeof window !== 'undefined' ? window.location.href : '';
-    const shareText = `${displayTitle} ${authors.length > 0 ? `by ${authors.map((a) => a.name).join(', ')}` : ''}\n\n${sharedPrefix}`;
-
-    if (typeof navigator !== 'undefined' && navigator.share) {
-      try {
-        await navigator.share({
-          title: displayTitle,
-          text: shareText,
-          url,
-        });
-        return;
-      } catch (err: unknown) {
-        if (err && typeof err === 'object' && 'name' in err && (err.name === 'AbortError' || err.name === 'NotAllowedError')) {
-          return;
-        }
-      }
-    }
+  const handleShareClick = () => {
     setShowShareModal(true);
   };
 
