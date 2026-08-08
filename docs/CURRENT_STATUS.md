@@ -1,19 +1,43 @@
-# Current Implementation Status — NU Digital Library
+# CURRENT STATUS — NU Digital Library
 
-**Last Updated**: 2026-08-06
-**Current Commit**: Controlled Release Pending PO Physical Validation
-**Current Phase**: Single-Book Ingestion Remediation & Runtime Hardening
-**Overall Health**: Fully Verified & Ready for Controlled Deployment
+**Last Updated**: 2026-08-08  
+**Current Phase**: Phase 3 (Book Detail, Deduplication & Share UX Cleanup Completed)  
+**Production Deployment**: Live on Vercel (`https://nu-digital-library-iqqrk2tdt-nazovuks-projects.vercel.app` -> `nu-digital-library.vercel.app`)  
+**Production Commit**: `844a039` (Main branch, green CI run `31274661304`)
 
 ---
 
-## Executed Phases Summary
+## Completed Work & Verification
 
-- **Phase 0 — Specifications**: Complete (Product, User Flows, Architecture, Schema, Design System, Security, Roadmap, Decisions).
-- **Phase 1 — Foundation & Cloud Setup**: Complete (Next.js 16, Supabase, Tailwind CSS, Base Schema, Security Incident Remediation).
-- **Phase 2 — Authentication & Minimal Profile**: Complete (Sign Up, Sign In, PKCE/OTP Verification Callback, Profile Settings, Preferred Language, Library Visibility, Single Layout Ownership).
-- **Phase 3 — Core Library Management**: Complete (Bookshelf Grid, Filtering, Sorting, Book Details, Historical Read Date `read_at`, Manual Book Entry via Atomic RPC `add_manual_book_to_library`, Cover Storage Bucket RLS).
-- **Phase 4 — Scan, Identify and Automatically Add Books**: Complete, Optimized & Production Hardened.
+1. **Book Detail Contract Standardization**:
+   - Single standard contract for `/library/[id]` and public shared book view `/b/[shareToken]`.
+   - Core Metadata card: Publisher, Publication Year, Language, Primary ISBN-13/10. Standard field order across all books.
+   - Missing fields omitted gracefully without showing "N/A" or "Publisher N/A".
+   - Language codes mapped to human-readable localized names (`eng` -> `English`/`İngilizce`, `tur` -> `Türkçe`, `spa` -> `İspanyolca`).
+2. **Linked Edition Deduplication**:
+   - `getLibraryEntryDetail` deduplicates linked `books` rows by ISBN and composite metadata key.
+   - Current `preferred_edition` excluded from linked editions section.
+   - Section hidden completely when 0 distinct linked editions remain (default: 1 owned edition -> no section).
+3. **Share UX Bug Fix & Payload Polish**:
+   - `navigator.share()` user cancellation (`AbortError` / `NotAllowedError`) caught cleanly without opening fallback modal.
+   - Compact masked link format in modal (`nu-digital-library.vercel.app/b/••••••••`) while copying complete URL to clipboard.
+   - Structured text payload includes title, author, and owner attribution (`From <Display Name>'s Library`).
+4. **Library Sorting Audit**:
+   - `Recently Added`: `user_library_entries.added_at DESC`.
+   - `Title A–Z`: `localeCompare('tr-TR', { sensitivity: 'base', numeric: true })` for deterministic Turkish title sorting.
+5. **Private Library Informational Banner**:
+   - Replaced red error styling with calm slate/amber informational treatment.
+6. **Automated & Production Verification**:
+   - Unit test suite: 60/60 passing tests across 5 test files (`tests/unit/book-detail-cleanup.test.ts`, `barcode-exact-isbn-restoration.test.ts`, `golden-path-single-book.test.ts`, `barcode-cover-revised-flow.test.ts`, `single-book-ingestion-remediation.test.ts`).
+   - GitHub Actions CI run `31274661304`: Success.
+   - Production deployment: Ready.
+   - Health endpoint: `200 OK` (`status: healthy`, `database: connected`).
+
+---
+
+## Technical Debt & Feature History
+
+- **Phase 4 — Scan, Identify and Automatically Add Books**: Optimized & Production Hardened.
   - **Single-Book Ingestion Remediation**:
     - **Real Server-Side Cover Image Analysis**: Implemented server-side vision model analysis (`analyzeSingleCoverPhotoAction`) passing raw cover image bytes directly to connected vision adapters without manufacturing synthetic ISBNs.
     - **Deterministically Reconciled Cover Evidence Hierarchy**: Enforced precedence hierarchy: `User Correction > High-Confidence Visual Analysis (>= 70%) > Tokens Shared by Visual & OCR > Cleaned OCR Alone`.
