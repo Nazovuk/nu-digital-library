@@ -1,15 +1,21 @@
 # CURRENT STATUS — NU Digital Library
 
 **Last Updated**: 2026-08-09  
-**Current Phase**: Phase 4 (P0 Regression Resolved: Candidate Add Selection Payload Restored & Production Verified)  
+**Current Phase**: Phase 4 (P0 Production DB Contract Break Resolved & Verified on Production)  
 **Production Deployment**: Live on Vercel (`https://nu-digital-library.vercel.app`)  
-**Production Commit**: `fe09f4f` (Main branch, green CI run `31305296636`)
+**Production Commit**: `8fbf4f6` (Main branch, green CI run `31311456866`)
 
 ---
 
 ## Completed Work & Verification
 
-1. **P0 Regression Resolution — Candidate Add Persistence Payload**:
+1. **P0 Production Database Contract Resolution — Title Normalization Dependency**:
+   - **Root Cause Identified & Repaired**: Identified missing database reference `public.normalize_title_for_matching(text)` introduced in migration `20260808100000_fix_isbn_provenance_and_preferred_edition.sql` calling an uncreated function name instead of canonical `public.normalize_title_text(p_text TEXT)`.
+   - **Forward Migration Deployed**: Created migration `20260809000000_fix_add_identified_book_title_normalization.sql` updating `add_identified_book_to_library` to call `normalize_title_text(v_title)` and creating an alias wrapper `public.normalize_title_for_matching(p_text TEXT)` in PostgreSQL. Applied to remote Supabase production DB via `npx supabase db push --linked`.
+   - **Database Contract Integration Test Suite**: Created [`tests/integration/db-contract.test.ts`](file:///Users/nazov1907/Documents/NU%20Digital%20Library/tests/integration/db-contract.test.ts) verifying existence of `normalize_title_text`, `normalize_author_name`, `get_canonical_isbn13`, `clean_isbn`, `add_identified_book_to_library`, `resolve_and_process_library_candidate`, and `add_manual_book_to_library`.
+   - **Real Production Write Smoke Test**: Created [`tests/integration/production-smoke.test.ts`](file:///Users/nazov1907/Documents/NU%20Digital%20Library/tests/integration/production-smoke.test.ts) executing real authenticated Supabase RPC writes for physical candidates **İnsan Sonrası (Rosi Braidotti, 2014, Kolektif Kitap, 9786055029272)** and **War Horse (Michael Morpurgo, 1982, Scholastic, 9780439796644)**. Verified persisted `works`, `books`, `authors`, `work_authors`, `user_library_entries`, `preferred_edition_id`, ISBN-13, and cover URL.
+
+2. **Candidate Add Persistence Payload Alignment**:
    - **Root Cause Identified & Fixed**: Resolved candidate payload structural mismatch in `addIdentifiedBookAction` where `selection.candidate` was omitted by `BookCandidateConfirmation` UI (`handleConfirmAdd`), causing `if (!cand || !cand.title)` to throw `"Invalid candidate selection."` for valid resolved physical candidates.
    - **Multi-Source Payload Resolution**: Updated `addIdentifiedBookAction` to extract candidate details (`title`, `authorName`, `coverUrl`, `status`, `selectedIsbn`, `provider`, `providerId`) from EITHER `selection.overrideTitle` / `selection.overrideAuthor` / `selection.candidateCoverUrl` / `selection.selectedIsbn` OR `selection.candidate`.
    - **Bookshelf Candidate Payload Alignment**: Updated `batchAddBookshelfBooksAction` to include `primaryIsbn: isbn`, `publisher`, `language`, `provider`, `providerRecordId` in `candidatePayload` for PostgreSQL RPC `resolve_and_process_library_candidate`.
