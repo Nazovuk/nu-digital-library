@@ -3,7 +3,7 @@
 **Last Updated**: 2026-08-09  
 **Current Phase**: Phase 4 (P0 Production DB Contract Break Resolved & Verified on Production)  
 **Production Deployment**: Live on Vercel (`https://nu-digital-library.vercel.app`)  
-**Production Commit**: `8fbf4f6` (Main branch, green CI run `31311456866`)
+**Production Commit**: `bdf6227` (Main branch, green CI run `31312191720`)
 
 ---
 
