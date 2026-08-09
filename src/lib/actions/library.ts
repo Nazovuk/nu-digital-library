@@ -386,22 +386,44 @@ export async function addIdentifiedBookAction(
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { success: false, error: 'Authentication required' };
 
-  const cand = selection.candidate;
-  if (!cand || !cand.title) {
+  if (!selection) {
+    console.warn('[LibraryAddResolution] validationStage=payload_null rejectionReason=payload_missing');
     return { success: false, error: 'Invalid candidate selection.' };
   }
 
-  const readingStatus = selection.readingStatus || 'want_to_read';
+  const cand = selection.candidate;
+
+  // Extract Title (overrideTitle taking precedence over cand.title)
+  const title = selection.overrideTitle?.trim() || cand?.title?.trim() || null;
+  if (!title) {
+    console.warn('[LibraryAddResolution] validationStage=title_check rejectionReason=missing_title', {
+      hasSelection: Boolean(selection),
+      hasCandidate: Boolean(cand),
+      overrideTitle: selection.overrideTitle,
+    });
+    return { success: false, error: 'Invalid candidate selection.' };
+  }
+
+  // Extract Author (overrideAuthor taking precedence over cand.authors[0])
+  const authorName = selection.overrideAuthor?.trim() || (cand?.authors && cand.authors.length > 0 ? cand.authors[0].trim() : null) || 'Unknown Author';
+
+  // Extract Reading Status (selection.status || selection.readingStatus)
+  const readingStatus = selection.status || selection.readingStatus || 'want_to_read';
   const readAt = selection.readAt || undefined;
-  const selectedIsbn = selection.selectedIsbn || cand.isbn13 || cand.isbn10 || null;
-  const isbn13 = cand.isbn13 || (selectedIsbn && selectedIsbn.length === 13 ? selectedIsbn : null);
-  const isbn10 = cand.isbn10 || (selectedIsbn && selectedIsbn.length === 10 ? selectedIsbn : null);
+
+  // Extract ISBNs (selectedIsbn taking precedence over candidate ISBNs)
+  const selectedIsbn = selection.selectedIsbn?.trim() || cand?.isbn13?.trim() || cand?.isbn10?.trim() || null;
+  const isbn13 = cand?.isbn13 || (selectedIsbn && selectedIsbn.length === 13 ? selectedIsbn : null);
+  const isbn10 = cand?.isbn10 || (selectedIsbn && selectedIsbn.length === 10 ? selectedIsbn : null);
   const finalIsbn13 = isbn13 || (selectedIsbn && selectedIsbn.length !== 10 ? selectedIsbn : null);
 
+  // Extract Cover URL (userCapturedCoverPath > candidateCoverUrl > cand.coverUrl)
+  const rawCoverUrl = selection.userCapturedCoverPath || selection.candidateCoverUrl || cand?.coverUrl || null;
+
   let validatedCoverUrl: string | null = null;
-  if (cand.coverUrl) {
+  if (rawCoverUrl) {
     try {
-      const normalized = normalizeCoverUrl(cand.coverUrl);
+      const normalized = normalizeCoverUrl(rawCoverUrl);
       if (normalized && isAllowedCoverUrl(normalized) && isValidLibraryCoverUrl(normalized)) {
         validatedCoverUrl = normalized;
       }
@@ -410,29 +432,51 @@ export async function addIdentifiedBookAction(
     }
   }
 
+  // Provider and metadata source
+  const provider = selection.provider || cand?.provider || 'manual';
+  const providerId = selection.providerId || cand?.providerId || undefined;
+
+  console.log('[LibraryAddResolution]', {
+    source: 'add_identified_book_action',
+    candidateProvider: provider,
+    candidateHasProviderId: Boolean(providerId),
+    candidateHasIsbn13: Boolean(finalIsbn13),
+    candidateHasIsbn10: Boolean(isbn10),
+    candidateHasCover: Boolean(validatedCoverUrl),
+    candidateHasTitle: Boolean(title),
+    candidateHasAuthors: Boolean(authorName && authorName !== 'Unknown Author'),
+    validationStage: 'passed',
+    validationResult: 'accepted',
+  });
+
   try {
     const { data: entryId, error: rpcError } = await supabase.rpc('add_identified_book_to_library', {
-      p_title: cand.title,
-      p_author_name: cand.authors && cand.authors.length > 0 ? cand.authors[0] : 'Unknown Author',
+      p_title: title,
+      p_author_name: authorName,
       p_status: readingStatus as BookStatus,
-      p_publication_year: cand.publicationYear || undefined,
+      p_publication_year: cand?.publicationYear || undefined,
       p_cover_url: validatedCoverUrl ?? undefined,
       p_isbn_13: finalIsbn13 ?? undefined,
       p_isbn_10: isbn10 ?? undefined,
-      p_publisher: cand.publisher || undefined,
-      p_language: cand.language || undefined,
-      p_description: cand.description || undefined,
+      p_publisher: cand?.publisher || undefined,
+      p_language: cand?.language || undefined,
+      p_description: cand?.description || undefined,
+      p_metadata_source: provider,
+      p_external_source_id: providerId,
       p_read_at: readAt,
     });
 
     if (rpcError) {
+      console.warn('[LibraryAddResolution] persistenceInvoked=true rpcSucceeded=false error=', rpcError.message);
       return { success: false, error: rpcError.message || 'Failed to add identified book.' };
     }
 
+    console.log('[LibraryAddResolution] persistenceInvoked=true rpcSucceeded=true entryId=', entryId);
     revalidatePath('/library');
     return { success: true, entryId: entryId as string };
   } catch (err: unknown) {
     const msg = err instanceof Error ? err.message : 'Database operation failed.';
+    console.warn('[LibraryAddResolution] persistenceInvoked=true rpcSucceeded=false exception=', msg);
     return { success: false, error: msg };
   }
 }

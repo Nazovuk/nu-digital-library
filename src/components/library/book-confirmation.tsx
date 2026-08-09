@@ -45,10 +45,12 @@ export function BookCandidateConfirmation({
 
     try {
       const res = await addIdentifiedBookAction({
+        candidate: candidate,
         provider: candidate.provider,
         providerId: candidate.providerId,
         selectedIsbn: scannedIsbn || candidate.isbn13 || candidate.isbn10 || null,
         status: selectedStatus,
+        readingStatus: selectedStatus,
         userCapturedCoverPath: userCapturedCoverPath || null,
         candidateCoverUrl: candidate.coverUrl || null,
         overrideTitle: candidate.title,
