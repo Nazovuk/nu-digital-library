@@ -1,15 +1,21 @@
 # CURRENT STATUS — NU Digital Library
 
-**Last Updated**: 2026-08-08  
-**Current Phase**: Phase 4 (Canonical Persistence & Book Detail Contract Locked)  
-**Production Deployment**: Live on Vercel (`https://nu-digital-library-5uzm6schf-nazovuks-projects.vercel.app` -> `nu-digital-library.vercel.app`)  
-**Production Commit**: `d551fc5` (Main branch, green CI run `31279786884`)
+**Last Updated**: 2026-08-09  
+**Current Phase**: Phase 4 (P0 Regression Resolved: Candidate Add Selection Payload Restored & Production Verified)  
+**Production Deployment**: Live on Vercel (`https://nu-digital-library.vercel.app`)  
+**Production Commit**: `fe09f4f` (Main branch, green CI run `31305296636`)
 
 ---
 
 ## Completed Work & Verification
 
-1. **Canonical Persistence & Book Detail Contract Lock**:
+1. **P0 Regression Resolution — Candidate Add Persistence Payload**:
+   - **Root Cause Identified & Fixed**: Resolved candidate payload structural mismatch in `addIdentifiedBookAction` where `selection.candidate` was omitted by `BookCandidateConfirmation` UI (`handleConfirmAdd`), causing `if (!cand || !cand.title)` to throw `"Invalid candidate selection."` for valid resolved physical candidates.
+   - **Multi-Source Payload Resolution**: Updated `addIdentifiedBookAction` to extract candidate details (`title`, `authorName`, `coverUrl`, `status`, `selectedIsbn`, `provider`, `providerId`) from EITHER `selection.overrideTitle` / `selection.overrideAuthor` / `selection.candidateCoverUrl` / `selection.selectedIsbn` OR `selection.candidate`.
+   - **Bookshelf Candidate Payload Alignment**: Updated `batchAddBookshelfBooksAction` to include `primaryIsbn: isbn`, `publisher`, `language`, `provider`, `providerRecordId` in `candidatePayload` for PostgreSQL RPC `resolve_and_process_library_candidate`.
+   - **P0 Regression Test Matrix**: Added `tests/unit/add-candidate-regression.test.ts` covering 7 candidate test scenarios (Direct Barcode, Barcode->Cover Fallback, Standalone Cover, Search Selected Result, İnsan Sonrası Physical Candidate, War Horse Search Candidate, Malformed Candidate Rejection). All 7 tests pass 100%.
+
+2. **Canonical Persistence & Book Detail Contract Lock**:
    - Single canonical persistence contract across all 6 ingestion entry points (Direct Barcode, Barcode->Cover Fallback, Standalone Cover, Title/Author Search, Bookshelf Scan, Manual Add).
    - Scanned physical ISBN identity preserved as primary physical evidence (immutable precedence: barcode scan > exact ISBN match > confirmed user selection > edition provider > cover/Gemini > work title/author > guesses).
    - Preferred edition pointer (`preferred_edition_id`) set to the edition carrying the physical scanned ISBN when an ISBN edition exists for the Work in the user's library.
