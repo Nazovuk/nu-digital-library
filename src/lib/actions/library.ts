@@ -424,7 +424,7 @@ export async function addIdentifiedBookAction(
   if (rawCoverUrl) {
     try {
       const normalized = normalizeCoverUrl(rawCoverUrl);
-      if (normalized && isAllowedCoverUrl(normalized) && isValidLibraryCoverUrl(normalized)) {
+      if (normalized && isAllowedCoverUrl(normalized).valid && isValidLibraryCoverUrl(normalized)) {
         validatedCoverUrl = normalized;
       }
     } catch {

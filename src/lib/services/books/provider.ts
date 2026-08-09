@@ -5,6 +5,7 @@ import { IsbnDbProvider } from './isbndb-provider';
 import { normalizeIsbn, convertIsbn13To10 } from './isbn';
 import { isSearchableBookText, rankAndDeduplicateCandidates, normalizeTurkishText } from './normalization';
 import { downloadCoverImageSafely, type CoverDownloadErrorCode } from './ssrf-guard';
+import { isValidLibraryCoverUrl } from '../bookshelf/cover-gate';
 import type { BookCandidate, BarcodeWorkFallbackResult } from './types';
 import type { SupabaseClient } from '@supabase/supabase-js';
 
@@ -209,9 +210,15 @@ export async function lookupBookByIsbn(
   isbn: string,
   fallbackQuery?: { title?: string; author?: string; publisher?: string; year?: number }
 ): Promise<BookCandidate[]> {
-  // 1. First check local internal catalog
+  // 1. Check local internal catalog
   const internalResults = await internalProvider.lookupByIsbn(isbn);
-  if (internalResults.length > 0) {
+  const internalTop = internalResults[0];
+
+  const internalHasAuthor = internalTop?.authors && internalTop.authors.length > 0 && !internalTop.authors.includes('Unknown Author');
+  const internalHasValidCover = internalTop?.coverUrl && isValidLibraryCoverUrl(internalTop.coverUrl);
+
+  // If internal catalog record has both a valid author and a valid cover URL, return directly
+  if (internalTop && internalHasAuthor && internalHasValidCover) {
     return internalResults;
   }
 
@@ -224,6 +231,25 @@ export async function lookupBookByIsbn(
 
   const exactIsbnResults = [...googleResults, ...openLibraryResults, ...isbndbResults];
   const rankedExact = rankAndDeduplicateCandidates(exactIsbnResults);
+
+  if (internalTop) {
+    const externalTop = rankedExact[0];
+    if (externalTop) {
+      if (!internalHasAuthor && externalTop.authors && externalTop.authors.length > 0 && !externalTop.authors.includes('Unknown Author')) {
+        internalTop.authors = externalTop.authors;
+      }
+      if (!internalHasValidCover && externalTop.coverUrl && isValidLibraryCoverUrl(externalTop.coverUrl)) {
+        internalTop.coverUrl = externalTop.coverUrl;
+      }
+      if (!internalTop.publisher && externalTop.publisher) {
+        internalTop.publisher = externalTop.publisher;
+      }
+      if (!internalTop.publicationYear && externalTop.publicationYear) {
+        internalTop.publicationYear = externalTop.publicationYear;
+      }
+    }
+    return [internalTop];
+  }
 
   if (rankedExact.length > 0) {
     return rankedExact;

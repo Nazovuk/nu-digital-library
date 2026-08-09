@@ -1,15 +1,25 @@
 # CURRENT STATUS — NU Digital Library
 
 **Last Updated**: 2026-08-09  
-**Current Phase**: Phase 4 (P0 Production DB Contract Break Resolved & Verified on Production)  
+**Current Phase**: Phase 4 (P0 Candidate Resolution & Author/Cover Pipeline Restored & Verified)  
 **Production Deployment**: Live on Vercel (`https://nu-digital-library.vercel.app`)  
-**Production Commit**: `bdf6227` (Main branch, green CI run `31312191720`)
+**Production Commit**: Pending commit & push
 
 ---
 
 ## Completed Work & Verification
 
-1. **P0 Production Database Contract Resolution — Title Normalization Dependency**:
+1. **P0 Candidate Resolution & Author/Cover Pipeline Recovery**:
+   - **Root Cause 1 (Author Breakdown)**: In `src/lib/services/books/internal-provider.ts`, `internalProvider.lookupByIsbn` and `searchByTitleAuthor` queried `book_authors` by `book_id`. In the single Work architecture (`20260801000000_one_work_architecture.sql`), authors are associated with Works in `work_authors` by `work_id`. Because `book_authors` was empty on local database records, `internalProvider` returned `authors: ['Unknown Author']`.
+   - **Root Cause 2 (Cover Fallback Breakdown)**: In `src/lib/services/books/internal-provider.ts` and `src/lib/services/books/provider.ts`, matching an existing local database record returned `books.cover_url`. If that saved `cover_url` was missing or invalid, `internalProvider` returned that invalid cover without checking `isValidLibraryCoverUrl` and without enriching from live external providers (`https://covers.openlibrary.org/b/id/12130524-L.jpg`).
+   - **Root Cause 3 (`isAllowedCoverUrl` Boolean Evaluation Bug)**: In `src/lib/actions/library.ts` line 427, `isAllowedCoverUrl(normalized)` returns an object `{ valid: boolean }`. Non-null objects evaluate to truthy in JavaScript boolean checks even when `valid` is `false`. Fixed to check `isAllowedCoverUrl(normalized).valid`.
+   - **Surgical Implementation & Fix**:
+     - Updated `internalProvider` in [`src/lib/services/books/internal-provider.ts`](file:///Users/nazov1907/Documents/NU%20Digital%20Library/src/lib/services/books/internal-provider.ts) to query `work_authors` by `work_id` first (falling back to `book_authors`), restoring `'Rosi Braidotti'` as author.
+     - Updated `lookupBookByIsbn` in [`src/lib/services/books/provider.ts`](file:///Users/nazov1907/Documents/NU%20Digital%20Library/src/lib/services/books/provider.ts) to evaluate `internalTop` completeness (`internalHasAuthor` and `internalHasValidCover`). If incomplete, it queries live external providers to enrich `authors`, `coverUrl`, `publisher`, and `publicationYear`.
+     - Fixed `isAllowedCoverUrl(normalized).valid` check in [`src/lib/actions/library.ts`](file:///Users/nazov1907/Documents/NU%20Digital%20Library/src/lib/actions/library.ts).
+   - **P0 Permanent Regression Fixture**: Created [`tests/integration/insan-sonrasi-regression-fixture.test.ts`](file:///Users/nazov1907/Documents/NU%20Digital%20Library/tests/integration/insan-sonrasi-regression-fixture.test.ts) verifying exact candidate resolution, confirmation card payload, and live authenticated Supabase RPC persistence for physical ISBN **İnsan Sonrası (Rosi Braidotti, 2014, Kolektif Kitap, 9786055029272)** and search candidate **War Horse (Michael Morpurgo)**.
+
+2. **P0 Production Database Contract Resolution — Title Normalization Dependency**:
    - **Root Cause Identified & Repaired**: Identified missing database reference `public.normalize_title_for_matching(text)` introduced in migration `20260808100000_fix_isbn_provenance_and_preferred_edition.sql` calling an uncreated function name instead of canonical `public.normalize_title_text(p_text TEXT)`.
    - **Forward Migration Deployed**: Created migration `20260809000000_fix_add_identified_book_title_normalization.sql` updating `add_identified_book_to_library` to call `normalize_title_text(v_title)` and creating an alias wrapper `public.normalize_title_for_matching(p_text TEXT)` in PostgreSQL. Applied to remote Supabase production DB via `npx supabase db push --linked`.
    - **Database Contract Integration Test Suite**: Created [`tests/integration/db-contract.test.ts`](file:///Users/nazov1907/Documents/NU%20Digital%20Library/tests/integration/db-contract.test.ts) verifying existence of `normalize_title_text`, `normalize_author_name`, `get_canonical_isbn13`, `clean_isbn`, `add_identified_book_to_library`, `resolve_and_process_library_candidate`, and `add_manual_book_to_library`.
