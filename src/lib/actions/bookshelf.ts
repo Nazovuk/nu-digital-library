@@ -12,6 +12,7 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { getProviderAdapter } from '@/lib/providers/registry';
 import { decryptProviderSecret } from '@/lib/security/encryption';
 import { searchBookCandidates } from '@/lib/services/books/provider';
+import { isSearchableBookText } from '@/lib/services/books/normalization';
 import { isValidLibraryCoverUrl } from '@/lib/services/bookshelf/cover-gate';
 import type {
   ConfirmedBookshelfBook,
@@ -74,6 +75,14 @@ export async function findSpineCandidatesAction(
   provenance: string;
 }> {
   try {
+    if (!isbn && !isSearchableBookText(title) && !isSearchableBookText(author || '')) {
+      return {
+        reviewStatus: 'unresolved',
+        candidates: [],
+        selectedCandidate: null,
+        provenance: 'Input text is unsearchable noise',
+      };
+    }
     const query = isbn || `${title} ${author || ''}`.trim();
     const rawCandidates = await searchBookCandidates(query);
     if (!rawCandidates || rawCandidates.length === 0) {

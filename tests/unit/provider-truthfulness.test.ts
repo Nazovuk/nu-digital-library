@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * Provider Truthfulness & Candidate Provenance Test Suite — NU Digital Library
  * Verifies that lookupBookByIsbn returns empty / unresolved_external when live production providers
@@ -15,7 +16,7 @@ describe('Provider Truthfulness & Provenance Integrity', () => {
     // Live providers return no exact record for 9786056492556; must return [] (unresolved_external)
     expect(Array.isArray(candidates)).toBe(true);
     expect(candidates.length).toBe(0);
-  }, 15000);
+  }, 60000);
 
   it('retains exact source provider, providerId, confidence, and matchType in normalized candidates', () => {
     const sampleGb = normalizeGoogleBook(
