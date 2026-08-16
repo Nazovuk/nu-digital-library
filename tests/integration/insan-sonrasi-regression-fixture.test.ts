@@ -4,7 +4,6 @@ import { createClient } from '@supabase/supabase-js';
 import dotenv from 'dotenv';
 import { lookupBookByIsbn, searchBookCandidates } from '@/lib/services/books/provider';
 import { isValidLibraryCoverUrl } from '@/lib/services/bookshelf/cover-gate';
-import { getUserLibraryEntries, getLibraryEntryDetail } from '@/lib/queries/library';
 
 dotenv.config({ path: '.env.local' });
 
@@ -17,6 +16,18 @@ interface AuthorRelationRow {
   author: {
     id: string;
     name: string;
+  } | null;
+}
+
+interface PreferredEditionJoinedRow {
+  id: string;
+  preferred_edition: {
+    id: string;
+    title: string;
+    cover_url: string | null;
+    primary_isbn: string | null;
+    publisher: string | null;
+    publication_year: number | null;
   } | null;
 }
 
@@ -231,15 +242,16 @@ describe('P0 Permanent Regression Fixtures — İnsan Sonrası & War Horse', () 
       `)
       .eq('user_id', testUser.id);
 
-    const cardEntry = userEntries?.find((e: any) => e.id === entryId);
+    const entriesList = (userEntries || []) as unknown as PreferredEditionJoinedRow[];
+    const cardEntry = entriesList.find((e) => e.id === entryId);
     expect(cardEntry).toBeDefined();
-    const prefBook = (cardEntry as any).preferred_edition;
+    const prefBook = cardEntry?.preferred_edition;
     expect(prefBook).toBeDefined();
-    expect(prefBook.cover_url).not.toBeNull();
-    expect(isValidLibraryCoverUrl(prefBook.cover_url)).toBe(true);
-    expect(prefBook.primary_isbn).toBe('9786055029272');
-    expect(prefBook.publisher).toBe('Kolektif Kitap');
-    expect(prefBook.publication_year).toBe(2014);
+    expect(prefBook!.cover_url).not.toBeNull();
+    expect(isValidLibraryCoverUrl(prefBook!.cover_url)).toBe(true);
+    expect(prefBook!.primary_isbn).toBe('9786055029272');
+    expect(prefBook!.publisher).toBe('Kolektif Kitap');
+    expect(prefBook!.publication_year).toBe(2014);
 
     const { data: detailData } = await userSupabase
       .from('user_library_entries')
@@ -272,12 +284,14 @@ describe('P0 Permanent Regression Fixtures — İnsan Sonrası & War Horse', () 
       .single();
 
     expect(detailData).not.toBeNull();
-    const detailPref = (detailData as any).preferred_edition;
-    expect(detailPref.cover_url).not.toBeNull();
-    expect(isValidLibraryCoverUrl(detailPref.cover_url)).toBe(true);
-    expect(detailPref.primary_isbn).toBe('9786055029272');
-    expect(detailPref.publisher).toBe('Kolektif Kitap');
-    expect(detailPref.publication_year).toBe(2014);
+    const detailRow = detailData as unknown as PreferredEditionJoinedRow;
+    const detailPref = detailRow.preferred_edition;
+    expect(detailPref).toBeDefined();
+    expect(detailPref!.cover_url).not.toBeNull();
+    expect(isValidLibraryCoverUrl(detailPref!.cover_url)).toBe(true);
+    expect(detailPref!.primary_isbn).toBe('9786055029272');
+    expect(detailPref!.publisher).toBe('Kolektif Kitap');
+    expect(detailPref!.publication_year).toBe(2014);
 
     // Clean up test entry
     if (entryId) {
