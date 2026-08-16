@@ -137,7 +137,7 @@ describe('P0 Ingest & Add Candidate Regression Test Suite', () => {
         publicationYear: 2014,
         language: 'tur',
         isbn13: '9786055029272',
-        coverUrl: 'https://images.openlibrary.org/b/id/80000-L.jpg',
+        coverUrl: 'https://covers.openlibrary.org/b/id/12130524-L.jpg',
         provider: 'google_books',
         confidence: 'high',
       } as unknown as BookCandidate;

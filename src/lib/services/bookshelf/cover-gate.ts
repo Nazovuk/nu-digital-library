@@ -49,6 +49,9 @@ export function isValidLibraryCoverUrl(url: string | null | undefined): boolean 
   if (trimmed.length < 12) return false;
   if (trimmed.toLowerCase().includes('placeholder_') || trimmed.toLowerCase().includes('no-cover')) return false;
 
+  // Reject bogus non-existent domains
+  if (trimmed.toLowerCase().includes('images.openlibrary.org')) return false;
+
   return true;
 }
 

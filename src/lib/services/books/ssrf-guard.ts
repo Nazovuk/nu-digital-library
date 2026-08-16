@@ -19,7 +19,6 @@ const ALLOWED_DOMAINS = [
   'lh6.googleusercontent.com',
   'covers.openlibrary.org',
   'openlibrary.org',
-  'images.openlibrary.org',
   'archive.org',
   'isbndb.com',
   'images.isbndb.com',
@@ -110,6 +109,10 @@ export function isPrivateOrReservedHost(hostname: string): boolean {
  */
 export function normalizeCoverUrl(targetUrl: string): string {
   let urlStr = targetUrl.trim();
+
+  // Normalize bogus images.openlibrary.org domain to canonical covers.openlibrary.org
+  urlStr = urlStr.replace(/^https?:\/\/images\.openlibrary\.org\//i, 'https://covers.openlibrary.org/');
+
   if (urlStr.startsWith('http://')) {
     const lower = urlStr.toLowerCase();
     const isAllowlistedProvider = ALLOWED_DOMAINS.some((d) => lower.includes(d));

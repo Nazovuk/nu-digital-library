@@ -4,7 +4,7 @@ import { lookupByIsbnOpenLibrary, searchOpenLibrary } from './open-library';
 import { IsbnDbProvider } from './isbndb-provider';
 import { normalizeIsbn, convertIsbn13To10 } from './isbn';
 import { isSearchableBookText, rankAndDeduplicateCandidates, normalizeTurkishText } from './normalization';
-import { downloadCoverImageSafely, type CoverDownloadErrorCode } from './ssrf-guard';
+import { downloadCoverImageSafely, normalizeCoverUrl, type CoverDownloadErrorCode } from './ssrf-guard';
 import { isValidLibraryCoverUrl } from '../bookshelf/cover-gate';
 import type { BookCandidate, BarcodeWorkFallbackResult } from './types';
 import type { SupabaseClient } from '@supabase/supabase-js';
@@ -213,6 +213,10 @@ export async function lookupBookByIsbn(
   // 1. Check local internal catalog
   const internalResults = await internalProvider.lookupByIsbn(isbn);
   const internalTop = internalResults[0];
+
+  if (internalTop?.coverUrl) {
+    internalTop.coverUrl = normalizeCoverUrl(internalTop.coverUrl);
+  }
 
   const internalHasAuthor = internalTop?.authors && internalTop.authors.length > 0 && !internalTop.authors.includes('Unknown Author');
   const internalHasValidCover = internalTop?.coverUrl && isValidLibraryCoverUrl(internalTop.coverUrl);

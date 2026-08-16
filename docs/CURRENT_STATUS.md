@@ -1,7 +1,7 @@
 # CURRENT STATUS — NU Digital Library
 
-**Last Updated**: 2026-08-09  
-**Current Phase**: Phase 4 (P0 Candidate Resolution & Author/Cover Pipeline Restored & Verified)  
+**Last Updated**: 2026-08-16  
+**Current Phase**: Phase 4 (P0 Broken Cover Rendering & Persistence Restored & Verified)  
 **Production Deployment**: Live on Vercel (`https://nu-digital-library.vercel.app`)  
 **Production Commit**: Pending commit & push
 
@@ -9,7 +9,14 @@
 
 ## Completed Work & Verification
 
-1. **P0 Candidate Resolution & Author/Cover Pipeline Recovery**:
+1. **P0 Broken Cover Rendering & Persistence Repair**:
+   - **Root Cause 1 (PostgreSQL RPC Cover Update Ordering)**: In `add_identified_book_to_library` stored procedure, `cover_url = COALESCE(cover_url, v_cover_url)`. When an edition row already existed in `books` (e.g. from prior runs or test records with broken/placeholder covers), `COALESCE(cover_url, ...)` evaluated the existing column first, discarding the valid new cover (`v_cover_url`) provided by the candidate resolver or user. Fixed to `cover_url = CASE WHEN v_cover_url IS NOT NULL AND v_cover_url <> '' THEN v_cover_url ELSE cover_url END`.
+   - **Root Cause 2 (Bogus Domain `images.openlibrary.org` Normalization)**: `images.openlibrary.org` is a non-existent DNS host (returns `ENOTFOUND` / code 6). Open Library's canonical image host is `covers.openlibrary.org`. Added normalization in `normalizeCoverUrl` (`src/lib/services/books/ssrf-guard.ts`) to automatically rewrite `images.openlibrary.org` to `covers.openlibrary.org`, removed `images.openlibrary.org` from `ALLOWED_DOMAINS`, and updated `isValidLibraryCoverUrl` in `src/lib/services/bookshelf/cover-gate.ts` to reject un-normalized bogus domains.
+   - **Root Cause 3 (Database Schema & Production Row Migration)**: Created migration `20260816000000_fix_cover_url_update_and_normalization.sql` to rewrite legacy `images.openlibrary.org` cover URLs to `covers.openlibrary.org` across `books` and repair `9786055029272` to `https://covers.openlibrary.org/b/id/12130524-L.jpg`. Pushed to remote production database via `npx supabase db push --linked`.
+   - **Root Cause 4 (Test Fixture Hygiene)**: Updated `tests/integration/db-contract.test.ts`, `tests/integration/production-smoke.test.ts`, and `tests/unit/add-candidate-regression.test.ts` to use canonical `covers.openlibrary.org` URLs.
+   - **End-to-End Test Suite Verification**: Added live HTTP image resource header assertions in `tests/integration/insan-sonrasi-regression-fixture.test.ts` confirming cover returns `content-type: image/jpeg` HTTP 200. All 58 unit test files (339 tests) and core integration test files pass 100%.
+
+2. **P0 Candidate Resolution & Author/Cover Pipeline Recovery**:
    - **Root Cause 1 (Author Breakdown)**: In `src/lib/services/books/internal-provider.ts`, `internalProvider.lookupByIsbn` and `searchByTitleAuthor` queried `book_authors` by `book_id`. In the single Work architecture (`20260801000000_one_work_architecture.sql`), authors are associated with Works in `work_authors` by `work_id`. Because `book_authors` was empty on local database records, `internalProvider` returned `authors: ['Unknown Author']`.
    - **Root Cause 2 (Cover Fallback Breakdown)**: In `src/lib/services/books/internal-provider.ts` and `src/lib/services/books/provider.ts`, matching an existing local database record returned `books.cover_url`. If that saved `cover_url` was missing or invalid, `internalProvider` returned that invalid cover without checking `isValidLibraryCoverUrl` and without enriching from live external providers (`https://covers.openlibrary.org/b/id/12130524-L.jpg`).
    - **Root Cause 3 (`isAllowedCoverUrl` Boolean Evaluation Bug)**: In `src/lib/actions/library.ts` line 427, `isAllowedCoverUrl(normalized)` returns an object `{ valid: boolean }`. Non-null objects evaluate to truthy in JavaScript boolean checks even when `valid` is `false`. Fixed to check `isAllowedCoverUrl(normalized).valid`.

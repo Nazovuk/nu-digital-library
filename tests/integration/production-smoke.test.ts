@@ -120,7 +120,7 @@ describe('PHASE 5 — Real Production Write Smoke Test Suite', () => {
       p_isbn_13: '9786055029272',
       p_publisher: 'Kolektif Kitap',
       p_language: 'tur',
-      p_cover_url: 'https://images.openlibrary.org/b/id/80000-L.jpg',
+      p_cover_url: 'https://covers.openlibrary.org/b/id/12130524-L.jpg',
       p_description: 'İnsan Sonrası - Rosi Braidotti (Kolektif Kitap, 2014)',
     };
 
@@ -166,7 +166,7 @@ describe('PHASE 5 — Real Production Write Smoke Test Suite', () => {
     expect(book?.primary_isbn).toBe('9786055029272');
     expect(book?.publisher).toBe('Kolektif Kitap');
     expect(book?.publication_year).toBe(2014);
-    expect(book?.cover_url).toBe('https://images.openlibrary.org/b/id/80000-L.jpg');
+    expect(book?.cover_url).toBe('https://covers.openlibrary.org/b/id/12130524-L.jpg');
     expect((authorRelations as unknown as AuthorRelationRow[])?.some((ar) => ar.author?.name === 'Rosi Braidotti')).toBe(true);
 
     // Clean up

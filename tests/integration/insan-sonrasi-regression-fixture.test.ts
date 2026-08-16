@@ -102,6 +102,11 @@ describe('P0 Permanent Regression Fixtures — İnsan Sonrası & War Horse', () 
     expect(cand.coverUrl).not.toBeNull();
     expect(isValidLibraryCoverUrl(cand.coverUrl)).toBe(true);
 
+    // Verify HTTP resource returns valid image content
+    const coverRes = await fetch(cand.coverUrl!);
+    expect(coverRes.ok).toBe(true);
+    expect(coverRes.headers.get('content-type')).toMatch(/^image\//);
+
     // 2. CONFIRMATION PAYLOAD CONSTRUCT
     const confirmationPayload = {
       candidate: cand,

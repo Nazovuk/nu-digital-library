@@ -118,7 +118,7 @@ describe('Database Contract & RPC Dependency Integration Test Suite', () => {
     });
 
     const targetIsbn = '9780000009999';
-    const coverUrl = 'https://images.openlibrary.org/b/id/80000-L.jpg';
+    const coverUrl = 'https://covers.openlibrary.org/b/id/12130524-L.jpg';
 
     // Attempt RPC execution with DB Contract payload
     const { data, error } = await userSupabase.rpc('add_identified_book_to_library', {
