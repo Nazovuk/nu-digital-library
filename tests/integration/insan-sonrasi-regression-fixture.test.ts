@@ -4,6 +4,7 @@ import { createClient } from '@supabase/supabase-js';
 import dotenv from 'dotenv';
 import { lookupBookByIsbn, searchBookCandidates } from '@/lib/services/books/provider';
 import { isValidLibraryCoverUrl } from '@/lib/services/bookshelf/cover-gate';
+import { getUserLibraryEntries, getLibraryEntryDetail } from '@/lib/queries/library';
 
 dotenv.config({ path: '.env.local' });
 
@@ -200,6 +201,26 @@ describe('P0 Permanent Regression Fixtures — İnsan Sonrası & War Horse', () 
 
     expect(authorRelations).not.toBeNull();
     expect((authorRelations as unknown as AuthorRelationRow[])?.some((ar) => ar.author?.name === 'Rosi Braidotti')).toBe(true);
+
+    // 5. LIBRARY CARD & BOOK DETAIL QUERY ASSERTIONS
+    const userEntries = await getUserLibraryEntries(testUser.id);
+    const cardEntry = userEntries.find((e) => e.id === entryId);
+    expect(cardEntry).toBeDefined();
+    expect(cardEntry!.authors.some((a) => a.name === 'Rosi Braidotti')).toBe(true);
+    expect(cardEntry!.book.cover_url).not.toBeNull();
+    expect(isValidLibraryCoverUrl(cardEntry!.book.cover_url)).toBe(true);
+    expect(cardEntry!.book.primary_isbn).toBe('9786055029272');
+    expect(cardEntry!.book.publisher).toBe('Kolektif Kitap');
+    expect(cardEntry!.book.publication_year).toBe(2014);
+
+    const detailEntry = await getLibraryEntryDetail(entryId, testUser.id);
+    expect(detailEntry).not.toBeNull();
+    expect(detailEntry!.authors.some((a) => a.name === 'Rosi Braidotti')).toBe(true);
+    expect(detailEntry!.book.cover_url).not.toBeNull();
+    expect(isValidLibraryCoverUrl(detailEntry!.book.cover_url)).toBe(true);
+    expect(detailEntry!.book.primary_isbn).toBe('9786055029272');
+    expect(detailEntry!.book.publisher).toBe('Kolektif Kitap');
+    expect(detailEntry!.book.publication_year).toBe(2014);
 
     // Clean up test entry
     if (entryId) {
