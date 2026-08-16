@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, it, expect, beforeAll } from 'vitest';
 import { detectSpineBoundingBoxes, refineSpineBoxes } from '@/lib/services/bookshelf/spine-detection';
 import { recognizeSpineText } from '@/lib/services/bookshelf/spine-ocr';

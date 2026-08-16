@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * Phase 4 Recovery, Provider Coverage, Match Classification, Search & To Buy Status Suite — NU Digital Library
  * Verifies exact ISBN lookups, 2nd-stage search fallback, work-level match field protection,
