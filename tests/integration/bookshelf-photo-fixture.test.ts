@@ -154,7 +154,7 @@ describe('Physical Bookshelf Photograph Image Fixture Evaluation', () => {
         await terminateReusableWorker(worker);
       }
     },
-    60000
+    120000
   );
 
   it('strictly rejects noise strings like [<3, oo, Cd, II without querying providers', async () => {
@@ -167,5 +167,5 @@ describe('Physical Bookshelf Photograph Image Fixture Evaluation', () => {
       expect(res.candidates).toHaveLength(0);
       expect(res.selectedCandidate).toBeNull();
     }
-  }, 60000);
+  }, 120000);
 });

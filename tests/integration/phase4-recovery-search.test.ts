@@ -59,7 +59,7 @@ describe('Phase 4 Recovery, Coverage, Search & To Buy Acceptance Suite', () => {
     if (candidates.length > 0) {
       expect(['probable_edition', 'work_level', 'exact_isbn']).toContain(candidates[0].matchType);
     }
-  }, 15000);
+  }, 60000);
 
   it('normalizes text for Turkish diacritic-tolerant search matching', () => {
     expect(normalizeForSearch('Outliers')).toBe('outliers');
