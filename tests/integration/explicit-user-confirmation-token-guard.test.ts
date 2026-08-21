@@ -2,7 +2,10 @@
 import { describe, it, expect, beforeAll } from 'vitest';
 import { createAdminClient } from '@/lib/supabase/admin';
 
-describe('Server-Side Explicit User Confirmation Token Guard Integration Test', () => {
+const runLiveDbWrites = process.env.RUN_LIVE_DB_WRITE_TESTS === 'true';
+const describeLiveDbWrites = runLiveDbWrites ? describe : describe.skip;
+
+describeLiveDbWrites('Server-Side Explicit User Confirmation Token Guard Integration Test', () => {
   const hasServiceKey = Boolean(process.env.SUPABASE_SERVICE_ROLE_KEY);
   let testUserId: string;
 

@@ -10,6 +10,14 @@ vi.mock('next/headers', () => ({
   })),
 }));
 
+vi.mock('@/lib/supabase/server', () => ({
+  createServerClient: async () => ({
+    auth: {
+      getUser: async () => ({ data: { user: null } }),
+    },
+  }),
+}));
+
 describe('Bulk Delete & Cover Ingestion Regression Suite', () => {
 
   it('validates bulkRemoveLibraryEntriesAction authentication check', async () => {

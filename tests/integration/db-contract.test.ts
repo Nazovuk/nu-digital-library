@@ -2,8 +2,12 @@ import { describe, it, expect, beforeAll } from 'vitest';
 import dotenv from 'dotenv';
 import { createClient } from '@supabase/supabase-js';
 
-dotenv.config({ path: '/Users/nazov1907/Documents/NU Digital Library/.env.local' });
-dotenv.config({ path: '/Users/nazov1907/Documents/NU Digital Library/.env' });
+const runLiveDbWrites = process.env.RUN_LIVE_DB_WRITE_TESTS === 'true';
+
+if (runLiveDbWrites) {
+  dotenv.config({ path: '.env.local' });
+  dotenv.config({ path: '.env' });
+}
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -40,7 +44,9 @@ interface EntryRow {
   status: string;
 }
 
-describe('Database Contract & RPC Dependency Integration Test Suite', () => {
+const describeLiveDbWrites = runLiveDbWrites ? describe : describe.skip;
+
+describeLiveDbWrites('Database Contract & RPC Dependency Integration Test Suite', () => {
   let supabase: ReturnType<typeof createClient>;
   let hasLiveDb = false;
 

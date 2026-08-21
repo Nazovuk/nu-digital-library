@@ -1,13 +1,19 @@
 // @vitest-environment node
 import dotenv from 'dotenv';
-dotenv.config({ path: '.env.local' });
-dotenv.config({ path: '.env' });
-process.env.ALLOW_PRODUCTION_TEST_OVERRIDE = 'true';
+
+const runLiveDbWrites = process.env.RUN_LIVE_DB_WRITE_TESTS === 'true';
+
+if (runLiveDbWrites) {
+  dotenv.config({ path: '.env.local' });
+  dotenv.config({ path: '.env' });
+}
 
 import { describe, it, expect, beforeAll } from 'vitest';
 import { createAdminClient } from '@/lib/supabase/admin';
 
-describe('Scan Identity Hints & Author-Conflict Protection Integration Test', () => {
+const describeLiveDbWrites = runLiveDbWrites ? describe : describe.skip;
+
+describeLiveDbWrites('Scan Identity Hints & Author-Conflict Protection Integration Test', () => {
   if (!process.env.SUPABASE_SERVICE_ROLE_KEY || !process.env.NEXT_PUBLIC_SUPABASE_URL) {
     it.skip('skipping integration test in CI without Supabase credentials', () => {});
     return;

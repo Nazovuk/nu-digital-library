@@ -185,3 +185,15 @@
   5. *Edition Safety*: Connected AI suggestions carry `connected_ai_suggestion` provenance and match type `probable_edition`. Hallucinated ISBNs or publisher overrides are discarded unless corroborated by OCR text or provider catalogs.
 - **Consequences**: Zero cloud API key funding requirement for the Product Owner, robust credential security, SSRF protection, and high-precision spine metadata recovery.
 
+---
+
+## ADR-022: Opt-In Live Database and External Integration Tests
+
+- **Status**: Decided & Implemented during 2026-08-21 P0 recovery
+- **Context**: Several integration files loaded `.env.local` into a shared Vitest worker. A production smoke cleanup selected canonical titles and ISBNs rather than test-owned identifiers, allowing a default local test run to delete a real owner entry.
+- **Decision**:
+  1. Default Vitest runs exclude live database, external-network/OCR, and browser parity suites.
+  2. Default Vitest workers force `SUPABASE_SERVICE_ROLE_KEY` to an empty value.
+  3. Live reads require `RUN_LIVE_DB_READ_TESTS=true`; live writes require `RUN_LIVE_DB_WRITE_TESTS=true`; browser parity and external integration suites use their own explicit opt-in flags.
+  4. Production-write tests must never clean up by canonical title, ISBN, or shared Work identity.
+- **Consequences**: `npx vitest run` is deterministic and cannot mutate production by inheriting a service-role credential. Live integration evidence remains available only through intentional, separately authorized commands.

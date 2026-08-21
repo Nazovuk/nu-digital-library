@@ -5,7 +5,11 @@ import dotenv from 'dotenv';
 import { lookupBookByIsbn, searchBookCandidates } from '@/lib/services/books/provider';
 import { isValidLibraryCoverUrl } from '@/lib/services/bookshelf/cover-gate';
 
-dotenv.config({ path: '.env.local' });
+const runLiveDbWrites = process.env.RUN_LIVE_DB_WRITE_TESTS === 'true';
+
+if (runLiveDbWrites) {
+  dotenv.config({ path: '.env.local' });
+}
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -24,6 +28,7 @@ interface PreferredEditionJoinedRow {
   preferred_edition: {
     id: string;
     title: string;
+    description: string | null;
     cover_url: string | null;
     primary_isbn: string | null;
     publisher: string | null;
@@ -38,7 +43,9 @@ interface RpcResult {
   alreadyInLibrary: boolean;
 }
 
-describe('P0 Permanent Regression Fixtures — İnsan Sonrası & War Horse', () => {
+const describeLiveDbWrites = runLiveDbWrites ? describe : describe.skip;
+
+describeLiveDbWrites('P0 Permanent Regression Fixtures — İnsan Sonrası & War Horse', () => {
   let supabase: ReturnType<typeof createClient>;
   let hasLiveDb = false;
 

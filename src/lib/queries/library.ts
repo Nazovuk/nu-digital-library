@@ -118,9 +118,19 @@ export async function getUserLibraryEntries(
 
   const { data: entries, error } = await query;
 
-  if (error || !entries) {
-    console.error('Library query error:', error?.message);
-    return [];
+  if (error) {
+    console.error('Library query error:', {
+      code: error.code,
+      message: error.message,
+      details: error.details,
+      hint: error.hint,
+    });
+    throw new Error(`Library query failed (${error.code || 'unknown'})`);
+  }
+
+  if (!entries) {
+    console.error('Library query error: query returned no data without an error');
+    throw new Error('Library query failed (empty response)');
   }
 
   const typedEntries = entries as unknown as RawEntryJoinRow[];

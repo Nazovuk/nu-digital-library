@@ -2,7 +2,10 @@
 import { describe, it, expect, beforeAll } from 'vitest';
 import { createAdminClient } from '@/lib/supabase/admin';
 
-describe('Physical 8-Book Bookshelf Scan Duplicate & Idempotency Test', () => {
+const runLiveDbWrites = process.env.RUN_LIVE_DB_WRITE_TESTS === 'true';
+const describeLiveDbWrites = runLiveDbWrites ? describe : describe.skip;
+
+describeLiveDbWrites('Physical 8-Book Bookshelf Scan Duplicate & Idempotency Test', () => {
   const hasServiceKey = Boolean(process.env.SUPABASE_SERVICE_ROLE_KEY);
   let testUserId: string;
   const runId = Date.now();

@@ -1,9 +1,23 @@
 # CURRENT STATUS — NU Digital Library
 
-**Last Updated**: 2026-08-16  
-**Current Phase**: Phase 4 (P0 Broken Cover Rendering & Persistence Restored & Verified)  
+**Last Updated**: 2026-08-21
+**Current Phase**: Phase 4 (P0 Library Listing Restored in Production)
 **Production Deployment**: Live on Vercel (`https://nu-digital-library.vercel.app`)  
 **Production Commit**: Pending commit & push
+**Canonical Local Checkout**: `/Users/nazov1907/Developer/NU Digital Library`
+
+---
+
+## 2026-08-21 P0 Library Listing Recovery
+
+- **Proven defect boundary**: production contains the expected status distribution, but the listing select fails with PostgreSQL `42703` because remote `user_library_entries` does not yet have `started_at`. `getUserLibraryEntries()` converted that error to `[]`, so the separate count query still rendered badges while the card collection became empty.
+- **Minimal code repair**: `getUserLibraryEntries()` now throws structured query failures instead of presenting database errors as a legitimate empty library. Component-level coverage renders 29 real `BookCard` components and verifies 7 / 2 / 19 / 1 status subsets, `insan` search, clear-search, all sorts, and nullable `started_at` membership.
+- **Migration state**: `20260821010000_add_started_at_to_user_library_entries.sql` was applied by itself after a dry-run proved it was the only selected migration. The broader `20260821000000_cleanup_synthetic_descriptions.sql` remains unapplied.
+- **Production data incident**: the repository's pre-existing `production-smoke.test.ts` cleanup matched the real `İnsan Sonrası` work and deleted its owner entry while the required full test command was being audited. Read-only verification immediately afterward showed 28 entries (7 Read / 2 Reading / 18 Want to Read / 1 To Buy), no unrelated test rows, and no remaining ISBN `9786055029272` entry. The owner elected to add this book manually; no restoration write was performed by the recovery session.
+- **Test safety repair**: live database read/write suites, external-network/OCR suites, and browser parity suites are opt-in. Default Vitest workers receive an empty service-role key, preventing cross-file environment leakage and production writes. The deterministic default suite passes 68 files / 398 tests.
+- **Local verification**: focused P0 tests 4/4 passed; default full Vitest 398/398 passed; `npx tsc --noEmit` passed; `npm run lint` completed with 0 errors and 36 pre-existing warnings; clean `npm run build` passed.
+- **Production verification**: authenticated Brave browser verification shows 28 rendered cards and no empty state. Status routes render 28 / 7 / 2 / 18 / 1 cards; empty and whitespace searches restore 28; `sapiens` returns only `Sapiens`; added-date, title, publication-year, and author sorts each retain 28 cards. The `insan` search remains legitimately empty until the owner manually re-adds the deleted book.
+- **Release state**: the schema repair is live and the Library grid is restored. Source commit, push, exact-SHA CI, and Vercel deployment verification remain pending.
 
 ---
 

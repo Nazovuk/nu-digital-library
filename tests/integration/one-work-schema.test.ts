@@ -4,7 +4,10 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { normalizeTitleText, getCanonicalIsbn13 } from '@/lib/services/catalog/normalization';
 import { resolveWorkIdentity, ExistingWorkRecord, WorkResolutionInput } from '@/lib/services/catalog/work-resolver';
 
-describe('One Work Architecture Integration Tests', () => {
+const runLiveDbWrites = process.env.RUN_LIVE_DB_WRITE_TESTS === 'true';
+const describeLiveDbWrites = runLiveDbWrites ? describe : describe.skip;
+
+describeLiveDbWrites('One Work Architecture Integration Tests', () => {
   const hasServiceKey = Boolean(process.env.SUPABASE_SERVICE_ROLE_KEY);
   let testUserId: string;
 
