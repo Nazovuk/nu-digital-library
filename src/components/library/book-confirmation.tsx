@@ -8,8 +8,8 @@ import type { BookCandidate } from '@/lib/services/books/types';
 import type { Database } from '@/types/database';
 import { MatchConfidenceBadge } from './confidence-badge';
 import { addIdentifiedBookAction } from '@/lib/actions/library';
-
 import { normalizeBookTitle } from '@/lib/utils/title-normalization';
+import { isGenuineDescription } from '@/lib/services/books/normalization';
 
 type BookStatus = Database['public']['Enums']['book_status'];
 
@@ -179,7 +179,7 @@ export function BookCandidateConfirmation({
             )}
           </div>
 
-          {candidate.description && (
+          {candidate.description && isGenuineDescription(candidate.description) && (
             <p className="text-xs text-slate-400 line-clamp-3 leading-relaxed border-t border-slate-800/60 pt-2">
               {candidate.description}
             </p>

@@ -10,6 +10,7 @@ import { EnrichMetadataModal } from '@/components/library/enrich-metadata-modal'
 import { ShareModal } from '@/components/library/share-modal';
 import { normalizeBookTitle } from '@/lib/utils/title-normalization';
 import { formatLanguageName } from '@/lib/utils/language';
+import { isGenuineDescription } from '@/lib/services/books/normalization';
 import type { LibraryEntryWithBook } from '@/lib/queries/library';
 import type { Dictionary } from '@/lib/utils/i18n';
 import type { Database } from '@/types/database';
@@ -378,7 +379,7 @@ export function BookDetailClient({ entry, dict, ownerDisplayName }: BookDetailCl
           )}
 
           {/* Description */}
-          {book.description && (
+          {book.description && isGenuineDescription(book.description) && (
             <div className="space-y-2">
               <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
                 {dict.bookDetail.descriptionLabel}

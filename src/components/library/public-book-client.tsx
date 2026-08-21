@@ -7,6 +7,7 @@ import type { LibraryEntryWithBook, PublicOwnerProfile } from '@/lib/queries/lib
 import type { Dictionary } from '@/lib/utils/i18n';
 import { normalizeBookTitle } from '@/lib/utils/title-normalization';
 import { formatLanguageName } from '@/lib/utils/language';
+import { isGenuineDescription } from '@/lib/services/books/normalization';
 import { ShareModal } from '@/components/library/share-modal';
 
 interface PublicBookClientProps {
@@ -171,7 +172,7 @@ export function PublicBookClient({ entry, owner, dict }: PublicBookClientProps) 
           )}
 
           {/* Description */}
-          {book.description && (
+          {book.description && isGenuineDescription(book.description) && (
             <div className="space-y-2 pt-4 border-t border-slate-800">
               <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
                 {dict.bookDetail.descriptionLabel}

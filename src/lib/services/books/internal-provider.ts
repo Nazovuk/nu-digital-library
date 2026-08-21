@@ -5,7 +5,7 @@
 
 import { createServerClient } from '@/lib/supabase/server';
 import { normalizeIsbn } from './isbn';
-import { normalizeTurkishText } from './normalization';
+import { normalizeTurkishText, sanitizeDescription } from './normalization';
 import type { BookCandidate, BookMetadataProvider } from './types';
 
 export class InternalCatalogProvider implements BookMetadataProvider {
@@ -87,7 +87,7 @@ export class InternalCatalogProvider implements BookMetadataProvider {
           title: book.title,
           subtitle: book.subtitle,
           authors: authors.length > 0 ? authors : ['Unknown Author'],
-          description: book.description,
+          description: sanitizeDescription(book.description),
           publicationYear: book.publication_year,
           publishedDate: book.publication_year ? String(book.publication_year) : null,
           publisher: book.publisher,
@@ -197,7 +197,7 @@ export class InternalCatalogProvider implements BookMetadataProvider {
           title: book.title,
           subtitle: book.subtitle,
           authors,
-          description: book.description,
+          description: sanitizeDescription(book.description),
           publicationYear: book.publication_year,
           publishedDate: book.publication_year ? String(book.publication_year) : null,
           publisher: book.publisher,

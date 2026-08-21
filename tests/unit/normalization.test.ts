@@ -43,4 +43,41 @@ describe('Shared Normalization Suite', () => {
     const isbn13 = '9780307476463';
     expect(getCanonicalIsbn13(isbn13)).toBe('9780307476463');
   });
+
+  describe('Description Normalization & Genuine Synopsis Contract', () => {
+    it('identifies genuine synopses as valid descriptions', async () => {
+      const { isGenuineDescription, sanitizeDescription } = await import('@/lib/services/books/normalization');
+      const genuine = 'This compelling philosophical study examines the condition of posthumanism in the 21st century.';
+      expect(isGenuineDescription(genuine)).toBe(true);
+      expect(sanitizeDescription(genuine)).toBe(genuine);
+    });
+
+    it('rejects synthetic bibliographic summary strings (Title - Author (Publisher, Year))', async () => {
+      const { isGenuineDescription, sanitizeDescription } = await import('@/lib/services/books/normalization');
+      const synthetic = 'İnsan Sonrası - Rosi Braidotti (Kolektif Kitap, 2014)';
+      expect(isGenuineDescription(synthetic)).toBe(false);
+      expect(sanitizeDescription(synthetic)).toBeNull();
+    });
+
+    it('rejects short "Title by Author" pseudo-descriptions', async () => {
+      const { isGenuineDescription, sanitizeDescription } = await import('@/lib/services/books/normalization');
+      const pseudo = 'War Horse by Michael Morpurgo';
+      expect(isGenuineDescription(pseudo)).toBe(false);
+      expect(sanitizeDescription(pseudo)).toBeNull();
+    });
+
+    it('rejects fallback labels and debug strings', async () => {
+      const { isGenuineDescription, sanitizeDescription } = await import('@/lib/services/books/normalization');
+      expect(isGenuineDescription('No description')).toBe(false);
+      expect(isGenuineDescription('N/A')).toBe(false);
+      expect(isGenuineDescription('unknown')).toBe(false);
+      expect(sanitizeDescription('No description')).toBeNull();
+    });
+
+    it('cleans HTML tags from genuine descriptions', async () => {
+      const { sanitizeDescription } = await import('@/lib/services/books/normalization');
+      const htmlDesc = '<p>A classic tale of <b>friendship</b> and bravery.</p>';
+      expect(sanitizeDescription(htmlDesc)).toBe('A classic tale of friendship and bravery.');
+    });
+  });
 });

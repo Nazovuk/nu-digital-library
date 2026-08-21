@@ -238,7 +238,34 @@ export function reconcileSingleCoverEvidence(input: {
 }
 
 /**
- * Strips HTML tags, decodes common entities, and truncates text cleanly to max 2000 chars.
+ * Deterministically identifies whether a text string is a genuine synopsis/description
+ * rather than a synthetic bibliographic summary (e.g. "Title - Author (Publisher, Year)").
+ */
+export function isGenuineDescription(text?: string | null): boolean {
+  if (!text) return false;
+  const trimmed = text.trim();
+  if (trimmed.length < 10) return false;
+
+  // Reject synthetic bibliographic summary pattern: "Title - Author (Publisher, Year)"
+  if (/^.+ - .+\s*\([^)]+,\s*\d{4}\)$/i.test(trimmed)) {
+    return false;
+  }
+
+  // Reject simple "Title by Author" pseudo-descriptions
+  if (/^.+ by [^.\n]+$/i.test(trimmed) && trimmed.length < 80) {
+    return false;
+  }
+
+  // Reject fallback label/debug strings or "No description available"
+  if (/^(no description|no synopsis|n\/a|none|unknown)$/i.test(trimmed)) {
+    return false;
+  }
+
+  return true;
+}
+
+/**
+ * Strips HTML tags, decodes common entities, and validates that text is a genuine description.
  */
 export function sanitizeDescription(text?: string | null): string | null {
   if (!text) return null;
@@ -252,6 +279,10 @@ export function sanitizeDescription(text?: string | null): string | null {
 
   clean = clean.trim();
   if (!clean) return null;
+
+  if (!isGenuineDescription(clean)) {
+    return null;
+  }
 
   if (clean.length > 2000) {
     return clean.slice(0, 1997) + '...';

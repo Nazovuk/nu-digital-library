@@ -13,7 +13,7 @@ import {
   searchBookCandidates,
   identifyBookFromCover,
 } from '@/lib/services/books/provider';
-import { reconcileSingleCoverEvidence, isQualityGatePassed } from '@/lib/services/books/normalization';
+import { reconcileSingleCoverEvidence, isQualityGatePassed, sanitizeDescription } from '@/lib/services/books/normalization';
 import {
   resolveSingleBookOrchestrated,
   type SingleBookResolutionTrace,
@@ -460,7 +460,7 @@ export async function addIdentifiedBookAction(
       p_isbn_10: isbn10 ?? undefined,
       p_publisher: cand?.publisher || undefined,
       p_language: cand?.language || undefined,
-      p_description: cand?.description || undefined,
+      p_description: cand?.description ? sanitizeDescription(cand.description) || undefined : undefined,
       p_metadata_source: provider,
       p_external_source_id: providerId,
       p_read_at: readAt,
