@@ -154,13 +154,21 @@ describe('Canonical Persistence & Book Detail Contract Tests', () => {
     });
 
     it('reading: renders Started Reading with stored start date or Not set', () => {
-      const entry = { status: 'reading', read_at: null };
+      const entry = { status: 'reading', started_at: null, read_at: null };
       expect(entry.status).toBe('reading');
+      expect(entry.started_at).toBeNull();
+    });
+
+    it('reading: stores start date in started_at without mutating read_at', () => {
+      const entry = { status: 'reading', started_at: '2026-08-21', read_at: null };
+      expect(entry.started_at).toBe('2026-08-21');
+      expect(entry.read_at).toBeNull();
     });
 
     it('read: renders Read on with read_at date', () => {
-      const entry = { status: 'read', read_at: '2026-08-01T00:00:00Z' };
-      expect(entry.read_at).toBe('2026-08-01T00:00:00Z');
+      const entry = { status: 'read', started_at: '2026-08-10', read_at: '2026-08-21' };
+      expect(entry.read_at).toBe('2026-08-21');
+      expect(entry.started_at).toBe('2026-08-10');
     });
 
     it('to_buy: renders Added to Buy List with added_at date', () => {

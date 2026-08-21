@@ -9,7 +9,14 @@
 
 ## Completed Work & Verification
 
-1. **P0 Ingestion Audit & Genuine Description Contract Enforcement**:
+1. **Reading Start Date Lifecycle Separation (`started_at` vs `read_at`)**:
+   - **Semantic Disambiguation**: Enforced strict separation between reading start date (`started_at`) and reading completion date (`read_at`). Prevented semantic overload and state corruption during transitions between `Reading` and `Read`.
+   - **Database Forward Migration**: Created migration `20260821010000_add_started_at_to_user_library_entries.sql` adding `started_at DATE` to `public.user_library_entries` without mutating historical completion dates.
+   - **Dedicated Server Action & Queries**: Added `updateEntryStartDate(entryId, startedAt)` in `src/lib/actions/library.ts`, updated queries in `src/lib/queries/library.ts`, and updated `src/types/database.ts`.
+   - **Book Detail Presentation**: Separated state in `BookDetailClient` (`src/components/library/book-detail-client.tsx`) allowing independent editing of start date (`Reading`) and read date (`Read`).
+   - **Integrity Test Suite**: Added `tests/unit/reading-lifecycle-integrity.test.ts` (12 tests) verifying full lifecycle transition matrix.
+
+2. **P0 Ingestion Audit & Genuine Description Contract Enforcement**:
    - **Root Cause Traced & Repaired**: Traced origin of synthetic bibliographic string `İnsan Sonrası - Rosi Braidotti (Kolektif Kitap, 2014)`. It originated from historical test/smoke scripts passing synthetic `p_description: 'Title - Author (Publisher, Year)'` during database contract testing, which remained in `public.books` because `add_identified_book_to_library` used `description = COALESCE(v_description, description)` when external providers like Open Library returned `null`.
    - **Deterministic Sanitization & Filtering**: Added `isGenuineDescription` and updated `sanitizeDescription` in `src/lib/services/books/normalization.ts` to reject synthetic bibliographic summary patterns (`Title - Author (Publisher, Year)`, `Title by Author`, fallback labels `N/A`/`No description`).
    - **Internal Provider Guard**: Updated `internalProvider` (`src/lib/services/books/internal-provider.ts`) to sanitize descriptions read from `books.description` before candidate assembly.

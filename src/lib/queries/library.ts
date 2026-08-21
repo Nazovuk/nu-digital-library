@@ -18,6 +18,7 @@ export type LibraryEntryWithBook = {
   id: string;
   work_id: string;
   status: BookStatus;
+  started_at: string | null;
   read_at: string | null;
   added_at: string;
   updated_at: string;
@@ -57,6 +58,7 @@ interface RawEntryJoinRow {
   id: string;
   work_id: string;
   status: BookStatus;
+  started_at: string | null;
   read_at: string | null;
   added_at: string;
   updated_at: string;
@@ -82,6 +84,7 @@ export async function getUserLibraryEntries(
       id,
       work_id,
       status,
+      started_at,
       read_at,
       added_at,
       updated_at,
@@ -178,6 +181,7 @@ export async function getUserLibraryEntries(
       id: entry.id,
       work_id: entry.work_id,
       status: entry.status,
+      started_at: entry.started_at,
       read_at: entry.read_at,
       added_at: entry.added_at,
       updated_at: entry.updated_at,
@@ -215,6 +219,7 @@ export async function getLibraryEntryDetail(
     id,
     work_id,
     status,
+    started_at,
     read_at,
     added_at,
     updated_at,
@@ -343,6 +348,7 @@ export async function getLibraryEntryDetail(
     id: entry.id,
     work_id: entry.work_id,
     status: entry.status,
+    started_at: entry.started_at,
     read_at: entry.read_at,
     added_at: entry.added_at,
     updated_at: entry.updated_at,

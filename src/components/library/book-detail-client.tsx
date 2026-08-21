@@ -4,7 +4,7 @@ import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Calendar, Trash2, BookOpen, Check, Loader2, ArrowLeft, Sparkles, Share2 } from 'lucide-react';
 import Link from 'next/link';
-import { updateEntryStatus, updateEntryReadDate, removeLibraryEntry, toggleBookShareAction } from '@/lib/actions/library';
+import { updateEntryStatus, updateEntryReadDate, updateEntryStartDate, removeLibraryEntry, toggleBookShareAction } from '@/lib/actions/library';
 import { StatusSelector } from '@/components/library/status-selector';
 import { EnrichMetadataModal } from '@/components/library/enrich-metadata-modal';
 import { ShareModal } from '@/components/library/share-modal';
@@ -45,13 +45,18 @@ export function BookDetailClient({ entry, dict, ownerDisplayName }: BookDetailCl
   const displayTitle = normalizeBookTitle(book.title);
 
   const [status, setStatus] = useState<BookStatus>(entry.status);
+  const [startedAt, setStartedAt] = useState<string>(
+    entry.started_at ? entry.started_at.split('T')[0] : new Date().toISOString().split('T')[0]
+  );
   const [readAt, setReadAt] = useState<string>(
     entry.read_at ? entry.read_at.split('T')[0] : new Date().toISOString().split('T')[0]
   );
-  const [isEditingDate, setIsEditingDate] = useState(false);
+  const [isEditingStartDate, setIsEditingStartDate] = useState(false);
+  const [isEditingReadDate, setIsEditingReadDate] = useState(false);
 
   const [updatingStatus, setUpdatingStatus] = useState(false);
-  const [updatingDate, setUpdatingDate] = useState(false);
+  const [updatingStartDate, setUpdatingStartDate] = useState(false);
+  const [updatingReadDate, setUpdatingReadDate] = useState(false);
   const [showRemoveConfirm, setShowRemoveConfirm] = useState(false);
   const [showEnrichModal, setShowEnrichModal] = useState(false);
   const [showShareModal, setShowShareModal] = useState(false);
@@ -102,17 +107,35 @@ export function BookDetailClient({ entry, dict, ownerDisplayName }: BookDetailCl
     }
   };
 
-  const handleSaveDate = async () => {
-    if (updatingDate) return;
+  const handleSaveStartDate = async () => {
+    if (updatingStartDate) return;
 
-    setUpdatingDate(true);
+    setUpdatingStartDate(true);
+    setMessage(null);
+
+    const res = await updateEntryStartDate(entry.id, startedAt);
+    setUpdatingStartDate(false);
+
+    if (res.success) {
+      setIsEditingStartDate(false);
+      setMessage({ type: 'success', text: isTr ? 'Okunma başlangıç tarihi güncellendi.' : 'Start date updated.' });
+      router.refresh();
+    } else {
+      setMessage({ type: 'error', text: res.error || (isTr ? 'Okunma başlangıç tarihi güncellenemedi.' : 'Failed to update start date.') });
+    }
+  };
+
+  const handleSaveReadDate = async () => {
+    if (updatingReadDate) return;
+
+    setUpdatingReadDate(true);
     setMessage(null);
 
     const res = await updateEntryReadDate(entry.id, readAt);
-    setUpdatingDate(false);
+    setUpdatingReadDate(false);
 
     if (res.success) {
-      setIsEditingDate(false);
+      setIsEditingReadDate(false);
       setMessage({ type: 'success', text: dict.bookDetail.readDateUpdateSuccess });
       router.refresh();
     } else {
@@ -246,10 +269,10 @@ export function BookDetailClient({ entry, dict, ownerDisplayName }: BookDetailCl
                     <span>{isTr ? 'Okunmaya Başlandı:' : 'Started Reading:'}</span>
                   </div>
 
-                  {!isEditingDate && (
+                  {!isEditingStartDate && (
                     <button
                       type="button"
-                      onClick={() => setIsEditingDate(true)}
+                      onClick={() => setIsEditingStartDate(true)}
                       className="text-xs font-semibold text-blue-400 hover:text-blue-300 transition-colors"
                       data-testid="started-reading-date-edit-button"
                     >
@@ -258,30 +281,30 @@ export function BookDetailClient({ entry, dict, ownerDisplayName }: BookDetailCl
                   )}
                 </div>
 
-                {isEditingDate ? (
+                {isEditingStartDate ? (
                   <div className="flex items-center gap-2 pt-2">
                     <input
                       type="date"
-                      value={readAt}
-                      onChange={(e) => setReadAt(e.target.value)}
-                      disabled={updatingDate}
+                      value={startedAt}
+                      onChange={(e) => setStartedAt(e.target.value)}
+                      disabled={updatingStartDate}
                       className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-1.5 text-sm text-white focus:border-blue-500 focus:outline-none"
                       data-testid="started-reading-date-input"
                     />
                     <button
                       type="button"
-                      onClick={handleSaveDate}
-                      disabled={updatingDate}
+                      onClick={handleSaveStartDate}
+                      disabled={updatingStartDate}
                       className="inline-flex items-center gap-1 rounded-lg bg-blue-500 px-3 py-1.5 text-xs font-semibold text-slate-950 hover:bg-blue-400 transition-colors"
                       data-testid="started-reading-date-save-button"
                     >
-                      {updatingDate ? <Loader2 className="h-3 w-3 animate-spin" /> : <Check className="h-3 w-3" />}
+                      {updatingStartDate ? <Loader2 className="h-3 w-3 animate-spin" /> : <Check className="h-3 w-3" />}
                       <span>{dict.bookDetail.readDateSave}</span>
                     </button>
                     <button
                       type="button"
-                      onClick={() => setIsEditingDate(false)}
-                      disabled={updatingDate}
+                      onClick={() => setIsEditingStartDate(false)}
+                      disabled={updatingStartDate}
                       className="rounded-lg border border-slate-800 px-3 py-1.5 text-xs font-semibold text-slate-400 hover:text-white transition-colors"
                       data-testid="started-reading-date-cancel-button"
                     >
@@ -290,7 +313,7 @@ export function BookDetailClient({ entry, dict, ownerDisplayName }: BookDetailCl
                   </div>
                 ) : (
                   <p className="text-sm font-medium text-slate-200">
-                    {entry.read_at ? formatFullReadDate(entry.read_at, isTr) : (isTr ? 'Belirtilmedi' : 'Not set')}
+                    {entry.started_at ? formatFullReadDate(entry.started_at, isTr) : (isTr ? 'Belirtilmedi' : 'Not set')}
                   </p>
                 )}
               </div>
@@ -314,10 +337,10 @@ export function BookDetailClient({ entry, dict, ownerDisplayName }: BookDetailCl
                     <span>{dict.bookDetail.readDateLabel}</span>
                   </div>
 
-                  {!isEditingDate && (
+                  {!isEditingReadDate && (
                     <button
                       type="button"
-                      onClick={() => setIsEditingDate(true)}
+                      onClick={() => setIsEditingReadDate(true)}
                       className="text-xs font-semibold text-emerald-400 hover:text-emerald-300 transition-colors"
                     >
                       {dict.bookDetail.readDateEdit}
@@ -325,29 +348,29 @@ export function BookDetailClient({ entry, dict, ownerDisplayName }: BookDetailCl
                   )}
                 </div>
 
-                {isEditingDate ? (
+                {isEditingReadDate ? (
                   <div className="flex items-center gap-2 pt-2">
                     <input
                       type="date"
                       value={readAt}
                       onChange={(e) => setReadAt(e.target.value)}
-                      disabled={updatingDate}
+                      disabled={updatingReadDate}
                       className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-1.5 text-sm text-white focus:border-emerald-500 focus:outline-none"
                       data-testid="read-date-input"
                     />
                     <button
                       type="button"
-                      onClick={handleSaveDate}
-                      disabled={updatingDate}
+                      onClick={handleSaveReadDate}
+                      disabled={updatingReadDate}
                       className="inline-flex items-center gap-1 rounded-lg bg-emerald-500 px-3 py-1.5 text-xs font-semibold text-slate-950 hover:bg-emerald-400 transition-colors"
                     >
-                      {updatingDate ? <Loader2 className="h-3 w-3 animate-spin" /> : <Check className="h-3 w-3" />}
+                      {updatingReadDate ? <Loader2 className="h-3 w-3 animate-spin" /> : <Check className="h-3 w-3" />}
                       <span>{dict.bookDetail.readDateSave}</span>
                     </button>
                     <button
                       type="button"
-                      onClick={() => setIsEditingDate(false)}
-                      disabled={updatingDate}
+                      onClick={() => setIsEditingReadDate(false)}
+                      disabled={updatingReadDate}
                       className="rounded-lg border border-slate-800 px-3 py-1.5 text-xs font-semibold text-slate-400 hover:text-white transition-colors"
                     >
                       {dict.bookDetail.readDateCancel}

@@ -161,12 +161,12 @@ describe('Book Detail Canonical Contract & Policy Audit', () => {
 
   describe('7. Status Lifecycle Rules', () => {
     it('validates lifecycle dates for want_to_read, reading, read, and to_buy', () => {
-      const getLifecycleInfo = (status: string, addedAt: string, readAt: string | null) => {
+      const getLifecycleInfo = (status: string, addedAt: string, startedAt: string | null, readAt: string | null) => {
         switch (status) {
           case 'want_to_read':
             return { label: 'Added to Library', date: addedAt, allowEdit: false };
           case 'reading':
-            return { label: 'Started Reading', date: readAt, allowEdit: true };
+            return { label: 'Started Reading', date: startedAt, allowEdit: true };
           case 'read':
             return { label: 'Date Read', date: readAt, allowEdit: true };
           case 'to_buy':
@@ -176,31 +176,31 @@ describe('Book Detail Canonical Contract & Policy Audit', () => {
         }
       };
 
-      expect(getLifecycleInfo('want_to_read', '2026-08-01', null)).toEqual({
+      expect(getLifecycleInfo('want_to_read', '2026-08-01', null, null)).toEqual({
         label: 'Added to Library',
         date: '2026-08-01',
         allowEdit: false,
       });
 
-      expect(getLifecycleInfo('read', '2026-08-01', '2026-08-05')).toEqual({
+      expect(getLifecycleInfo('read', '2026-08-01', null, '2026-08-05')).toEqual({
         label: 'Date Read',
         date: '2026-08-05',
         allowEdit: true,
       });
 
-      expect(getLifecycleInfo('to_buy', '2026-07-27', null)).toEqual({
+      expect(getLifecycleInfo('to_buy', '2026-07-27', null, null)).toEqual({
         label: 'Added to Buy List',
         date: '2026-07-27',
         allowEdit: false,
       });
 
-      expect(getLifecycleInfo('reading', '2026-07-27', null)).toEqual({
+      expect(getLifecycleInfo('reading', '2026-07-27', null, null)).toEqual({
         label: 'Started Reading',
         date: null,
         allowEdit: true,
       });
 
-      expect(getLifecycleInfo('reading', '2026-07-27', '2026-08-21')).toEqual({
+      expect(getLifecycleInfo('reading', '2026-07-27', '2026-08-21', null)).toEqual({
         label: 'Started Reading',
         date: '2026-08-21',
         allowEdit: true,

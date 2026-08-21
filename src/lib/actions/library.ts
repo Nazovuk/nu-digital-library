@@ -534,6 +534,31 @@ export async function updateEntryReadDate(entryId: string, readAt: string): Prom
   return { success: true };
 }
 
+const updateStartDateSchema = z.object({
+  entryId: z.string().uuid(),
+  startedAt: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Invalid date format'),
+});
+
+export async function updateEntryStartDate(entryId: string, startedAt: string): Promise<{ success: boolean; error?: string }> {
+  const supabase = await createServerClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return { success: false, error: 'Authentication required' };
+
+  const parsed = updateStartDateSchema.safeParse({ entryId, startedAt });
+  if (!parsed.success) return { success: false, error: 'Invalid date format' };
+
+  const { error } = await supabase
+    .from('user_library_entries')
+    .update({ started_at: parsed.data.startedAt })
+    .eq('id', parsed.data.entryId)
+    .eq('user_id', user.id);
+
+  if (error) return { success: false, error: error.message };
+
+  revalidatePath('/library');
+  return { success: true };
+}
+
 export async function removeLibraryEntry(entryId: string): Promise<{ success: boolean; error?: string }> {
   const supabase = await createServerClient();
   const { data: { user } } = await supabase.auth.getUser();

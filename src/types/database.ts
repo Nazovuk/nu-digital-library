@@ -327,6 +327,7 @@ export type Database = {
           preferred_edition_id: string | null
           read_at: string | null
           share_token: string
+          started_at: string | null
           status: Database["public"]["Enums"]["book_status"]
           updated_at: string
           user_id: string
@@ -340,6 +341,7 @@ export type Database = {
           preferred_edition_id?: string | null
           read_at?: string | null
           share_token?: string
+          started_at?: string | null
           status?: Database["public"]["Enums"]["book_status"]
           updated_at?: string
           user_id: string
@@ -353,6 +355,7 @@ export type Database = {
           preferred_edition_id?: string | null
           read_at?: string | null
           share_token?: string
+          started_at?: string | null
           status?: Database["public"]["Enums"]["book_status"]
           updated_at?: string
           user_id?: string
