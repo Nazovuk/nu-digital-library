@@ -9,7 +9,12 @@
 
 ## Completed Work & Verification
 
-1. **Reading Start Date Lifecycle Separation (`started_at` vs `read_at`)**:
+1. **P0 Library Status Filter & Search Resolution**:
+   - **Root Cause Traced**: In `getUserLibraryEntries` (`src/lib/queries/library.ts`), a database-level search clause attempting `.or(..., { foreignTable: 'work' })` caused PostgREST schema cache relationship errors (`Could not find a relationship between 'user_library_entries' and 'work'`), returning empty arrays whenever a search query or URL parameter `q` was active during status filtering. Additionally, dynamic route rendering was enforced with `export const dynamic = 'force-dynamic'` on `/library` to prevent static edge-caching of authenticated library state.
+   - **Unified Search In-Memory Filtering**: Routed search filtering in `getUserLibraryEntries` through `filterAndRankLibraryEntries`, eliminating foreign table schema errors and aligning server and client search behavior.
+   - **Permanent Regression Suite**: Created `tests/unit/library-status-filtering-regression.test.ts` (15 tests) verifying that the exact production distribution (29 All / 7 Read / 2 Reading / 19 Want to Read / 1 To Buy) renders 19 cards under Want to Read and composes cleanly with search.
+
+2. **Reading Start Date Lifecycle Separation (`started_at` vs `read_at`)**:
    - **Semantic Disambiguation**: Enforced strict separation between reading start date (`started_at`) and reading completion date (`read_at`). Prevented semantic overload and state corruption during transitions between `Reading` and `Read`.
    - **Database Forward Migration**: Created migration `20260821010000_add_started_at_to_user_library_entries.sql` adding `started_at DATE` to `public.user_library_entries` without mutating historical completion dates.
    - **Dedicated Server Action & Queries**: Added `updateEntryStartDate(entryId, startedAt)` in `src/lib/actions/library.ts`, updated queries in `src/lib/queries/library.ts`, and updated `src/types/database.ts`.

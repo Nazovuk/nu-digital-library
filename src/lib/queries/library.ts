@@ -1,5 +1,6 @@
 import { createServerClient } from '@/lib/supabase/server';
 import type { Database } from '@/types/database';
+import { filterAndRankLibraryEntries } from '@/lib/utils/search-utils';
 
 type BookStatus = Database['public']['Enums']['book_status'];
 
@@ -113,11 +114,6 @@ export async function getUserLibraryEntries(
     query = query.eq('status', params.status);
   }
 
-  if (params.search && params.search.trim()) {
-    const searchLower = params.search.trim().toLowerCase();
-    query = query.or(`canonical_title.ilike.%${searchLower}%,title.ilike.%${searchLower}%`, { foreignTable: 'work' });
-  }
-
   switch (params.sort) {
     case 'title':
       query = query.order('canonical_title', { referencedTable: 'work', ascending: true });
@@ -164,7 +160,7 @@ export async function getUserLibraryEntries(
     }
   }
 
-  const result: LibraryEntryWithBook[] = typedEntries.map((entry) => {
+  let result: LibraryEntryWithBook[] = typedEntries.map((entry) => {
     const prefEd = entry.preferred_edition || {
       id: entry.id,
       title: entry.work?.canonical_title || 'Untitled',
@@ -191,6 +187,16 @@ export async function getUserLibraryEntries(
       authors: authorMap.get(entry.work_id) || [],
     };
   });
+
+  if (params.search && params.search.trim()) {
+    const searchResult = filterAndRankLibraryEntries(result, params.search, (e) => ({
+      title: e.book.title,
+      subtitle: e.book.subtitle,
+      authors: e.authors.map((a) => a.name),
+      publisher: e.book.publisher,
+    }));
+    result = searchResult.matches;
+  }
 
   if (params.sort === 'title') {
     result.sort((a, b) => {
