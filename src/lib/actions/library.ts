@@ -486,7 +486,7 @@ export async function addIdentifiedBookAction(
 // ============================================================
 const updateStatusSchema = z.object({
   entryId: z.string().uuid(),
-  status: z.enum(['read', 'reading', 'want_to_read']),
+  status: z.enum(['read', 'reading', 'want_to_read', 'to_buy']),
 });
 
 export async function updateEntryStatus(entryId: string, newStatus: BookStatus): Promise<{ success: boolean; error?: string }> {

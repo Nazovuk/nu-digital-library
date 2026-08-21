@@ -166,7 +166,7 @@ describe('Book Detail Canonical Contract & Policy Audit', () => {
           case 'want_to_read':
             return { label: 'Added to Library', date: addedAt, allowEdit: false };
           case 'reading':
-            return { label: 'Started Reading', date: null, allowEdit: false };
+            return { label: 'Started Reading', date: readAt, allowEdit: true };
           case 'read':
             return { label: 'Date Read', date: readAt, allowEdit: true };
           case 'to_buy':
@@ -197,7 +197,13 @@ describe('Book Detail Canonical Contract & Policy Audit', () => {
       expect(getLifecycleInfo('reading', '2026-07-27', null)).toEqual({
         label: 'Started Reading',
         date: null,
-        allowEdit: false,
+        allowEdit: true,
+      });
+
+      expect(getLifecycleInfo('reading', '2026-07-27', '2026-08-21')).toEqual({
+        label: 'Started Reading',
+        date: '2026-08-21',
+        allowEdit: true,
       });
     });
   });
