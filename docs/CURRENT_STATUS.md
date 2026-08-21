@@ -3,7 +3,7 @@
 **Last Updated**: 2026-08-21
 **Current Phase**: Phase 4 (P0 Library Listing Restored in Production)
 **Production Deployment**: Live on Vercel (`https://nu-digital-library.vercel.app`)  
-**Production Commit**: Pending commit & push
+**Production Includes**: Library recovery commit `807655e2bbf53fe966ede47b167bfd4d131f80db`
 **Canonical Local Checkout**: `/Users/nazov1907/Developer/NU Digital Library`
 
 ---
@@ -17,7 +17,7 @@
 - **Test safety repair**: live database read/write suites, external-network/OCR suites, and browser parity suites are opt-in. Default Vitest workers receive an empty service-role key, preventing cross-file environment leakage and production writes. The deterministic default suite passes 68 files / 398 tests.
 - **Local verification**: focused P0 tests 4/4 passed; default full Vitest 398/398 passed; `npx tsc --noEmit` passed; `npm run lint` completed with 0 errors and 36 pre-existing warnings; clean `npm run build` passed.
 - **Production verification**: authenticated Brave browser verification shows 28 rendered cards and no empty state. Status routes render 28 / 7 / 2 / 18 / 1 cards; empty and whitespace searches restore 28; `sapiens` returns only `Sapiens`; added-date, title, publication-year, and author sorts each retain 28 cards. The `insan` search remains legitimately empty until the owner manually re-adds the deleted book.
-- **Release state**: the schema repair is live and the Library grid is restored. Source commit, push, exact-SHA CI, and Vercel deployment verification remain pending.
+- **Release state**: the schema repair and Library grid recovery are live. Repair commit `807655e2bbf53fe966ede47b167bfd4d131f80db` is on `origin/main`; exact-SHA GitHub Actions run `32532293700` passed, and Vercel deployment `dpl_GhKEki8u3snNhUNTutsmVT1cFGpy` is `READY` / `PROMOTED` on production with the same Git SHA.
 
 ---
 
