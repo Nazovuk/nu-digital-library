@@ -88,7 +88,7 @@ describe('Library Page & Query Pipeline Integration Contract', () => {
     const currentSort = searchParams.sort || 'added_at';
 
     // 1. Server query level (filter by status if present, sort)
-    let queryResults = currentStatus
+    const queryResults = currentStatus
       ? allEntries.filter((e) => e.status === currentStatus)
       : [...allEntries];
 

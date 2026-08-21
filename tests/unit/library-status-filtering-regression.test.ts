@@ -180,7 +180,7 @@ describe('Library Status Filtering & Search Composition Regression Suite', () =>
   });
 
   it('14. No status can accidentally compare against human-readable UI label', () => {
-    const invalidStatusCheck = filterLibrary(mixedFixture, 'Want to Read' as any, '');
+    const invalidStatusCheck = filterLibrary(mixedFixture, 'Want to Read' as unknown as 'want_to_read', '');
     expect(invalidStatusCheck.length).toBe(0);
   });
 
