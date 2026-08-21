@@ -121,7 +121,7 @@ describe('PHASE 5 — Real Production Write Smoke Test Suite', () => {
       p_publisher: 'Kolektif Kitap',
       p_language: 'tur',
       p_cover_url: 'https://covers.openlibrary.org/b/id/12130524-L.jpg',
-      p_description: 'İnsan Sonrası - Rosi Braidotti (Kolektif Kitap, 2014)',
+      p_description: null,
     };
 
     const { data: rpcRes, error: rpcErr } = await userSupabase.rpc('add_identified_book_to_library', payload);
@@ -219,7 +219,7 @@ describe('PHASE 5 — Real Production Write Smoke Test Suite', () => {
       p_publisher: 'Scholastic',
       p_language: 'eng',
       p_cover_url: 'https://books.google.com/war_horse_cover.jpg',
-      p_description: 'War Horse - Michael Morpurgo',
+      p_description: 'A young man and his horse during World War I.',
     };
 
     const { data: rpcRes, error: rpcErr } = await userSupabase.rpc('add_identified_book_to_library', payload);

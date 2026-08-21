@@ -99,6 +99,7 @@ describe('P0 Permanent Regression Fixtures — İnsan Sonrası & War Horse', () 
     expect(cand.publisher).toBe('Kolektif Kitap');
     expect(cand.publicationYear).toBe(2014);
     expect(cand.isbn13).toBe('9786055029272');
+    expect(cand.description).toBeNull();
     expect(cand.coverUrl).not.toBeNull();
     expect(isValidLibraryCoverUrl(cand.coverUrl)).toBe(true);
 
@@ -257,6 +258,7 @@ describe('P0 Permanent Regression Fixtures — İnsan Sonrası & War Horse', () 
     expect(prefBook!.primary_isbn).toBe('9786055029272');
     expect(prefBook!.publisher).toBe('Kolektif Kitap');
     expect(prefBook!.publication_year).toBe(2014);
+    expect(prefBook!.description).toBeNull();
 
     const { data: detailData } = await userSupabase
       .from('user_library_entries')
@@ -289,7 +291,7 @@ describe('P0 Permanent Regression Fixtures — İnsan Sonrası & War Horse', () 
       .single();
 
     expect(detailData).not.toBeNull();
-    const detailRow = detailData as unknown as PreferredEditionJoinedRow;
+    const detailRow = detailData as unknown as PreferredEditionJoinedRow & { preferred_edition: { description: string | null } };
     const detailPref = detailRow.preferred_edition;
     expect(detailPref).toBeDefined();
     expect(detailPref!.cover_url).not.toBeNull();
@@ -297,6 +299,7 @@ describe('P0 Permanent Regression Fixtures — İnsan Sonrası & War Horse', () 
     expect(detailPref!.primary_isbn).toBe('9786055029272');
     expect(detailPref!.publisher).toBe('Kolektif Kitap');
     expect(detailPref!.publication_year).toBe(2014);
+    expect(detailPref!.description).toBeNull();
 
     // Clean up test entry
     if (entryId) {
