@@ -57,14 +57,13 @@ export type SearchResult<T> = {
  * Unified library search algorithm with token-order independence and fuzzy "Did you mean?" suggestions.
  */
 export function filterAndRankLibraryEntries<T>(
-  entries: T[] = [],
-  query: string = '',
+  entries: T[],
+  query: string,
   getFields: (entry: T) => SearchableEntry
 ): SearchResult<T> {
-  const safeEntries = Array.isArray(entries) ? entries : [];
-  const trimmed = (query || '').trim();
+  const trimmed = query.trim();
   if (!trimmed) {
-    return { matches: safeEntries, suggestion: null };
+    return { matches: entries, suggestion: null };
   }
 
   const qNorm = normalizeForSearch(trimmed);

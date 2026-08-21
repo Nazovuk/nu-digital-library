@@ -55,21 +55,15 @@ export function LibraryClientView({
 }: LibraryClientViewProps) {
   const router = useRouter();
   const [showShareModal, setShowShareModal] = useState(false);
-  const [deletedEntryIds, setDeletedEntryIds] = useState<string[]>([]);
+  const [entries, setEntries] = useState<LibraryEntryWithBook[]>(initialEntries);
+  const [counts, setCounts] = useState(initialCounts);
+  const [prevInitialEntries, setPrevInitialEntries] = useState(initialEntries);
 
-  const entries = React.useMemo(() => {
-    if (deletedEntryIds.length === 0) return initialEntries;
-    const deletedSet = new Set(deletedEntryIds);
-    return initialEntries.filter((e) => !deletedSet.has(e.id));
-  }, [initialEntries, deletedEntryIds]);
-
-  const counts = React.useMemo(() => {
-    if (deletedEntryIds.length === 0) return initialCounts;
-    return {
-      ...initialCounts,
-      all: Math.max(0, initialCounts.all - deletedEntryIds.length),
-    };
-  }, [initialCounts, deletedEntryIds]);
+  if (prevInitialEntries !== initialEntries) {
+    setPrevInitialEntries(initialEntries);
+    setEntries(initialEntries);
+    setCounts(initialCounts);
+  }
 
   const [isSelectionMode, setIsSelectionMode] = useState(false);
   const [selectedEntryIds, setSelectedEntryIds] = useState<string[]>([]);
@@ -136,7 +130,14 @@ export function LibraryClientView({
 
     if (res.success) {
       const removedCount = res.removedCount || selectedEntryIds.length;
-      setDeletedEntryIds((prev) => [...prev, ...selectedEntryIds]);
+      const removedSet = new Set(selectedEntryIds);
+      const remainingEntries = entries.filter((e) => !removedSet.has(e.id));
+
+      setEntries(remainingEntries);
+      setCounts((prev) => ({
+        ...prev,
+        all: Math.max(0, prev.all - removedCount),
+      }));
 
       setSelectedEntryIds([]);
       setIsSelectionMode(false);

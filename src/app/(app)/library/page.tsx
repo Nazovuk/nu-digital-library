@@ -8,8 +8,6 @@ import { LibraryClientView } from '@/components/library/library-client-view';
 import { AppPageContainer } from '@/components/layout/app-page-container';
 import type { Database } from '@/types/database';
 
-export const dynamic = 'force-dynamic';
-
 type BookStatus = Database['public']['Enums']['book_status'];
 
 interface PageProps {
