@@ -114,18 +114,7 @@ export async function getUserLibraryEntries(
     query = query.eq('status', params.status);
   }
 
-  switch (params.sort) {
-    case 'title':
-      query = query.order('canonical_title', { referencedTable: 'work', ascending: true });
-      break;
-    case 'publication_year':
-      query = query.order('publication_year', { referencedTable: 'preferred_edition', ascending: false, nullsFirst: false });
-      break;
-    case 'added_at':
-    default:
-      query = query.order('added_at', { ascending: false });
-      break;
-  }
+  query = query.order('added_at', { ascending: false });
 
   const { data: entries, error } = await query;
 
@@ -209,6 +198,12 @@ export async function getUserLibraryEntries(
       const authorA = a.authors[0]?.name || '';
       const authorB = b.authors[0]?.name || '';
       return authorA.localeCompare(authorB, 'tr-TR', { sensitivity: 'base', numeric: true });
+    });
+  } else if (params.sort === 'publication_year') {
+    result.sort((a, b) => {
+      const yearA = a.book.publication_year ?? -Infinity;
+      const yearB = b.book.publication_year ?? -Infinity;
+      return yearB - yearA;
     });
   }
 
