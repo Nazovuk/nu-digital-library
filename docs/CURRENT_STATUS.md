@@ -1,10 +1,27 @@
 # CURRENT STATUS — NU Digital Library
 
 **Last Updated**: 2026-08-22
-**Current Phase**: V1.1A Batch 5 — Add Book UX and Bookshelf Review
+**Current Phase**: V1.1A Batch 6 — Final Product Polish
 **Production Deployment**: Live on Vercel (`https://nu-digital-library.vercel.app`)  
 **Production Includes**: V1.1A baseline and release gates; exact deployed SHA is recorded in each release entry
 **Canonical Local Checkout**: `/Users/nazov1907/Developer/NU Digital Library`
+
+---
+
+## 2026-08-22 V1.1A Batch 6 Profile, Public Sharing and Final Product Polish
+
+- Reorganized Profile into user-facing identity, language/display, library sharing, account/security, and collapsed advanced-settings sections. The authenticated email wraps safely; connected provider controls remain available at `/profile/providers` without dominating normal settings.
+- Made full-library privacy explicit and save-gated, with clear private/shared state, outcome-focused copy, a public-link copy action only after sharing is saved, and a distinct warning before making a public library private.
+- Stopped individual-book sharing from being enabled merely by opening the Share dialog. Owners must now explicitly enable sharing; stopping a share requires a separate confirmation. Existing share actions, token URLs, permissions, and public-access rules remain unchanged.
+- Unified book/library/public-page sharing around the shared accessible Dialog with labelled modal semantics, focus trap, Escape/overlay close, focus restoration, viewport-safe scrolling, exact-link copy feedback, recoverable failures, and mobile-stacked controls.
+- Simplified the public library into owner/context identity, useful search/status/sort controls, a two-column mobile cover-first grid, long-title wrapping, and distinct no-shared-books versus no-results states. No authenticated Add/Edit/Delete/Select controls are rendered.
+- Simplified the public book view to cover, title, author, bibliographic metadata, genuine description, shared-by context, and a conditional return to the owner's public library. Linked-edition/debug presentation and all private lifecycle/management controls are omitted.
+- Added localized EN/TR Profile, sharing, public loading/error/unavailable/empty, copy-success/failure, privacy-state, and action text. Public route loading/error states now use a shared presentation contract and never expose raw service errors.
+- Added 15 real-component Batch 6 regressions covering Profile hierarchy, saved visibility changes, copy feedback, advanced-provider reachability, explicit book-share enable/disable, confirmation, Escape/focus restoration, public library identity/cards/empty/no-results isolation, public book metadata/description/privacy, dictionary parity, and mobile/dialog layout contracts.
+- Focused frozen-scope regression passed 13 files / 142 tests, including Batches 3–5, UI foundation, sharing, lifecycle, canonical persistence, ingestion candidate preservation, i18n, and the production mutation firewall.
+- Final local gate passed after correcting one locale type narrowing and one stale test assertion: lint 0 errors / 28 pre-existing or intentionally retained warnings; TypeScript passed; 74 Vitest files / 470 tests passed; production build passed. Touched dynamic avatar/cover images remain native `<img>` because broadening remote-image configuration was outside this presentation batch.
+- Exact-SHA CI and deployment evidence are recorded by the release run after commit and push.
+- Supabase schema, migrations, RLS, RPCs, auth semantics, user identity, Work/Edition/ISBN architecture, provider ranking, OCR/barcode/bookshelf matching, library queries, sharing permission/token semantics, and production data were not changed.
 
 ---
 

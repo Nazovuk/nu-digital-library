@@ -1,80 +1,80 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import {
+  AlertCircle, Check, CheckCircle2, ChevronRight, Copy, Globe, Loader2, Lock,
+  Settings2, ShieldCheck, Trash2, Unlock, Upload, User,
+} from 'lucide-react';
+import { AppPageContainer } from '@/components/layout/app-page-container';
+import { Button } from '@/components/ui/button';
 import { createBrowserClient } from '@/lib/supabase/client';
 import { getDictionary, type Locale } from '@/lib/utils/i18n';
-import { User, Globe, Lock, Unlock, Upload, Trash2, CheckCircle2, AlertCircle, Loader2 } from 'lucide-react';
-import { AppPageContainer } from '@/components/layout/app-page-container';
 
 export default function ProfilePage() {
   const router = useRouter();
-
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [uploadingAvatar, setUploadingAvatar] = useState(false);
-
   const [userId, setUserId] = useState<string | null>(null);
+  const [email, setEmail] = useState('');
   const [fullName, setFullName] = useState('');
   const [avatarUrl, setAvatarUrl] = useState('');
   const [preferredLanguage, setPreferredLanguage] = useState<Locale>('en');
   const [isPublic, setIsPublic] = useState(false);
-
+  const [savedIsPublic, setSavedIsPublic] = useState(false);
+  const [shareIdentifier, setShareIdentifier] = useState('');
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
+  const [copyFeedback, setCopyFeedback] = useState<'copied' | 'error' | null>(null);
 
   const dict = getDictionary(preferredLanguage);
+  const isSharingDirty = isPublic !== savedIsPublic;
+  const publicLibraryUrl = typeof window !== 'undefined' && shareIdentifier
+    ? `${window.location.origin}/u/${encodeURIComponent(shareIdentifier)}`
+    : '';
 
   useEffect(() => {
     async function loadProfile() {
       const supabase = createBrowserClient();
-      const {
-        data: { user },
-      } = await supabase.auth.getUser();
-
+      const { data: { user } } = await supabase.auth.getUser();
       if (!user) {
         router.push('/sign-in');
         return;
       }
 
       setUserId(user.id);
-
-      const { data: profile, error } = await supabase
-        .from('profiles')
-        .select('*')
-        .eq('id', user.id)
-        .single();
-
-      if (profile && !error) {
+      setEmail(user.email || '');
+      const { data: profile } = await supabase.from('profiles').select('*').eq('id', user.id).single();
+      if (profile) {
         setFullName(profile.full_name || '');
         setAvatarUrl(profile.avatar_url || '');
-        setIsPublic(profile.is_public ?? false);
+        const publicState = profile.is_public ?? false;
+        setIsPublic(publicState);
+        setSavedIsPublic(publicState);
+        setShareIdentifier(profile.public_slug || profile.username || user.id);
         if (profile.preferred_language === 'tr' || profile.preferred_language === 'en') {
           setPreferredLanguage(profile.preferred_language);
         }
+      } else {
+        setShareIdentifier(user.id);
       }
       setLoading(false);
     }
-
-    loadProfile();
+    void loadProfile();
   }, [router]);
 
-  const handleAvatarUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file || !userId) return;
-
+  const clearMessages = () => {
     setErrorMsg(null);
     setSuccessMsg(null);
+  };
 
-    // Validate file size (max 5MB)
-    if (file.size > 5 * 1024 * 1024) {
-      setErrorMsg(dict.profile.avatarUploadError);
-      return;
-    }
-
-    // Validate MIME type
-    const validTypes = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
-    if (!validTypes.includes(file.type)) {
+  const handleAvatarUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file || !userId) return;
+    clearMessages();
+    if (file.size > 5 * 1024 * 1024 || !['image/jpeg', 'image/png', 'image/webp', 'image/gif'].includes(file.type)) {
       setErrorMsg(dict.profile.avatarUploadError);
       return;
     }
@@ -84,18 +84,11 @@ export default function ProfilePage() {
       const supabase = createBrowserClient();
       const fileExt = file.name.split('.').pop();
       const filePath = `${userId}/avatar-${Date.now()}.${fileExt}`;
-
-      const { error: uploadError } = await supabase.storage
-        .from('avatars')
-        .upload(filePath, file, { upsert: true });
-
+      const { error: uploadError } = await supabase.storage.from('avatars').upload(filePath, file, { upsert: true });
       if (uploadError) {
-        setErrorMsg(uploadError.message || dict.profile.avatarUploadError);
+        setErrorMsg(dict.profile.avatarUploadError);
       } else {
-        const {
-          data: { publicUrl },
-        } = supabase.storage.from('avatars').getPublicUrl(filePath);
-
+        const { data: { publicUrl } } = supabase.storage.from('avatars').getPublicUrl(filePath);
         setAvatarUrl(publicUrl);
       }
     } catch {
@@ -105,39 +98,36 @@ export default function ProfilePage() {
     }
   };
 
-  const handleRemoveAvatar = () => {
-    setAvatarUrl('');
+  const handleCopyPublicLink = async () => {
+    setCopyFeedback(null);
+    try {
+      await navigator.clipboard.writeText(publicLibraryUrl);
+      setCopyFeedback('copied');
+    } catch {
+      setCopyFeedback('error');
+    }
   };
 
-  const handleSaveProfile = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleSaveProfile = async (event: React.FormEvent) => {
+    event.preventDefault();
     if (!userId) return;
-
-    setErrorMsg(null);
-    setSuccessMsg(null);
+    clearMessages();
+    setCopyFeedback(null);
     setSaving(true);
 
     try {
       const supabase = createBrowserClient();
-      const { error } = await supabase
-        .from('profiles')
-        .update({
-          full_name: fullName.trim(),
-          avatar_url: avatarUrl,
-          preferred_language: preferredLanguage,
-          is_public: isPublic,
-          updated_at: new Date().toISOString(),
-        })
-        .eq('id', userId);
-
+      const { error } = await supabase.from('profiles').update({
+        full_name: fullName.trim(), avatar_url: avatarUrl, preferred_language: preferredLanguage,
+        is_public: isPublic, updated_at: new Date().toISOString(),
+      }).eq('id', userId);
       if (error) {
-        setErrorMsg(error.message || dict.profile.saveError);
+        setErrorMsg(dict.profile.saveError);
       } else {
         const { updateLocaleAction } = await import('@/lib/actions/locale');
         await updateLocaleAction(preferredLanguage);
-        if (typeof document !== 'undefined') {
-          document.documentElement.lang = preferredLanguage;
-        }
+        document.documentElement.lang = preferredLanguage;
+        setSavedIsPublic(isPublic);
         setSuccessMsg(dict.profile.saveSuccess);
         router.refresh();
       }
@@ -150,222 +140,130 @@ export default function ProfilePage() {
 
   if (loading) {
     return (
-      <div className="flex-1 flex items-center justify-center min-h-[50vh]">
-        <Loader2 className="w-8 h-8 text-amber-500 animate-spin" />
+      <div className="flex min-h-[50vh] items-center justify-center" role="status" aria-live="polite">
+        <div className="flex items-center gap-3 text-sm text-content-muted">
+          <Loader2 className="h-6 w-6 animate-spin text-action" aria-hidden="true" />
+          <span>{dict.profile.loading}</span>
+        </div>
       </div>
     );
   }
 
   return (
     <AppPageContainer testId="profile-page">
-      <div className="space-y-1 border-b border-slate-800/80 pb-6">
-        <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-white flex items-center gap-3">
-          <User className="w-7 h-7 text-amber-500" />
+      <div className="space-y-1 border-b border-line pb-6">
+        <h1 className="flex items-center gap-3 text-2xl font-bold tracking-tight text-content sm:text-3xl">
+          <User className="h-7 w-7 text-action" aria-hidden="true" />
           <span>{dict.profile.title}</span>
         </h1>
-        <p className="text-sm text-slate-400">{dict.profile.subtitle}</p>
+        <p className="text-sm text-content-muted">{dict.profile.subtitle}</p>
       </div>
 
-      {errorMsg && (
-        <div className="bg-red-500/10 border border-red-500/30 rounded-xl p-4 flex items-start gap-3 text-red-400 text-sm">
-          <AlertCircle className="w-5 h-5 shrink-0 mt-0.5" />
-          <span>{errorMsg}</span>
-        </div>
-      )}
-
-      {successMsg && (
-        <div className="bg-emerald-500/10 border border-emerald-500/30 rounded-xl p-4 flex items-start gap-3 text-emerald-400 text-sm">
-          <CheckCircle2 className="w-5 h-5 shrink-0 mt-0.5" />
-          <span>{successMsg}</span>
-        </div>
-      )}
+      <div aria-live="polite" className="space-y-3">
+        {errorMsg && (
+          <div role="alert" className="flex items-start gap-3 rounded-control border border-rose-500/30 bg-rose-500/10 p-4 text-sm text-rose-300">
+            <AlertCircle className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" /><span>{errorMsg}</span>
+          </div>
+        )}
+        {successMsg && (
+          <div role="status" className="flex items-start gap-3 rounded-control border border-emerald-500/30 bg-emerald-500/10 p-4 text-sm text-emerald-300">
+            <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" /><span>{successMsg}</span>
+          </div>
+        )}
+      </div>
 
       <form onSubmit={handleSaveProfile} className="space-y-8">
-        {/* Avatar Section */}
-        <div className="bg-slate-900/60 backdrop-blur-md border border-slate-800/80 rounded-2xl p-6 space-y-4">
-          <label className="block text-sm font-semibold text-slate-200">
-            {dict.profile.avatarLabel}
-          </label>
-          <div className="flex flex-col sm:flex-row items-center gap-6">
-            <div className="w-20 h-20 rounded-2xl bg-slate-950 border border-slate-800 overflow-hidden flex items-center justify-center relative shadow-inner">
-              {avatarUrl ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={avatarUrl} alt="Profile Avatar" className="w-full h-full object-cover" />
-              ) : (
-                <User className="w-10 h-10 text-slate-600" />
-              )}
-            </div>
-
-            <div className="flex flex-wrap items-center gap-3">
-              <label className="cursor-pointer inline-flex items-center gap-2 px-4 py-2.5 bg-slate-800 hover:bg-slate-700 text-slate-100 font-medium text-xs rounded-xl border border-slate-700 transition-colors">
-                {uploadingAvatar ? (
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                ) : (
-                  <Upload className="w-4 h-4 text-amber-500" />
-                )}
-                <span>{dict.profile.avatarUploadButton}</span>
-                <input
-                  type="file"
-                  accept="image/jpeg,image/png,image/webp,image/gif"
-                  onChange={handleAvatarUpload}
-                  disabled={uploadingAvatar || saving}
-                  className="hidden"
-                />
-              </label>
-
-              {avatarUrl && (
-                <button
-                  type="button"
-                  onClick={handleRemoveAvatar}
-                  disabled={saving}
-                  className="inline-flex items-center gap-2 px-3.5 py-2.5 bg-slate-950 hover:bg-red-500/10 text-slate-400 hover:text-red-400 font-medium text-xs rounded-xl border border-slate-800 hover:border-red-500/30 transition-colors cursor-pointer"
-                >
-                  <Trash2 className="w-4 h-4" />
-                  <span>{dict.profile.avatarRemoveButton}</span>
-                </button>
-              )}
-            </div>
-          </div>
-        </div>
-
-        {/* Display Name Section */}
-        <div className="bg-slate-900/60 backdrop-blur-md border border-slate-800/80 rounded-2xl p-6 space-y-4">
+        <section aria-labelledby="profile-identity-heading" className="space-y-6 rounded-panel border border-line bg-surface p-4 shadow-card sm:p-6" data-testid="profile-identity-section">
           <div className="space-y-1">
-            <label htmlFor="fullName" className="block text-sm font-semibold text-slate-200">
-              {dict.profile.displayNameLabel}
-            </label>
-            <p className="text-xs text-slate-400">Your public or account display name.</p>
+            <h2 id="profile-identity-heading" className="text-lg font-semibold text-content">{dict.profile.identityTitle}</h2>
+            <p className="text-sm text-content-muted">{dict.profile.identityDescription}</p>
           </div>
-          <input
-            id="fullName"
-            type="text"
-            value={fullName}
-            onChange={(e) => setFullName(e.target.value)}
-            placeholder={dict.profile.displayNamePlaceholder}
-            disabled={saving}
-            className="w-full px-4 py-3 bg-slate-950 border border-slate-800 rounded-xl text-slate-100 placeholder:text-slate-600 focus:outline-none focus:ring-2 focus:ring-amber-500/50 focus:border-amber-500/50 transition-all text-sm disabled:opacity-50"
-          />
-        </div>
-
-        {/* Language Preference Section */}
-        <div className="bg-slate-900/60 backdrop-blur-md border border-slate-800/80 rounded-2xl p-6 space-y-4">
-          <div className="space-y-1">
-            <label className="block text-sm font-semibold text-slate-200 flex items-center gap-2">
-              <Globe className="w-4 h-4 text-amber-500" />
-              <span>{dict.profile.languageLabel}</span>
-            </label>
-          </div>
-
-          <div className="grid grid-cols-2 gap-3">
-            <button
-              type="button"
-              onClick={() => setPreferredLanguage('en')}
-              className={`py-3 px-4 rounded-xl border text-sm font-medium transition-all cursor-pointer ${
-                preferredLanguage === 'en'
-                  ? 'bg-amber-500/10 border-amber-500/50 text-amber-400 font-semibold'
-                  : 'bg-slate-950 border-slate-800 text-slate-400 hover:text-slate-200'
-              }`}
-            >
-              {dict.profile.languageEnglish} (EN)
-            </button>
-            <button
-              type="button"
-              onClick={() => setPreferredLanguage('tr')}
-              className={`py-3 px-4 rounded-xl border text-sm font-medium transition-all cursor-pointer ${
-                preferredLanguage === 'tr'
-                  ? 'bg-amber-500/10 border-amber-500/50 text-amber-400 font-semibold'
-                  : 'bg-slate-950 border-slate-800 text-slate-400 hover:text-slate-200'
-              }`}
-            >
-              {dict.profile.languageTurkish} (TR)
-            </button>
-          </div>
-        </div>
-
-        {/* Library Visibility Section */}
-        <div className="bg-slate-900/60 backdrop-blur-md border border-slate-800/80 rounded-2xl p-6 space-y-4">
-          <div className="space-y-1">
-            <label className="block text-sm font-semibold text-slate-200">
-              {dict.profile.visibilityLabel}
-            </label>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <button
-              type="button"
-              onClick={() => setIsPublic(false)}
-              data-testid="profile-visibility-private"
-              aria-pressed={!isPublic}
-              className={`p-4 rounded-xl border text-left transition-all cursor-pointer ${
-                !isPublic
-                  ? 'bg-amber-500/10 border-amber-500/50 text-amber-400'
-                  : 'bg-slate-950 border-slate-800 text-slate-400 hover:text-slate-200'
-              }`}
-            >
-              <div className="flex items-center gap-2 font-semibold text-sm">
-                <Lock className="w-4 h-4" />
-                <span>{dict.profile.visibilityPrivate}</span>
+          <div className="space-y-3">
+            <span className="block text-sm font-semibold text-content-secondary">{dict.profile.avatarLabel}</span>
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
+              <div className="relative flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-card border border-line bg-app">
+                {avatarUrl ? (
+                  // Dynamic user storage hosts are intentionally left on native img; remote image configuration is out of scope.
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={avatarUrl} alt={dict.profile.avatarAlt} className="h-full w-full object-cover" />
+                ) : <User className="h-10 w-10 text-content-muted" aria-hidden="true" />}
               </div>
-              <p className="text-xs text-slate-400 mt-1">{dict.profile.visibilityPrivateDesc}</p>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setIsPublic(true)}
-              data-testid="profile-visibility-public"
-              aria-pressed={isPublic}
-              className={`p-4 rounded-xl border text-left transition-all cursor-pointer ${
-                isPublic
-                  ? 'bg-amber-500/10 border-amber-500/50 text-amber-400'
-                  : 'bg-slate-950 border-slate-800 text-slate-400 hover:text-slate-200'
-              }`}
-            >
-              <div className="flex items-center gap-2 font-semibold text-sm">
-                <Unlock className="w-4 h-4" />
-                <span>{dict.profile.visibilityPublic}</span>
+              <div className="flex flex-wrap gap-2">
+                <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-control border border-line-strong bg-surface-elevated px-4 text-sm font-semibold text-content transition-colors hover:bg-slate-700">
+                  {uploadingAvatar ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Upload className="h-4 w-4 text-action" aria-hidden="true" />}
+                  <span>{dict.profile.avatarUploadButton}</span>
+                  <input type="file" accept="image/jpeg,image/png,image/webp,image/gif" onChange={handleAvatarUpload} disabled={uploadingAvatar || saving} className="sr-only" />
+                </label>
+                {avatarUrl && <Button type="button" variant="ghost" onClick={() => setAvatarUrl('')} disabled={saving} className="text-rose-300 hover:text-rose-200"><Trash2 className="h-4 w-4" aria-hidden="true" />{dict.profile.avatarRemoveButton}</Button>}
               </div>
-              <p className="text-xs text-slate-400 mt-1">{dict.profile.visibilityPublicDesc}</p>
-            </button>
-          </div>
-        </div>
-
-        {/* Submit Action Button */}
-        <div className="pt-2">
-          <button
-            type="submit"
-            disabled={saving}
-            className="w-full py-3.5 px-6 bg-amber-500 hover:bg-amber-400 active:bg-amber-600 text-slate-950 font-bold rounded-xl transition-all shadow-lg shadow-amber-500/10 flex items-center justify-center gap-2 text-sm disabled:opacity-60 cursor-pointer"
-          >
-            {saving ? (
-              <>
-                <Loader2 className="w-5 h-5 animate-spin" />
-                <span>{dict.profile.savingButton}</span>
-              </>
-            ) : (
-              <span>{dict.profile.saveButton}</span>
-            )}
-          </button>
-        </div>
-
-        {/* AI & Data Providers Settings Entrypoint */}
-        <div className="pt-4 border-t border-slate-800/60 mt-6">
-          <a
-            href="/profile/providers"
-            className="flex items-center justify-between p-4 rounded-xl bg-slate-900/60 border border-slate-800 hover:border-slate-700 text-slate-200 hover:text-white transition-all group"
-          >
-            <div>
-              <h3 className="font-semibold text-sm text-slate-200 group-hover:text-amber-400 transition-colors">
-                AI & Data Providers
-              </h3>
-              <p className="text-xs text-slate-400 mt-0.5">
-                Manage built-in free providers and connect optional AI API subscriptions (BYOP).
-              </p>
             </div>
-            <span className="text-xs font-semibold text-amber-400 bg-amber-500/10 px-3 py-1.5 rounded-lg border border-amber-500/20">
-              Configure →
+          </div>
+          <div className="space-y-2">
+            <label htmlFor="fullName" className="block text-sm font-semibold text-content-secondary">{dict.profile.displayNameLabel}</label>
+            <p id="full-name-help" className="text-xs text-content-muted">{dict.profile.displayNameDescription}</p>
+            <input id="fullName" type="text" value={fullName} onChange={(event) => setFullName(event.target.value)} placeholder={dict.profile.displayNamePlaceholder} disabled={saving} aria-describedby="full-name-help" className="min-h-11 w-full rounded-control border border-line bg-app px-4 py-3 text-sm text-content placeholder:text-content-muted disabled:opacity-50" />
+          </div>
+        </section>
+
+        <section aria-labelledby="language-heading" className="space-y-4 rounded-panel border border-line bg-surface p-4 shadow-card sm:p-6" data-testid="profile-language-section">
+          <div className="space-y-1">
+            <h2 id="language-heading" className="flex items-center gap-2 text-lg font-semibold text-content"><Globe className="h-5 w-5 text-action" aria-hidden="true" />{dict.profile.languageLabel}</h2>
+            <p className="text-sm text-content-muted">{dict.profile.languageDescription}</p>
+          </div>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            {(['en', 'tr'] as const).map((locale) => (
+              <button key={locale} type="button" onClick={() => setPreferredLanguage(locale)} aria-pressed={preferredLanguage === locale} className={`min-h-11 rounded-control border px-4 text-sm font-semibold transition-colors ${preferredLanguage === locale ? 'border-action bg-action/10 text-action' : 'border-line bg-app text-content-secondary hover:bg-surface-elevated hover:text-content'}`}>
+                {locale === 'en' ? dict.profile.languageEnglish : dict.profile.languageTurkish} ({locale.toUpperCase()})
+              </button>
+            ))}
+          </div>
+        </section>
+
+        <section id="library-sharing" aria-labelledby="library-sharing-heading" className="scroll-mt-24 space-y-5 rounded-panel border border-line bg-surface p-4 shadow-card sm:p-6" data-testid="profile-sharing-section" data-sharing-state={savedIsPublic ? 'shared' : 'private'}>
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+            <div className="space-y-1"><h2 id="library-sharing-heading" className="text-lg font-semibold text-content">{dict.profile.sharingTitle}</h2><p className="max-w-2xl text-sm text-content-muted">{dict.profile.sharingDescription}</p></div>
+            <span className={`inline-flex min-h-9 w-fit items-center gap-2 rounded-full border px-3 text-xs font-semibold ${savedIsPublic ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300' : 'border-line bg-app text-content-secondary'}`}>
+              {savedIsPublic ? <Unlock className="h-3.5 w-3.5" aria-hidden="true" /> : <Lock className="h-3.5 w-3.5" aria-hidden="true" />}{savedIsPublic ? dict.share.sharedStateLabel : dict.share.privateStateLabel}
             </span>
-          </a>
-        </div>
+          </div>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <button type="button" onClick={() => setIsPublic(false)} data-testid="profile-visibility-private" aria-pressed={!isPublic} className={`min-h-11 rounded-control border p-4 text-left transition-colors ${!isPublic ? 'border-line-strong bg-surface-elevated text-content' : 'border-line bg-app text-content-secondary hover:bg-surface-elevated'} ${savedIsPublic && !isPublic ? 'border-rose-500/40' : ''}`}>
+              <span className="flex items-center gap-2 text-sm font-semibold"><Lock className="h-4 w-4" aria-hidden="true" />{dict.profile.visibilityPrivate}</span><span className="mt-1 block text-xs leading-relaxed text-content-muted">{dict.profile.sharingPrivateSummary}</span>
+            </button>
+            <button type="button" onClick={() => setIsPublic(true)} data-testid="profile-visibility-public" aria-pressed={isPublic} className={`min-h-11 rounded-control border p-4 text-left transition-colors ${isPublic ? 'border-action bg-action/10 text-action' : 'border-line bg-app text-content-secondary hover:bg-surface-elevated'}`}>
+              <span className="flex items-center gap-2 text-sm font-semibold"><Unlock className="h-4 w-4" aria-hidden="true" />{dict.profile.visibilityPublic}</span><span className="mt-1 block text-xs leading-relaxed text-content-muted">{dict.profile.sharingPublicSummary}</span>
+            </button>
+          </div>
+          {isSharingDirty && <div role="status" className={`rounded-control border p-3 text-xs leading-relaxed ${savedIsPublic && !isPublic ? 'border-rose-500/30 bg-rose-500/10 text-rose-200' : 'border-amber-500/30 bg-amber-500/10 text-amber-200'}`}>{savedIsPublic && !isPublic ? dict.profile.stopSharingNotice : dict.profile.unsavedSharingNotice}</div>}
+          {savedIsPublic && publicLibraryUrl && (
+            <div className="space-y-2 rounded-control border border-line bg-app p-3">
+              <span className="block text-xs font-semibold text-content-muted">{dict.profile.shareLinkLabel}</span>
+              <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:items-center">
+                <span className="min-w-0 flex-1 break-all text-xs text-content-secondary" data-testid="profile-public-url">{publicLibraryUrl}</span>
+                <Button type="button" size="sm" onClick={handleCopyPublicLink} data-testid="profile-copy-public-link">{copyFeedback === 'copied' ? <Check className="h-4 w-4" aria-hidden="true" /> : <Copy className="h-4 w-4" aria-hidden="true" />}{copyFeedback === 'copied' ? dict.profile.linkCopied : dict.profile.copyShareLink}</Button>
+              </div>
+              <p className={`min-h-4 text-xs ${copyFeedback === 'error' ? 'text-rose-300' : 'text-emerald-300'}`} aria-live="polite">{copyFeedback === 'error' ? dict.profile.copyFailed : copyFeedback === 'copied' ? dict.profile.linkCopied : ''}</p>
+            </div>
+          )}
+        </section>
+
+        <section aria-labelledby="account-security-heading" className="space-y-4 rounded-panel border border-line bg-surface p-4 shadow-card sm:p-6" data-testid="profile-security-section">
+          <div className="space-y-1"><h2 id="account-security-heading" className="flex items-center gap-2 text-lg font-semibold text-content"><ShieldCheck className="h-5 w-5 text-action" aria-hidden="true" />{dict.profile.accountSecurityTitle}</h2><p className="text-sm text-content-muted">{dict.profile.accountSecurityDescription}</p></div>
+          <div className="flex flex-col gap-3 rounded-control border border-line bg-app p-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="min-w-0"><span className="block text-xs font-semibold text-content-muted">{dict.profile.emailLabel}</span><span className="block break-all text-sm text-content-secondary">{email}</span></div>
+            <Link href="/forgot-password" className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-control border border-line-strong px-4 text-sm font-semibold text-content-secondary transition-colors hover:bg-surface-elevated hover:text-content">{dict.profile.passwordAction}</Link>
+          </div>
+        </section>
+
+        <div className="flex justify-end"><Button type="submit" size="lg" disabled={saving} className="w-full sm:w-auto" data-testid="save-profile-button">{saving && <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />}{saving ? dict.profile.savingButton : dict.profile.saveButton}</Button></div>
+
+        <details className="group rounded-panel border border-line bg-surface" data-testid="profile-advanced-section">
+          <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 text-sm font-semibold text-content-secondary sm:px-6"><span className="flex items-center gap-2"><Settings2 className="h-4 w-4 text-content-muted" aria-hidden="true" />{dict.profile.advancedTitle}</span><ChevronRight className="h-4 w-4 transition-transform group-open:rotate-90" aria-hidden="true" /></summary>
+          <div className="space-y-4 border-t border-line p-4 sm:p-6">
+            <p className="text-sm text-content-muted">{dict.profile.advancedDescription}</p>
+            <Link href="/profile/providers" className="flex min-h-11 items-center justify-between gap-3 rounded-control border border-line bg-app px-4 py-3 text-content-secondary transition-colors hover:bg-surface-elevated hover:text-content"><span className="min-w-0"><span className="block text-sm font-semibold">{dict.profile.providersTitle}</span><span className="block text-xs text-content-muted">{dict.profile.providersDescription}</span></span><span className="flex shrink-0 items-center gap-1 text-xs font-semibold text-action">{dict.profile.configureProviders}<ChevronRight className="h-4 w-4" aria-hidden="true" /></span></Link>
+          </div>
+        </details>
       </form>
     </AppPageContainer>
   );

@@ -1,14 +1,13 @@
-import { render, screen, fireEvent, act } from '@testing-library/react';
+import { render, screen, fireEvent, act, waitFor } from '@testing-library/react';
 import { describe, it, expect, vi } from 'vitest';
 import ProfilePage from '../../src/app/(app)/profile/page';
 import { Header } from '../../src/components/layout/header';
 
+const routerMock = vi.hoisted(() => ({ push: vi.fn(), refresh: vi.fn() }));
+
 // Mock Next.js navigation
 vi.mock('next/navigation', () => ({
-  useRouter: () => ({
-    push: vi.fn(),
-    refresh: vi.fn(),
-  }),
+  useRouter: () => routerMock,
   usePathname: () => '/profile',
 }));
 
@@ -71,12 +70,13 @@ describe('Profile Page & Locale Settings', () => {
 
     await screen.findByRole('heading', { name: /Profile & Settings/i });
 
-    const publicBtn = screen.getByRole('button', { name: /Public/i });
+    const publicBtn = screen.getByTestId('profile-visibility-public');
     await act(async () => {
       fireEvent.click(publicBtn);
     });
 
-    expect(screen.getByText(/Your library can be viewed via shared link/i)).toBeDefined();
+    await waitFor(() => expect(publicBtn.getAttribute('aria-pressed')).toBe('true'));
+    expect(screen.getByText(/Save changes to apply this sharing setting/i)).toBeDefined();
   });
 
   it('handles locale switching in Header component', async () => {

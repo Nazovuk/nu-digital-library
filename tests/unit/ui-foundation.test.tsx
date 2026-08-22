@@ -36,7 +36,7 @@ describe('UI foundation', () => {
       />
     );
 
-    const dialog = screen.getByRole('dialog', { name: dict.share.shareMenuTitle });
+    const dialog = screen.getByRole('dialog', { name: dict.share.shareBookTitle });
     expect(dialog.getAttribute('aria-modal')).toBe('true');
     expect(screen.getByRole('button', { name: dict.duplicateModal.closeButton }).className).toContain('h-11');
 

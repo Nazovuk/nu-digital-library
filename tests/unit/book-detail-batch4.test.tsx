@@ -200,13 +200,15 @@ describe('Book Detail V1.1A Batch 4', () => {
     expect(screen.getByTestId('metadata-disclosure-panel')).toBeTruthy();
   });
 
-  it('14. keeps sharing accessible and opens the existing Share dialog', async () => {
+  it('14. opens sharing without changing privacy until the explicit action', async () => {
     renderDetail();
     const shareButton = screen.getByRole('button', { name: dict.share.shareButton });
     expect(shareButton.className).toContain('h-11');
     fireEvent.click(shareButton);
+    expect(mocks.toggleBookShareAction).not.toHaveBeenCalled();
+    expect(await screen.findByRole('dialog', { name: dict.share.shareBookTitle })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: dict.share.enableBookButton }));
     await waitFor(() => expect(mocks.toggleBookShareAction).toHaveBeenCalledWith(baseEntry.id, true));
-    expect(await screen.findByRole('dialog', { name: dict.share.shareMenuTitle })).toBeTruthy();
   });
 
   it('15. retains Remove from Library in a visually separated final Advanced section', () => {

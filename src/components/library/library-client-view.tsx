@@ -225,15 +225,6 @@ export function LibraryClientView({
             <button
               type="button"
               onClick={() => {
-                if (!isPublic) {
-                  setToastMessage({
-                    type: 'success',
-                    text: userLocale === 'tr'
-                      ? 'Kütüphane paylaşımı kapalı. Tüm koleksiyonunuzu paylaşmak için Profil Ayarlarından kütüphanenizi herkese açık yapın.'
-                      : 'Library sharing is off. Make your library public in Profile Settings to share the full collection.',
-                  });
-                  return;
-                }
                 setShowShareModal(true);
               }}
               className="inline-flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-control border border-line bg-surface text-content-secondary transition-colors hover:border-line-strong hover:bg-surface-elevated hover:text-content sm:w-auto sm:gap-2 sm:px-3"
@@ -455,9 +446,12 @@ export function LibraryClientView({
         isOpen={showShareModal}
         onClose={() => setShowShareModal(false)}
         title={dict.share.shareLibraryTitle}
-        text="Explore my digital book library collection."
+        text={dict.share.librarySharedDescription}
         url={typeof window !== 'undefined' ? `${window.location.origin}/u/${encodeURIComponent(profileUsername || '')}` : ''}
         dict={dict}
+        shareKind="library"
+        isShared={isPublic}
+        settingsHref={isPublic ? undefined : '/profile#library-sharing'}
       />
     </div>
   );

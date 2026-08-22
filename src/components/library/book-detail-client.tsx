@@ -206,6 +206,7 @@ export function BookDetailClient({ entry, dict, ownerDisplayName }: BookDetailCl
   const [showRemoveConfirm, setShowRemoveConfirm] = useState(false);
   const [showEnrichModal, setShowEnrichModal] = useState(false);
   const [showShareModal, setShowShareModal] = useState(false);
+  const [isBookShared, setIsBookShared] = useState(entry.is_shared);
   const [shareData, setShareData] = useState({ title: '', text: '', url: '' });
   const [removing, setRemoving] = useState(false);
   const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
@@ -222,9 +223,8 @@ export function BookDetailClient({ entry, dict, ownerDisplayName }: BookDetailCl
     metadataButtonLabel = dict.bookDetail.improveMetadataButton;
   }
 
-  const handleShareClick = async () => {
-    const shareResult = await toggleBookShareAction(entry.id, true);
-    const token = shareResult.shareToken || entry.share_token || entry.id;
+  const handleShareClick = () => {
+    const token = entry.share_token || entry.id;
     const shareUrl = typeof window !== 'undefined' ? `${window.location.origin}/b/${token}` : '';
     const authorText = authors.length > 0
       ? isTurkish
@@ -241,6 +241,24 @@ export function BookDetailClient({ entry, dict, ownerDisplayName }: BookDetailCl
       url: shareUrl,
     });
     setShowShareModal(true);
+  };
+
+  const handleEnableSharing = async () => {
+    const result = await toggleBookShareAction(entry.id, true);
+    if (result.success) {
+      setIsBookShared(true);
+      return { success: true };
+    }
+    return { success: false, error: dict.share.shareActionError };
+  };
+
+  const handleDisableSharing = async () => {
+    const result = await toggleBookShareAction(entry.id, false);
+    if (result.success) {
+      setIsBookShared(false);
+      return { success: true };
+    }
+    return { success: false, error: dict.share.shareActionError };
   };
 
   const handleStatusChange = async (newStatus: BookStatus) => {
@@ -386,7 +404,7 @@ export function BookDetailClient({ entry, dict, ownerDisplayName }: BookDetailCl
             onEnrich={() => setShowEnrichModal(true)}
           />
 
-          <section aria-labelledby="sharing-heading" className="space-y-4 border-t border-line pt-8" data-testid="sharing-section" data-shared={entry.is_shared ? 'true' : 'false'}>
+          <section aria-labelledby="sharing-heading" className="space-y-4 border-t border-line pt-8" data-testid="sharing-section" data-shared={isBookShared ? 'true' : 'false'}>
             <h2 id="sharing-heading" className="text-lg font-semibold text-content sm:text-xl">
               {dict.bookDetail.sharingTitle}
             </h2>
@@ -444,6 +462,10 @@ export function BookDetailClient({ entry, dict, ownerDisplayName }: BookDetailCl
         text={shareData.text}
         url={shareData.url || (typeof window !== 'undefined' ? `${window.location.origin}/b/${entry.share_token || entry.id}` : '')}
         dict={dict}
+        shareKind="book"
+        isShared={isBookShared}
+        onEnableSharing={handleEnableSharing}
+        onDisableSharing={handleDisableSharing}
       />
     </div>
   );

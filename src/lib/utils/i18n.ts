@@ -69,6 +69,31 @@ export interface Dictionary {
     savingButton: string;
     saveSuccess: string;
     saveError: string;
+    loading: string;
+    identityTitle: string;
+    identityDescription: string;
+    displayNameDescription: string;
+    emailLabel: string;
+    avatarAlt: string;
+    languageDescription: string;
+    sharingTitle: string;
+    sharingDescription: string;
+    sharingPrivateSummary: string;
+    sharingPublicSummary: string;
+    shareLinkLabel: string;
+    copyShareLink: string;
+    linkCopied: string;
+    copyFailed: string;
+    unsavedSharingNotice: string;
+    stopSharingNotice: string;
+    accountSecurityTitle: string;
+    accountSecurityDescription: string;
+    passwordAction: string;
+    advancedTitle: string;
+    advancedDescription: string;
+    providersTitle: string;
+    providersDescription: string;
+    configureProviders: string;
   };
   library: {
     title: string;
@@ -444,6 +469,41 @@ export interface Dictionary {
     shareOnLinkedIn: string;
     viewOwnerLibrary: string;
     backToOwnLibrary: string;
+    privateStateLabel: string;
+    sharedStateLabel: string;
+    bookPrivateDescription: string;
+    bookSharedDescription: string;
+    libraryPrivateDescription: string;
+    librarySharedDescription: string;
+    enableBookButton: string;
+    stopSharingButton: string;
+    stopSharingConfirmTitle: string;
+    stopSharingBookConfirmMessage: string;
+    stopSharingConfirmButton: string;
+    cancelButton: string;
+    openSharingSettings: string;
+    shareActionError: string;
+    copyError: string;
+    publicCollectionLabel: string;
+    sharedBookLabel: string;
+    publicLibraryContext: string;
+    publicLibraryShareText: string;
+    publicBookShareText: string;
+    unknownAuthor: string;
+    libraryMember: string;
+    noCover: string;
+    publicLibraryEmptyTitle: string;
+    publicLibraryEmptyMessage: string;
+    publicLibraryNoResultsTitle: string;
+    publicLibraryNoResultsMessage: string;
+    publicBookUnavailableTitle: string;
+    publicBookUnavailableMessage: string;
+    publicSearchLabel: string;
+    loadingPublicLibrary: string;
+    loadingPublicBook: string;
+    publicLoadErrorTitle: string;
+    publicLoadErrorMessage: string;
+    tryAgainButton: string;
   };
 }
 
@@ -516,6 +576,31 @@ export const dictionaries: Record<Locale, Dictionary> = {
       savingButton: 'Saving...',
       saveSuccess: 'Profile settings updated successfully.',
       saveError: 'Failed to update profile settings.',
+      loading: 'Loading profile settings...',
+      identityTitle: 'Profile identity',
+      identityDescription: 'Choose how your name and avatar appear on shared pages.',
+      displayNameDescription: 'Shown on public links instead of your email address.',
+      emailLabel: 'Account email',
+      avatarAlt: 'Profile avatar',
+      languageDescription: 'Choose the language used throughout your library.',
+      sharingTitle: 'Library sharing',
+      sharingDescription: 'Your library stays private until you explicitly make it public.',
+      sharingPrivateSummary: 'Only you can view your full library.',
+      sharingPublicSummary: 'Anyone with your public link can view the books in your library. Personal account controls are never shown.',
+      shareLinkLabel: 'Public library link',
+      copyShareLink: 'Copy public link',
+      linkCopied: 'Public link copied.',
+      copyFailed: 'The link could not be copied. Please try again.',
+      unsavedSharingNotice: 'Save changes to apply this sharing setting.',
+      stopSharingNotice: 'Saving will make the full library private. Existing individual book links keep their own sharing setting.',
+      accountSecurityTitle: 'Account & security',
+      accountSecurityDescription: 'Your email and password are managed through your secure sign-in account.',
+      passwordAction: 'Reset password',
+      advancedTitle: 'Advanced settings',
+      advancedDescription: 'Optional technical controls for connected services.',
+      providersTitle: 'Connected services',
+      providersDescription: 'Manage built-in catalogues and optional services you connect yourself.',
+      configureProviders: 'Open connected services',
     },
     library: {
       title: 'My Library',
@@ -891,6 +976,41 @@ export const dictionaries: Record<Locale, Dictionary> = {
       shareOnLinkedIn: 'LinkedIn',
       viewOwnerLibrary: 'View Full Library',
       backToOwnLibrary: 'Back to My Library',
+      privateStateLabel: 'Private',
+      sharedStateLabel: 'Shared',
+      bookPrivateDescription: 'Only you can view this book. Sharing it creates a read-only public page with its cover and bibliographic details.',
+      bookSharedDescription: 'Anyone with this link can view this book. Your private controls and personal information stay hidden.',
+      libraryPrivateDescription: 'Your full library is private. Turn on library sharing from Profile Settings before copying a public link.',
+      librarySharedDescription: 'Anyone with this link can view the books in your public library. Private account controls stay hidden.',
+      enableBookButton: 'Share this book',
+      stopSharingButton: 'Stop sharing',
+      stopSharingConfirmTitle: 'Stop sharing this book?',
+      stopSharingBookConfirmMessage: 'The public link will no longer open this book unless your full library is public.',
+      stopSharingConfirmButton: 'Stop sharing book',
+      cancelButton: 'Cancel',
+      openSharingSettings: 'Open sharing settings',
+      shareActionError: 'Sharing could not be updated. Please try again.',
+      copyError: 'The link could not be copied. Please try again.',
+      publicCollectionLabel: 'Shared library',
+      sharedBookLabel: 'Shared book',
+      publicLibraryContext: 'A read-only collection shared by {name}.',
+      publicLibraryShareText: 'Explore {name}’s shared book library.',
+      publicBookShareText: 'by {authors}',
+      unknownAuthor: 'Unknown author',
+      libraryMember: 'Library member',
+      noCover: 'No cover',
+      publicLibraryEmptyTitle: 'No books are shared yet',
+      publicLibraryEmptyMessage: 'This public library does not currently contain any books.',
+      publicLibraryNoResultsTitle: 'No shared books match',
+      publicLibraryNoResultsMessage: 'Try a different search or filter.',
+      publicBookUnavailableTitle: 'This shared book is unavailable',
+      publicBookUnavailableMessage: 'The link may be invalid, expired, or no longer shared.',
+      publicSearchLabel: 'Search shared books',
+      loadingPublicLibrary: 'Loading shared library...',
+      loadingPublicBook: 'Loading shared book...',
+      publicLoadErrorTitle: 'This shared page could not be loaded',
+      publicLoadErrorMessage: 'Please try again. No private information has been shown.',
+      tryAgainButton: 'Try again',
     },
   },
   tr: {
@@ -961,6 +1081,31 @@ export const dictionaries: Record<Locale, Dictionary> = {
       savingButton: 'Kaydediliyor...',
       saveSuccess: 'Profil ayarları başarıyla güncellendi.',
       saveError: 'Profil ayarları güncellenemedi.',
+      loading: 'Profil ayarları yükleniyor...',
+      identityTitle: 'Profil kimliği',
+      identityDescription: 'Paylaşılan sayfalarda adınızın ve avatarınızın nasıl görüneceğini seçin.',
+      displayNameDescription: 'Herkese açık bağlantılarda e-posta adresiniz yerine gösterilir.',
+      emailLabel: 'Hesap e-postası',
+      avatarAlt: 'Profil avatarı',
+      languageDescription: 'Kütüphanenizin tamamında kullanılacak dili seçin.',
+      sharingTitle: 'Kütüphane paylaşımı',
+      sharingDescription: 'Siz açıkça herkese açana kadar kütüphaneniz gizli kalır.',
+      sharingPrivateSummary: 'Kütüphanenizin tamamını yalnızca siz görebilirsiniz.',
+      sharingPublicSummary: 'Herkese açık bağlantıya sahip kişiler kütüphanenizdeki kitapları görebilir. Kişisel hesap kontrolleriniz asla gösterilmez.',
+      shareLinkLabel: 'Herkese açık kütüphane bağlantısı',
+      copyShareLink: 'Herkese açık bağlantıyı kopyala',
+      linkCopied: 'Herkese açık bağlantı kopyalandı.',
+      copyFailed: 'Bağlantı kopyalanamadı. Lütfen tekrar deneyin.',
+      unsavedSharingNotice: 'Bu paylaşım ayarını uygulamak için değişiklikleri kaydedin.',
+      stopSharingNotice: 'Kaydettiğinizde kütüphanenin tamamı gizli olacaktır. Tek tek paylaşılan kitap bağlantıları kendi paylaşım ayarlarını korur.',
+      accountSecurityTitle: 'Hesap ve güvenlik',
+      accountSecurityDescription: 'E-posta ve şifreniz güvenli oturum açma hesabınız üzerinden yönetilir.',
+      passwordAction: 'Şifreyi sıfırla',
+      advancedTitle: 'Gelişmiş ayarlar',
+      advancedDescription: 'Bağladığınız hizmetler için isteğe bağlı teknik kontroller.',
+      providersTitle: 'Bağlı hizmetler',
+      providersDescription: 'Yerleşik katalogları ve isteğe bağlı olarak bağladığınız hizmetleri yönetin.',
+      configureProviders: 'Bağlı hizmetleri aç',
     },
     library: {
       title: 'Kütüphanem',
@@ -1336,6 +1481,41 @@ export const dictionaries: Record<Locale, Dictionary> = {
       shareOnLinkedIn: 'LinkedIn',
       viewOwnerLibrary: 'Tüm Kütüphaneyi Görüntüle',
       backToOwnLibrary: 'Kütüphaneme Dön',
+      privateStateLabel: 'Gizli',
+      sharedStateLabel: 'Paylaşılıyor',
+      bookPrivateDescription: 'Bu kitabı yalnızca siz görebilirsiniz. Paylaşmak; kapak ve bibliyografik bilgileri içeren salt okunur bir sayfa oluşturur.',
+      bookSharedDescription: 'Bu bağlantıya sahip herkes kitabı görebilir. Özel kontrolleriniz ve kişisel bilgileriniz gizli kalır.',
+      libraryPrivateDescription: 'Kütüphanenizin tamamı gizli. Herkese açık bağlantıyı kopyalamadan önce Profil Ayarlarından kütüphane paylaşımını açın.',
+      librarySharedDescription: 'Bu bağlantıya sahip herkes herkese açık kütüphanenizdeki kitapları görebilir. Özel hesap kontrolleriniz gizli kalır.',
+      enableBookButton: 'Bu kitabı paylaş',
+      stopSharingButton: 'Paylaşımı durdur',
+      stopSharingConfirmTitle: 'Bu kitabın paylaşımı durdurulsun mu?',
+      stopSharingBookConfirmMessage: 'Kütüphanenizin tamamı herkese açık değilse bu bağlantı artık kitabı açmayacaktır.',
+      stopSharingConfirmButton: 'Kitap paylaşımını durdur',
+      cancelButton: 'İptal',
+      openSharingSettings: 'Paylaşım ayarlarını aç',
+      shareActionError: 'Paylaşım güncellenemedi. Lütfen tekrar deneyin.',
+      copyError: 'Bağlantı kopyalanamadı. Lütfen tekrar deneyin.',
+      publicCollectionLabel: 'Paylaşılan kütüphane',
+      sharedBookLabel: 'Paylaşılan kitap',
+      publicLibraryContext: '{name} tarafından paylaşılan salt okunur koleksiyon.',
+      publicLibraryShareText: '{name} kullanıcısının paylaşılan kitap kütüphanesini keşfedin.',
+      publicBookShareText: 'Yazar: {authors}',
+      unknownAuthor: 'Bilinmeyen yazar',
+      libraryMember: 'Kütüphane üyesi',
+      noCover: 'Kapak yok',
+      publicLibraryEmptyTitle: 'Henüz paylaşılan kitap yok',
+      publicLibraryEmptyMessage: 'Bu herkese açık kütüphanede şu anda kitap bulunmuyor.',
+      publicLibraryNoResultsTitle: 'Eşleşen paylaşılan kitap yok',
+      publicLibraryNoResultsMessage: 'Farklı bir arama veya filtre deneyin.',
+      publicBookUnavailableTitle: 'Bu paylaşılan kitap kullanılamıyor',
+      publicBookUnavailableMessage: 'Bağlantı geçersiz, süresi dolmuş veya artık paylaşılmıyor olabilir.',
+      publicSearchLabel: 'Paylaşılan kitaplarda ara',
+      loadingPublicLibrary: 'Paylaşılan kütüphane yükleniyor...',
+      loadingPublicBook: 'Paylaşılan kitap yükleniyor...',
+      publicLoadErrorTitle: 'Bu paylaşılan sayfa yüklenemedi',
+      publicLoadErrorMessage: 'Lütfen tekrar deneyin. Hiçbir özel bilgi gösterilmedi.',
+      tryAgainButton: 'Tekrar dene',
     },
   },
 };

@@ -1,13 +1,11 @@
 import React from 'react';
-import { notFound } from 'next/navigation';
-import Link from 'next/link';
 import { Metadata } from 'next';
-import { Lock, Library } from 'lucide-react';
 import { getDictionary } from '@/lib/utils/i18n';
 import { getAppLocale } from '@/lib/utils/locale-server';
 import { getPublicLibraryBySlug } from '@/lib/queries/library';
 import { AppPageContainer } from '@/components/layout/app-page-container';
 import { PublicLibraryClient } from '@/components/library/public-library-client';
+import { PublicState } from '@/components/library/public-state';
 
 interface PageProps {
   params: Promise<{
@@ -52,43 +50,28 @@ export default async function PublicLibraryPage({ params, searchParams }: PagePr
   const { identifier } = await params;
   const resolvedSearchParams = await searchParams;
 
-  const res = await getPublicLibraryBySlug(identifier, {
+  const [res, locale] = await Promise.all([getPublicLibraryBySlug(identifier, {
     search: resolvedSearchParams.search || null,
     sort: resolvedSearchParams.sort || 'added_at',
     status: resolvedSearchParams.status || null,
-  });
-
-  if (!res || !res.owner) {
-    notFound();
-  }
-
-  const locale = await getAppLocale();
+  }), getAppLocale()]);
   const dict = getDictionary(locale);
 
+  if (!res || !res.owner) {
+    return (
+      <AppPageContainer testId="unavailable-library-page">
+        <PublicState variant="unavailable" title={dict.share.privateLibraryNoticeTitle} message={dict.share.privateLibraryNoticeMessage} testId="public-library-unavailable" />
+      </AppPageContainer>
+    );
+  }
+
   const { owner, entries } = res;
-  const ownerName = owner.full_name || owner.username || 'User';
+  const ownerName = owner.full_name || owner.username || dict.share.libraryMember;
 
   if (!owner.is_public && entries.length === 0) {
     return (
       <AppPageContainer testId="private-library-page">
-        <div className="max-w-md mx-auto my-12 p-8 bg-slate-900 border border-slate-800 rounded-2xl text-center space-y-5 shadow-2xl">
-          <div className="w-14 h-14 bg-amber-500/10 border border-amber-500/30 rounded-2xl flex items-center justify-center mx-auto text-amber-400">
-            <Lock className="w-7 h-7" />
-          </div>
-          <div className="space-y-2">
-            <h2 className="text-xl font-bold text-white">{dict.share.privateLibraryNoticeTitle}</h2>
-            <p className="text-xs text-slate-400 leading-relaxed">
-              {dict.share.privateLibraryNoticeMessage}
-            </p>
-          </div>
-          <Link
-            href="/library"
-            className="inline-flex items-center gap-2 px-4 py-2.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs rounded-xl transition-all shadow-md"
-          >
-            <Library className="w-4 h-4" />
-            <span>{dict.share.backToOwnLibrary}</span>
-          </Link>
-        </div>
+        <PublicState variant="unavailable" title={dict.share.privateLibraryNoticeTitle} message={dict.share.privateLibraryNoticeMessage} testId="private-library-state" />
       </AppPageContainer>
     );
   }

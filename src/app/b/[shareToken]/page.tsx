@@ -1,5 +1,4 @@
 import React from 'react';
-import { notFound } from 'next/navigation';
 import { Metadata } from 'next';
 import { getDictionary } from '@/lib/utils/i18n';
 import { getAppLocale } from '@/lib/utils/locale-server';
@@ -7,6 +6,7 @@ import { getPublicSharedBookDetail } from '@/lib/queries/library';
 import { normalizeBookTitle } from '@/lib/utils/title-normalization';
 import { AppPageContainer } from '@/components/layout/app-page-container';
 import { PublicBookClient } from '@/components/library/public-book-client';
+import { PublicState } from '@/components/library/public-state';
 
 interface PageProps {
   params: Promise<{
@@ -50,14 +50,16 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 
 export default async function PublicSharedBookPage({ params }: PageProps) {
   const { shareToken } = await params;
-  const res = await getPublicSharedBookDetail(shareToken);
+  const [res, locale] = await Promise.all([getPublicSharedBookDetail(shareToken), getAppLocale()]);
+  const dict = getDictionary(locale);
 
   if (!res) {
-    notFound();
+    return (
+      <AppPageContainer testId="unavailable-shared-book-page">
+        <PublicState variant="unavailable" title={dict.share.publicBookUnavailableTitle} message={dict.share.publicBookUnavailableMessage} testId="public-book-unavailable" />
+      </AppPageContainer>
+    );
   }
-
-  const locale = await getAppLocale();
-  const dict = getDictionary(locale);
 
   return (
     <AppPageContainer testId="public-shared-book-page">
