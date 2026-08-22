@@ -69,3 +69,11 @@ NU Digital Library requires empirical runtime verification before any phase or f
 - Prove the owner query uses bulk annotation identifier reads, propagates query errors, and leaves `LibraryClientView` free of independent filtering.
 - Retain V1.2A/V1.2B privacy, Categories/Genres, Rating/Notes/Quotes, lifecycle, sharing, ingestion, ISBN provenance, canonical persistence, `İnsan Sonrası`, and production mutation-firewall regressions in the focused release gate.
 - Public qualification must confirm that private Rating, Categories, Notes, Quotes, and annotation identifiers remain unavailable through public library, public book, and share-token paths.
+
+### 3.7 V1.2D Canonical Metadata Enrichment regression
+
+- Pure production-module tests cover field-aware no-op/fill/preserve/reject decisions, exact ISBN and Work identity, genuine-description handling, cover trust, deterministic provider priority, partial/all-provider failure, controlled Genre mapping, noisy-subject rejection, and evidence shape.
+- Server-action tests prove owner verification, an atomic RPC payload without protected fields, no meaningless write, truthful provider-unavailable state, sanitized persistence errors, and cover cleanup on failed persistence where applicable.
+- Component tests prove placement in the existing disclosure, 44px action target, disabled/`aria-busy` loading, duplicate-submit prevention, EN/TR updated/no-improvement/unavailable/error messages, live-region announcements, mobile-safe structure, and recovery from a thrown transport failure.
+- `supabase/tests/database/v12d_metadata_enrichment.test.sql` proves RLS/grants, real atomic persistence, Work/preferred-edition/ISBN/personal/lifecycle/sharing preservation, Work-level Genre attachment, Category/Note/Quote preservation, append-only private evidence, duplicate/no-op idempotence, and sanitized public RPC shapes.
+- The release gate retains deterministic ingestion, ISBN provenance, canonical persistence, Categories/Genres, personal layer, Smart Discovery, lifecycle, sharing, `İnsan Sonrası`, and mutation-firewall suites. Provider tests mock network outcomes and never hammer live APIs; no production data write is required.

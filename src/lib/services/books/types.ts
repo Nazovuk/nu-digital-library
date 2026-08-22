@@ -32,6 +32,7 @@ export type BookCandidate = {
   confidence: BookCandidateConfidence;
   matchType: MatchType;
   matchReasons: string[];
+  subjects?: string[];
   metadataConfirmedByUser?: boolean;
 };
 

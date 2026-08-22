@@ -48,6 +48,7 @@ Optional supporting attribution: *by Nazov Ventures* (kept subtle and secondary 
 11. **Controlled Sharing**: Tokenized public link generation for an individual book, a status list, or a full public profile. Personal ratings, notes, quotes, and their identifiers are strictly excluded from shared payloads.
 12. **Responsive Web & PWA**: Seamless operation across desktop and mobile devices with PWA installation support.
 13. **Internationalization**: System localization for English (`en`) and Turkish (`tr`).
+14. **Explicit Canonical Metadata Enrichment**: From an owned Book Detail, the user may request a safe metadata check that fills only reliable missing/weak bibliographic fields and deterministically supported canonical Genres. It preserves the physical edition, never fabricates a description or Genre, performs no background crawl, and truthfully distinguishes an update, no reliable improvement, and provider unavailability.
 
 ---
 
@@ -83,6 +84,7 @@ Optional supporting attribution: *by Nazov Ventures* (kept subtle and secondary 
 | FR-13 | Sharing | Generate read-only public share links for single books, lists, or profiles | MVP |
 | FR-14 | PWA | Support offline shell, install prompt, and responsive viewport sizing | MVP |
 | FR-15 | i18n | System localization for English and Turkish | MVP |
+| FR-16 | Metadata Quality | Explicit owner-triggered, provenance-aware enrichment that preserves Work/Edition identity and maps trusted provider subjects to controlled canonical Genres without AI | V1.2D |
 
 ---
 
@@ -109,3 +111,10 @@ Optional supporting attribution: *by Nazov Ventures* (kept subtle and secondary 
 - Database, Auth, Storage provided exclusively by Supabase.
 - Primary metadata from Google Books API with Open Library fallback.
 - No external CMS (Sanity) or background worker server (Render) required for MVP.
+
+### V1.2D metadata-quality boundary
+
+- Post-ingestion enrichment is explicit and owner-triggered; it is not a replacement ingestion flow or a bulk/background process.
+- Google Books, Open Library, and optional configured ISBNdb are the only evidence providers. Physical ISBN, Work, preferred edition, confirmed identity, user/valid covers, Categories, personal annotations, lifecycle, and sharing are never overwritten by this path.
+- Descriptions are accepted only as genuine provider text. Genre classification uses deterministic controlled mappings from provider subjects; no LLM, embeddings, generated summary, scraping, or arbitrary taxonomy insertion participates.
+- Canonical metadata and Genres may flow to existing approved public book surfaces. Enrichment evidence, Rating, Categories, Notes, Quotes, and private lifecycle data remain private.

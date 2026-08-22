@@ -12,7 +12,15 @@ import {
   resolveBarcodeEditionContext,
   searchBookCandidates,
   identifyBookFromCover,
+  mirrorProviderCoverToStorage,
 } from '@/lib/services/books/provider';
+import {
+  areAllMetadataProvidersUnavailable,
+  buildMetadataEnrichmentPlan,
+  collectMetadataEnrichmentEvidence,
+  type EnrichmentFieldName,
+  type MetadataEnrichmentContext,
+} from '@/lib/services/books/metadata-enrichment';
 import { reconcileSingleCoverEvidence, isQualityGatePassed, sanitizeDescription } from '@/lib/services/books/normalization';
 import {
   resolveSingleBookOrchestrated,
@@ -602,16 +610,213 @@ export async function bulkRemoveLibraryEntriesAction(entryIds: string[]): Promis
 // ============================================================
 // 6. ENRICHMENT & MAINTENANCE ACTIONS
 // ============================================================
-export async function searchEnrichmentCandidatesAction(query: string): Promise<{ success: boolean; candidates: BookCandidate[]; error?: string }> {
-  return searchBookCandidatesAction(query);
-}
+export type EnrichBookMetadataResult = {
+  success: boolean;
+  status: 'updated' | 'no_improvements' | 'unavailable' | 'error';
+  changedFields: EnrichmentFieldName[];
+  genresAdded: number;
+  error?: string;
+};
 
 export async function enrichBookMetadataAction(
-  _entryId: string,
-  _candidate: BookCandidate | null,
-  _formData?: FormData | null
-): Promise<{ success: boolean; error?: string }> {
-  return { success: true };
+  entryId: string
+): Promise<EnrichBookMetadataResult> {
+  const emptyResult = {
+    success: false,
+    changedFields: [] as EnrichmentFieldName[],
+    genresAdded: 0,
+  };
+  if (!z.string().uuid().safeParse(entryId).success) {
+    return { ...emptyResult, status: 'error', error: 'Invalid library entry.' };
+  }
+
+  const supabase = await createServerClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) {
+    return { ...emptyResult, status: 'error', error: 'Authentication required.' };
+  }
+
+  const { data: entry, error: entryError } = await supabase
+    .from('user_library_entries')
+    .select(`
+      id,
+      user_id,
+      work_id,
+      book_id,
+      preferred_edition_id,
+      preferred_edition:books!user_library_entries_preferred_edition_id_fkey (
+        id,
+        work_id,
+        title,
+        subtitle,
+        description,
+        publisher,
+        publication_year,
+        language,
+        primary_isbn,
+        cover_url,
+        cover_source,
+        cover_storage_path
+      )
+    `)
+    .eq('id', entryId)
+    .eq('user_id', user.id)
+    .maybeSingle();
+
+  if (entryError || !entry || !entry.preferred_edition) {
+    return { ...emptyResult, status: 'error', error: 'Library entry not found.' };
+  }
+
+  const preferredEdition = entry.preferred_edition as unknown as {
+    id: string;
+    work_id: string;
+    title: string;
+    subtitle: string | null;
+    description: string | null;
+    publisher: string | null;
+    publication_year: number | null;
+    language: string | null;
+    primary_isbn: string | null;
+    cover_url: string | null;
+    cover_source: string | null;
+    cover_storage_path: string | null;
+  };
+  if (preferredEdition.work_id !== entry.work_id) {
+    return { ...emptyResult, status: 'error', error: 'Canonical book identity could not be verified.' };
+  }
+
+  const { data: workAuthors, error: authorError } = await supabase
+    .from('work_authors')
+    .select('author_order, author:authors!inner(name)')
+    .eq('work_id', entry.work_id)
+    .order('author_order', { ascending: true });
+  if (authorError) {
+    return { ...emptyResult, status: 'error', error: 'Canonical book identity could not be verified.' };
+  }
+  const authors = (workAuthors || [])
+    .map((row) => (row.author as unknown as { name?: string })?.name || '')
+    .filter(Boolean);
+
+  const context: MetadataEnrichmentContext = {
+    entryId: entry.id,
+    userId: user.id,
+    workId: entry.work_id,
+    bookId: preferredEdition.id,
+    title: preferredEdition.title,
+    authors,
+    subtitle: preferredEdition.subtitle,
+    description: preferredEdition.description,
+    publisher: preferredEdition.publisher,
+    publicationYear: preferredEdition.publication_year,
+    language: preferredEdition.language,
+    primaryIsbn: preferredEdition.primary_isbn,
+    coverUrl: preferredEdition.cover_url,
+    coverSource: preferredEdition.cover_source,
+    coverStoragePath: preferredEdition.cover_storage_path,
+  };
+
+  const attempts = await collectMetadataEnrichmentEvidence(context);
+  const plan = buildMetadataEnrichmentPlan(context, attempts);
+  const admin = createAdminClient();
+  let mirroredCoverStoragePath: string | null = null;
+
+  if (plan.coverCandidate?.coverUrl && plan.fields.cover_url) {
+    const mirror = await mirrorProviderCoverToStorage(
+      admin,
+      user.id,
+      String(plan.fields.cover_url)
+    );
+    if (mirror.success && mirror.publicUrl && mirror.storagePath) {
+      plan.fields.cover_url = mirror.publicUrl;
+      mirroredCoverStoragePath = mirror.storagePath;
+      const coverEvidence = plan.fieldEvidence.find((item) => item.fieldName === 'cover_url');
+      if (coverEvidence) coverEvidence.canonicalValue = mirror.publicUrl;
+    } else {
+      delete plan.fields.cover_url;
+      plan.fieldEvidence = plan.fieldEvidence.filter((item) => item.fieldName !== 'cover_url');
+    }
+  }
+
+  if (Object.keys(plan.fields).length === 0 && plan.genres.length === 0) {
+    const unavailable = areAllMetadataProvidersUnavailable(attempts);
+    console.info('[MetadataEnrichment]', {
+      entryId,
+      workId: context.workId,
+      bookId: context.bookId,
+      result: unavailable ? 'providers_unavailable' : 'no_reliable_improvements',
+      rejectedReasons: plan.rejectedReasons,
+    });
+    return {
+      ...emptyResult,
+      status: unavailable ? 'unavailable' : 'no_improvements',
+    };
+  }
+
+  const rpcClient = admin as unknown as {
+    rpc: (
+      name: string,
+      args: Record<string, unknown>
+    ) => Promise<{ data: unknown; error: { message?: string } | null }>;
+  };
+  const { data, error } = await rpcClient.rpc('apply_library_metadata_enrichment', {
+    p_user_id: user.id,
+    p_entry_id: context.entryId,
+    p_expected_book_id: context.bookId,
+    p_expected_work_id: context.workId,
+    p_subtitle: plan.fields.subtitle ?? null,
+    p_description: plan.fields.description ?? null,
+    p_publisher: plan.fields.publisher ?? null,
+    p_publication_year: plan.fields.publication_year ?? null,
+    p_language: plan.fields.language ?? null,
+    p_cover_url: plan.fields.cover_url ?? null,
+    p_cover_storage_path: mirroredCoverStoragePath,
+    p_field_evidence: plan.fieldEvidence,
+    p_genres: plan.genres.map((genre) => ({
+      name: genre.name,
+      normalizedName: genre.normalizedName,
+      ...genre.evidence,
+    })),
+  });
+
+  if (error) {
+    if (mirroredCoverStoragePath) {
+      await admin.storage.from('book-covers').remove([mirroredCoverStoragePath]);
+    }
+    console.warn('[MetadataEnrichment]', {
+      entryId,
+      workId: context.workId,
+      bookId: context.bookId,
+      result: 'persistence_failed',
+    });
+    return { ...emptyResult, status: 'error', error: 'Metadata could not be saved.' };
+  }
+
+  const persisted = (data || {}) as {
+    changedFields?: EnrichmentFieldName[];
+    genresAdded?: number;
+  };
+  const changedFields = Array.isArray(persisted.changedFields) ? persisted.changedFields : [];
+  const genresAdded = Number(persisted.genresAdded || 0);
+  if (mirroredCoverStoragePath && !changedFields.includes('cover_url')) {
+    await admin.storage.from('book-covers').remove([mirroredCoverStoragePath]);
+  }
+  if (changedFields.length === 0 && genresAdded === 0) {
+    return { ...emptyResult, status: 'no_improvements' };
+  }
+
+  console.info('[MetadataEnrichment]', {
+    entryId,
+    workId: context.workId,
+    bookId: context.bookId,
+    result: 'updated',
+    changedFields,
+    genresAdded,
+  });
+  revalidatePath('/library');
+  revalidatePath(`/library/${entryId}`);
+  return { success: true, status: 'updated', changedFields, genresAdded };
 }
 
 export async function repairExistingMissingCoversAction(): Promise<{ success: boolean; repairedCount: number; error?: string }> {

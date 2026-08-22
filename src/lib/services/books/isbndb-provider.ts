@@ -6,6 +6,7 @@
 
 import { normalizeIsbn } from './isbn';
 import type { BookCandidate, BookMetadataProvider } from './types';
+import { ProviderUnavailableError, type ProviderLookupOptions } from './provider-status';
 
 export class IsbnDbProvider implements BookMetadataProvider {
   id = 'isbndb' as const;
@@ -14,7 +15,10 @@ export class IsbnDbProvider implements BookMetadataProvider {
     return !!process.env.ISBNDB_API_KEY;
   }
 
-  async lookupByIsbn(isbn13: string): Promise<BookCandidate[]> {
+  async lookupByIsbn(
+    isbn13: string,
+    options: ProviderLookupOptions = {}
+  ): Promise<BookCandidate[]> {
     if (!this.enabled) {
       return [];
     }
@@ -35,6 +39,12 @@ export class IsbnDbProvider implements BookMetadataProvider {
       if (!response.ok) {
         if (response.status === 404) return [];
         console.warn(`[IsbnDb] HTTP ${response.status} looking up ISBN ${isbn13}`);
+        if (options.throwOnUnavailable) {
+          throw new ProviderUnavailableError(
+            'isbndb',
+            response.status === 429 ? 'rate_limited' : 'http_error'
+          );
+        }
         return [];
       }
 
@@ -65,10 +75,20 @@ export class IsbnDbProvider implements BookMetadataProvider {
           confidence: 'high',
           matchType: 'exact_isbn',
           matchReasons: ['Exact ISBN match in ISBNdb commercial database'],
+          subjects: Array.isArray(book.subjects)
+            ? book.subjects.map(String).map((subject: string) => subject.trim()).filter(Boolean)
+            : [],
         },
       ];
     } catch (err) {
       console.warn('[IsbnDb] Exception during lookup:', err);
+      if (options.throwOnUnavailable) {
+        if (err instanceof ProviderUnavailableError) throw err;
+        throw new ProviderUnavailableError(
+          'isbndb',
+          err instanceof Error && err.name === 'TimeoutError' ? 'timeout' : 'network'
+        );
+      }
       return [];
     }
   }
@@ -77,7 +97,7 @@ export class IsbnDbProvider implements BookMetadataProvider {
     title: string;
     author?: string | null;
     language?: string | null;
-  }): Promise<BookCandidate[]> {
+  }, options: ProviderLookupOptions = {}): Promise<BookCandidate[]> {
     if (!this.enabled || !input.title.trim()) return [];
 
     const apiKey = process.env.ISBNDB_API_KEY;
@@ -92,7 +112,15 @@ export class IsbnDbProvider implements BookMetadataProvider {
         signal: AbortSignal.timeout(5000),
       });
 
-      if (!response.ok) return [];
+      if (!response.ok) {
+        if (options.throwOnUnavailable) {
+          throw new ProviderUnavailableError(
+            'isbndb',
+            response.status === 429 ? 'rate_limited' : 'http_error'
+          );
+        }
+        return [];
+      }
 
       const data = await response.json();
       const books = Array.isArray(data.books) ? data.books : [];
@@ -120,10 +148,20 @@ export class IsbnDbProvider implements BookMetadataProvider {
           confidence: 'medium',
           matchType: 'probable_edition',
           matchReasons: ['Matched via ISBNdb search'],
+          subjects: Array.isArray(book.subjects)
+            ? book.subjects.map(String).map((subject: string) => subject.trim()).filter(Boolean)
+            : [],
         };
       });
     } catch (err) {
       console.warn('[IsbnDb] Exception during search:', err);
+      if (options.throwOnUnavailable) {
+        if (err instanceof ProviderUnavailableError) throw err;
+        throw new ProviderUnavailableError(
+          'isbndb',
+          err instanceof Error && err.name === 'TimeoutError' ? 'timeout' : 'network'
+        );
+      }
       return [];
     }
   }

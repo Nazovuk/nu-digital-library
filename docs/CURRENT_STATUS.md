@@ -1,10 +1,22 @@
 # CURRENT STATUS — NU Digital Library
 
 **Last Updated**: 2026-08-22
-**Current Phase**: V1.2C — Smart Search & Discovery release qualification
+**Current Phase**: V1.2D — Canonical Metadata Enrichment release qualification
 **Production Deployment**: Live on Vercel (`https://nu-digital-library.vercel.app`)  
-**Production Includes**: V1.2A and V1.2B; V1.2C remains local until CI and deployment gates complete
+**Production Includes**: V1.2A, V1.2B and V1.2C; V1.2D remains local until CI and deployment gates complete
 **Canonical Local Checkout**: `/Users/nazov1907/Developer/NU Digital Library`
+
+---
+
+## 2026-08-22 V1.2D Canonical Metadata Enrichment & Genre Intelligence
+
+- Replaced the previous `enrichBookMetadataAction` no-op success stub and candidate-selection modal with one explicit owner action under Book Detail's existing metadata disclosure. The action now reports `updated`, `no_improvements`, `unavailable`, or `error`; success is true only after an actual persisted field or Genre change.
+- Reused only approved providers: Google Books, Open Library, and optional configured ISBNdb. Requests run concurrently, provider outages/rate limits are distinct from valid empty results, Open Library retrying remains bounded, and no provider payload, HTTP detail, RPC name, credential, or provenance diagnostic is exposed in the UI.
+- Added field-aware merge rules. Work identity must match title and author; subtitle/real description may fill missing or known-synthetic values; publisher/year/language/cover require the exact canonical ISBN edition. Title, authors, physical ISBN, Work, preferred edition, valid/user cover, personal Categories, Rating, Notes, Quotes, lifecycle, and sharing are protected.
+- Added deterministic provider-subject mapping into a compact controlled Genre vocabulary. Genres remain global Work metadata, Categories remain private entry organization, noisy/general subjects are ignored, duplicate assignments are idempotent, and V1.2C automatically receives new Genres through its existing Work/Genre query path. No AI, scraping, background crawl, bulk production enrichment, generated description, or fabricated Genre is used.
+- Added private append-only `metadata_enrichment_evidence` plus one service-role-only atomic persistence RPC. The evidence table has RLS enabled, denies update/delete/truncate even to service role, and has no anon/authenticated privileges; public fixed-shape queries continue to expose approved canonical metadata/Genres while excluding evidence and all private personal fields.
+- Local qualification passes 19 focused regression files / 191 tests, a clean full migration reset, 31/31 V1.2D pgTAP assertions, and database lint with no findings. The final `verify:local` gate passes with lint 0 errors / 24 retained warnings, TypeScript PASS, 82 deterministic Vitest files / 546 tests PASS, and production build PASS. Its first attempt stopped at lint only because local Supabase generated a temporary `.temp/start-secrets` bundle; stopping the isolated stack removed that bundle and the unchanged gate passed on the single failure-specific retry.
+- Linked migration `20260822150044_v1_2d_metadata_enrichment.sql` was applied once; local/remote history matches and linked DB lint has no findings. Post-migration read-only production aggregates remain exactly 29 entries (7 Read / 2 Reading / 19 Want to Read / 1 To Buy), 29 preferred editions, 0 Categories/assignments, 0 Rating/Note/Quote rows, 0 Genres/Work-Genre assignments, and 0 enrichment-evidence rows. Preferred-edition metadata gaps and source counts are unchanged from the pre-migration snapshot; no book was enriched for verification.
 
 ---
 

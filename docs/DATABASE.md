@@ -87,6 +87,14 @@ Canonical discovery metadata managed by trusted system/service paths. V1.2A expo
 
 Genres attach to Work identity so every edition of that Work shares the same classification. No unrestricted end-user genre editing exists in V1.2A.
 
+#### V1.2D canonical enrichment provenance
+
+`metadata_enrichment_evidence` is a private append-only audit table for accepted canonical changes. Each row records the Work, optional edition, changed field, canonical value, provider and provider record, source URL/value, confidence, mapping strategy, and timestamp. It has RLS enabled, no ordinary-client policy, no `anon` or `authenticated` privilege, and no service-role update/delete/truncate privilege; service role may only select/insert.
+
+`apply_library_metadata_enrichment(...)` is the only V1.2D persistence boundary. The service-role-only `SECURITY DEFINER` function locks and verifies the caller-supplied owned entry plus expected Work/preferred edition, fills only allowed missing/weak fields, attaches controlled Genres to the Work, and writes evidence in the same transaction. It never accepts title, author, ISBN, preferred-edition, Category, Rating, annotation, lifecycle, or sharing inputs. No-op calls create no evidence.
+
+Edition fields (`publisher`, `publication_year`, `language`, and cover) reach this function only after exact canonical ISBN equivalence. Subtitle and genuine description require exact Work title/author identity. Cover updates additionally require a non-protected current cover and a validated, mirrored `book-covers` Storage URL.
+
 ### 2.7 `user_library_entries`
 Maps a user to a Work and selected/preferred edition in their personal collection with lifecycle dates and sharing state.
 - `id` (UUID, Primary Key, Default: `gen_random_uuid()`)
@@ -197,3 +205,7 @@ Tokenized public sharing records.
 ### Global Metadata (`works`, `books`, `authors`, `genres`, `work_genres`, system summaries/recommendations)
 - **SELECT**: `true` (Publicly readable by authenticated and anon users).
 - **INSERT/UPDATE/DELETE**: Restricted to Service Role (API backend).
+
+### `metadata_enrichment_evidence`
+- **SELECT/INSERT/UPDATE/DELETE**: no `anon` or `authenticated` privilege and no client policy. Audit access is service-only.
+- It is deliberately absent from public-library and public-book RPC return shapes. Provider provenance cannot leak through shared surfaces.

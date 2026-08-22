@@ -349,6 +349,9 @@ export function normalizeGoogleBook(item: Record<string, unknown>, searchIsbn?: 
 
   const publisher = typeof volumeInfo.publisher === 'string' ? volumeInfo.publisher.trim() : null;
   const language = typeof volumeInfo.language === 'string' ? volumeInfo.language.toLowerCase() : null;
+  const subjects = Array.isArray(volumeInfo.categories)
+    ? volumeInfo.categories.map(String).map((subject) => subject.trim()).filter(Boolean)
+    : [];
 
   const matchReasons: string[] = ['Source: Google Books API'];
   let confidence: BookCandidateConfidence = 'medium';
@@ -396,6 +399,7 @@ export function normalizeGoogleBook(item: Record<string, unknown>, searchIsbn?: 
       confidence: 'low',
       matchType: 'work_level',
       matchReasons,
+      subjects,
     };
   }
 
@@ -418,6 +422,7 @@ export function normalizeGoogleBook(item: Record<string, unknown>, searchIsbn?: 
     confidence,
     matchType,
     matchReasons,
+    subjects,
   };
 }
 
@@ -459,6 +464,9 @@ export function normalizeOpenLibraryBook(doc: Record<string, unknown>, searchIsb
 
   const publisher = Array.isArray(doc.publisher) && doc.publisher.length > 0 ? String(doc.publisher[0]).trim() : null;
   const language = Array.isArray(doc.language) && doc.language.length > 0 ? String(doc.language[0]).toLowerCase() : null;
+  const subjects = Array.isArray(doc.subject)
+    ? doc.subject.map(String).map((subject) => subject.trim()).filter(Boolean)
+    : [];
 
   const matchReasons: string[] = ['Source: Open Library Catalog'];
   let confidence: BookCandidateConfidence = 'medium';
@@ -518,6 +526,7 @@ export function normalizeOpenLibraryBook(doc: Record<string, unknown>, searchIsb
       confidence: 'low',
       matchType: 'work_level',
       matchReasons,
+      subjects,
     };
   }
 
@@ -540,6 +549,7 @@ export function normalizeOpenLibraryBook(doc: Record<string, unknown>, searchIsb
     confidence,
     matchType,
     matchReasons,
+    subjects,
   };
 }
 

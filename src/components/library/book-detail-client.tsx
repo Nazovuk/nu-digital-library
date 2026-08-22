@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { ArrowLeft, Calendar, Check, Loader2, Share2, Trash2 } from 'lucide-react';
 import {
+  enrichBookMetadataAction,
   removeLibraryEntry,
   toggleBookShareAction,
   updateEntryReadDate,
@@ -16,7 +17,6 @@ import {
   BookInformation,
   MetadataDisclosure,
 } from '@/components/library/book-detail-sections';
-import { EnrichMetadataModal } from '@/components/library/enrich-metadata-modal';
 import { ShareModal } from '@/components/library/share-modal';
 import { BookCategoriesControl } from '@/components/library/book-categories-control';
 import { PersonalAnnotationsSection, PersonalRatingControl } from '@/components/library/personal-book-section';
@@ -29,6 +29,7 @@ import { normalizeBookTitle } from '@/lib/utils/title-normalization';
 import type { LibraryCategoryWithCount, LibraryEntryWithBook, PersonalBookLayer } from '@/lib/queries/library';
 import type { Dictionary } from '@/lib/utils/i18n';
 import type { Database } from '@/types/database';
+import type { EnrichmentFieldName } from '@/lib/services/books/metadata-enrichment';
 
 type BookStatus = Database['public']['Enums']['book_status'];
 
@@ -214,12 +215,12 @@ export function BookDetailClient({
   const [updatingStartDate, setUpdatingStartDate] = useState(false);
   const [updatingReadDate, setUpdatingReadDate] = useState(false);
   const [showRemoveConfirm, setShowRemoveConfirm] = useState(false);
-  const [showEnrichModal, setShowEnrichModal] = useState(false);
+  const [enriching, setEnriching] = useState(false);
   const [showShareModal, setShowShareModal] = useState(false);
   const [isBookShared, setIsBookShared] = useState(entry.is_shared);
   const [shareData, setShareData] = useState({ title: '', text: '', url: '' });
   const [removing, setRemoving] = useState(false);
-  const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  const [message, setMessage] = useState<{ type: 'success' | 'error' | 'info'; text: string } | null>(null);
 
   const formattedLanguage = formatLanguageName(book.language, isTurkish);
   const hasCoreMetadata = !!(book.primary_isbn && book.publisher && book.language);
@@ -331,6 +332,54 @@ export function BookDetailClient({
     }
   };
 
+  const handleEnrichMetadata = async () => {
+    if (enriching) return;
+    setEnriching(true);
+    setMessage(null);
+    try {
+      const result = await enrichBookMetadataAction(entry.id);
+
+      if (result.status === 'updated') {
+        const labels: Record<EnrichmentFieldName, string> = {
+          subtitle: dict.bookDetail.subtitleLabel,
+          description: dict.bookDetail.descriptionLabel,
+          publisher: dict.bookDetail.publisherLabel,
+          publication_year: dict.bookDetail.publicationYearLabel,
+          language: dict.bookDetail.languageLabel,
+          cover_url: dict.bookDetail.coverLabel,
+        };
+        const changes = result.changedFields.map((field) => labels[field]);
+        if (result.genresAdded > 0) {
+          changes.push(
+            dict.bookDetail.genreCountLabel.replace('{count}', String(result.genresAdded))
+          );
+        }
+        setMessage({
+          type: 'success',
+          text: dict.bookDetail.enrichUpdated.replace('{fields}', changes.join(', ')),
+        });
+        router.refresh();
+        return;
+      }
+
+      if (result.status === 'no_improvements') {
+        setMessage({ type: 'info', text: dict.bookDetail.enrichNoImprovements });
+        return;
+      }
+
+      if (result.status === 'unavailable') {
+        setMessage({ type: 'error', text: dict.bookDetail.enrichUnavailable });
+        return;
+      }
+
+      setMessage({ type: 'error', text: dict.bookDetail.enrichError });
+    } catch {
+      setMessage({ type: 'error', text: dict.bookDetail.enrichError });
+    } finally {
+      setEnriching(false);
+    }
+  };
+
   return (
     <div className="min-w-0 space-y-10" data-testid="book-detail-page" data-status={status}>
       <nav aria-label={dict.bookDetail.backToLibrary}>
@@ -346,9 +395,12 @@ export function BookDetailClient({
       {message && (
         <div
           role={message.type === 'error' ? 'alert' : 'status'}
+          aria-live={message.type === 'error' ? 'assertive' : 'polite'}
           className={`rounded-control border p-4 text-sm font-medium ${
             message.type === 'success'
               ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300'
+              : message.type === 'info'
+                ? 'border-line bg-surface text-content-secondary'
               : 'border-rose-500/30 bg-rose-500/10 text-rose-300'
           }`}
         >
@@ -413,7 +465,9 @@ export function BookDetailClient({
             dict={dict}
             metadataButtonLabel={metadataButtonLabel}
             metadataComplete={!!book.cover_url && hasCoreMetadata}
-            onEnrich={() => setShowEnrichModal(true)}
+            enriching={enriching}
+            checkingLabel={dict.bookDetail.enrichChecking}
+            onEnrich={handleEnrichMetadata}
           />
 
           <PersonalAnnotationsSection entryId={entry.id} initialLayer={personalLayer} dict={dict} />
@@ -457,17 +511,6 @@ export function BookDetailClient({
           </section>
         </div>
       </div>
-
-      <EnrichMetadataModal
-        isOpen={showEnrichModal}
-        onClose={() => setShowEnrichModal(false)}
-        entryId={entry.id}
-        dict={dict}
-        onSuccess={() => {
-          setMessage({ type: 'success', text: dict.bookDetail.enrichSuccess });
-          router.refresh();
-        }}
-      />
 
       <ShareModal
         isOpen={showShareModal}

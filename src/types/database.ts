@@ -380,6 +380,66 @@ export type Database = {
           },
         ]
       }
+      metadata_enrichment_evidence: {
+        Row: {
+          book_id: string | null
+          canonical_value: string
+          confidence: string
+          created_at: string
+          field_name: string
+          id: string
+          mapping_strategy: string | null
+          provider_record_id: string
+          source_provider: string
+          source_url: string | null
+          source_value: string | null
+          work_id: string
+        }
+        Insert: {
+          book_id?: string | null
+          canonical_value: string
+          confidence: string
+          created_at?: string
+          field_name: string
+          id?: string
+          mapping_strategy?: string | null
+          provider_record_id: string
+          source_provider: string
+          source_url?: string | null
+          source_value?: string | null
+          work_id: string
+        }
+        Update: {
+          book_id?: string | null
+          canonical_value?: string
+          confidence?: string
+          created_at?: string
+          field_name?: string
+          id?: string
+          mapping_strategy?: string | null
+          provider_record_id?: string
+          source_provider?: string
+          source_url?: string | null
+          source_value?: string | null
+          work_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "metadata_enrichment_evidence_book_id_fkey"
+            columns: ["book_id"]
+            isOneToOne: false
+            referencedRelation: "books"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "metadata_enrichment_evidence_work_id_fkey"
+            columns: ["work_id"]
+            isOneToOne: false
+            referencedRelation: "works"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       potential_work_duplicates: {
         Row: {
           confidence_score: number
@@ -1165,6 +1225,24 @@ export type Database = {
           p_title: string
         }
         Returns: string
+      }
+      apply_library_metadata_enrichment: {
+        Args: {
+          p_cover_storage_path?: string
+          p_cover_url?: string
+          p_description?: string
+          p_entry_id: string
+          p_expected_book_id: string
+          p_expected_work_id: string
+          p_field_evidence?: Json
+          p_genres?: Json
+          p_language?: string
+          p_publication_year?: number
+          p_publisher?: string
+          p_subtitle?: string
+          p_user_id: string
+        }
+        Returns: Json
       }
       classify_library_candidate: { Args: { p_candidate: Json }; Returns: Json }
       clean_isbn: { Args: { p_isbn: string }; Returns: string }

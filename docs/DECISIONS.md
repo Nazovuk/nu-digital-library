@@ -269,3 +269,18 @@
   5. Keep public search on sanitized public rows and canonical Genres only. Do not accept or expose Rating, Categories, Notes, or Quotes through public discovery.
   6. Propagate data-query failures to the existing safe route error boundary; never translate a failed query into an empty collection.
 - **Consequences**: Refresh and browser navigation reproduce one deterministic result, counts/cards cannot diverge through client re-filtering, Book Cards remain uncluttered, and no AI/provider call, external search service, schema migration, or annotation-content exposure is introduced.
+
+---
+
+## ADR-028: Evidence-Gated Canonical Metadata Enrichment
+
+- **Status**: Decided & Implemented in V1.2D
+- **Context**: The prior Book Detail enrichment action returned success without a canonical mutation. Canonical Genres existed but lacked a safe provider-evidence population path. Reusing ingestion replacement semantics would risk changing a user's physical edition, while generic provider-field spreading could degrade stronger metadata.
+- **Decision**:
+  1. Make enrichment an explicit owner-triggered post-ingestion action. Verify entry ownership and current Work/preferred-edition identity before provider lookup and again inside one locked service-role-only transaction.
+  2. Query only Google Books, Open Library, and optional configured ISBNdb concurrently. Treat provider unavailability separately from a valid no-improvement result and keep retries bounded.
+  3. Use field-specific merge rules: exact Work title/author identity for subtitle and genuine description; exact canonical ISBN equivalence for publisher, year, language, and cover. Never accept title, author, ISBN, Work, preferred-edition, or personal-field changes.
+  4. Preserve any valid or user-backed cover. Mirror an accepted provider cover through the existing SSRF/MIME/size-validated Storage path before persistence.
+  5. Map provider subjects deterministically into a small controlled Genre vocabulary. Attach Genres to Work, never create Categories, ignore noisy subjects, and use no AI.
+  6. Persist accepted field/Genre evidence in private append-only `metadata_enrichment_evidence`. Keep it outside all public RPC payloads; expose only concise user-facing outcomes.
+- **Consequences**: Enrichment can genuinely improve missing metadata without re-resolving the book. Exact ISBN and preferred edition remain immutable in this path, Genre discovery improves automatically through existing Work mappings, provider failures cannot masquerade as success, and audit provenance stays service-private.

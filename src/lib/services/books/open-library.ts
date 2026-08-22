@@ -6,6 +6,7 @@
 import { normalizeOpenLibraryBook } from './normalization';
 import { normalizeIsbn } from './isbn';
 import type { BookCandidate } from './types';
+import { ProviderUnavailableError, type ProviderLookupOptions } from './provider-status';
 
 // Simple in-memory LRU cache for search results (expires after 10 minutes)
 const CACHE_TTL_MS = 10 * 60 * 1000;
@@ -21,7 +22,11 @@ function pruneCache() {
   }
 }
 
-async function fetchOpenLibrary(url: string, retries = 1): Promise<Record<string, unknown> | null> {
+async function fetchOpenLibrary(
+  url: string,
+  retries = 1,
+  options: ProviderLookupOptions = {}
+): Promise<Record<string, unknown> | null> {
   const contactEmail = process.env.OPEN_LIBRARY_CONTACT_EMAIL || 'contact@nudigitallibrary.com';
   const userAgent = `NU-Digital-Library/1.0 (${contactEmail})`;
 
@@ -42,11 +47,18 @@ async function fetchOpenLibrary(url: string, retries = 1): Promise<Record<string
       if (!res.ok) {
         console.warn(`[OpenLibrary] API request returned status ${res.status}`);
         if (res.status >= 500 && attempt < retries) continue;
+        if (options.throwOnUnavailable) {
+          throw new ProviderUnavailableError(
+            'open_library',
+            res.status === 429 ? 'rate_limited' : 'http_error'
+          );
+        }
         return null;
       }
       return (await res.json()) as Record<string, unknown>;
     } catch (error: unknown) {
       clearTimeout(timeoutId);
+      if (error instanceof ProviderUnavailableError) throw error;
       const errName = error instanceof Error ? error.name : '';
       const errMsg = error instanceof Error ? error.message : String(error);
       if (attempt < retries) {
@@ -55,8 +67,14 @@ async function fetchOpenLibrary(url: string, retries = 1): Promise<Record<string
       }
       if (errName === 'AbortError') {
         console.warn('[OpenLibrary] API request timed out after 10000ms');
+        if (options.throwOnUnavailable) {
+          throw new ProviderUnavailableError('open_library', 'timeout');
+        }
       } else {
         console.warn('[OpenLibrary] API fetch error:', errMsg);
+        if (options.throwOnUnavailable) {
+          throw new ProviderUnavailableError('open_library', 'network');
+        }
       }
       return null;
     }
@@ -64,15 +82,18 @@ async function fetchOpenLibrary(url: string, retries = 1): Promise<Record<string
   return null;
 }
 
-export async function lookupByIsbnOpenLibrary(isbn: string): Promise<BookCandidate[]> {
+export async function lookupByIsbnOpenLibrary(
+  isbn: string,
+  options: ProviderLookupOptions = {}
+): Promise<BookCandidate[]> {
   const cacheKey = `isbn:${isbn}`;
   pruneCache();
 
-  if (memoryCache.has(cacheKey)) {
+  if (!options.throwOnUnavailable && memoryCache.has(cacheKey)) {
     return memoryCache.get(cacheKey)!.data;
   }
 
-  if (inFlightRequests.has(cacheKey)) {
+  if (!options.throwOnUnavailable && inFlightRequests.has(cacheKey)) {
     return inFlightRequests.get(cacheKey)!;
   }
 
@@ -81,10 +102,16 @@ export async function lookupByIsbnOpenLibrary(isbn: string): Promise<BookCandida
     const searchUrl = `https://openlibrary.org/search.json?isbn=${encodeURIComponent(isbn)}&limit=5`;
 
     // Concurrently fetch direct Books API and Search API to prevent sequential timeout cascades
-    const [bibData, searchData] = await Promise.all([
-      fetchOpenLibrary(bibUrl),
-      fetchOpenLibrary(searchUrl),
+    const [bibResult, searchResult] = await Promise.allSettled([
+      fetchOpenLibrary(bibUrl, 1, options),
+      fetchOpenLibrary(searchUrl, 1, options),
     ]);
+    if (bibResult.status === 'rejected' && searchResult.status === 'rejected') {
+      inFlightRequests.delete(cacheKey);
+      throw bibResult.reason;
+    }
+    const bibData = bibResult.status === 'fulfilled' ? bibResult.value : null;
+    const searchData = searchResult.status === 'fulfilled' ? searchResult.value : null;
 
     const candidates: BookCandidate[] = [];
 
@@ -117,6 +144,17 @@ export async function lookupByIsbnOpenLibrary(isbn: string): Promise<BookCandida
         }
 
         const normIsbn = normalizeIsbn(isbn);
+        const subjects = Array.isArray(item.subjects)
+          ? item.subjects
+              .map((subject: unknown) => {
+                if (typeof subject === 'string') return subject.trim();
+                if (subject && typeof subject === 'object' && 'name' in subject) {
+                  return String((subject as { name: unknown }).name).trim();
+                }
+                return '';
+              })
+              .filter(Boolean)
+          : [];
         candidates.push({
           provider: 'open_library',
           providerId: `ol-bib-${isbn}`,
@@ -136,6 +174,7 @@ export async function lookupByIsbnOpenLibrary(isbn: string): Promise<BookCandida
           confidence: 'high',
           matchType: 'exact_isbn',
           matchReasons: ['Source: Open Library Books API', 'Exact ISBN match in Open Library'],
+          subjects,
         });
       }
     }
@@ -150,26 +189,31 @@ export async function lookupByIsbnOpenLibrary(isbn: string): Promise<BookCandida
       }
     }
 
-    memoryCache.set(cacheKey, { timestamp: Date.now(), data: candidates });
+    if (!options.throwOnUnavailable) {
+      memoryCache.set(cacheKey, { timestamp: Date.now(), data: candidates });
+    }
     inFlightRequests.delete(cacheKey);
     return candidates;
   })();
 
-  inFlightRequests.set(cacheKey, fetchPromise);
+  if (!options.throwOnUnavailable) inFlightRequests.set(cacheKey, fetchPromise);
   return fetchPromise;
 }
 
-export async function searchOpenLibrary(query: string): Promise<BookCandidate[]> {
+export async function searchOpenLibrary(
+  query: string,
+  options: ProviderLookupOptions = {}
+): Promise<BookCandidate[]> {
   if (!query || query.trim().length < 2) return [];
 
   const cacheKey = `search:${query.trim().toLowerCase()}`;
   pruneCache();
 
-  if (memoryCache.has(cacheKey)) {
+  if (!options.throwOnUnavailable && memoryCache.has(cacheKey)) {
     return memoryCache.get(cacheKey)!.data;
   }
 
-  if (inFlightRequests.has(cacheKey)) {
+  if (!options.throwOnUnavailable && inFlightRequests.has(cacheKey)) {
     return inFlightRequests.get(cacheKey)!;
   }
 
@@ -177,7 +221,7 @@ export async function searchOpenLibrary(query: string): Promise<BookCandidate[]>
     const url = `https://openlibrary.org/search.json?q=${encodeURIComponent(
       query.trim()
     )}&limit=20`;
-    const data = await fetchOpenLibrary(url);
+    const data = await fetchOpenLibrary(url, 1, options);
 
     if (!data || !Array.isArray(data.docs) || data.docs.length === 0) {
       return [];
@@ -191,11 +235,13 @@ export async function searchOpenLibrary(query: string): Promise<BookCandidate[]>
       }
     }
 
-    memoryCache.set(cacheKey, { timestamp: Date.now(), data: candidates });
+    if (!options.throwOnUnavailable) {
+      memoryCache.set(cacheKey, { timestamp: Date.now(), data: candidates });
+    }
     inFlightRequests.delete(cacheKey);
     return candidates;
   })();
 
-  inFlightRequests.set(cacheKey, fetchPromise);
+  if (!options.throwOnUnavailable) inFlightRequests.set(cacheKey, fetchPromise);
   return fetchPromise;
 }

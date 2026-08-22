@@ -205,6 +205,8 @@ export interface Dictionary {
     publisherLabel: string;
     isbnLabel: string;
     languageLabel: string;
+    subtitleLabel: string;
+    coverLabel: string;
     descriptionLabel: string;
     removeButton: string;
     removeConfirmTitle: string;
@@ -224,12 +226,12 @@ export interface Dictionary {
     findMetadataButton: string;
     findMissingMetadataButton: string;
     improveMetadataButton: string;
-    findMetadataTitle: string;
-    findMetadataSubtitle: string;
-    enrichSuccess: string;
     enrichError: string;
-    noCandidatesFound: string;
-    applySelectedCandidate: string;
+    enrichChecking: string;
+    enrichUpdated: string;
+    enrichNoImprovements: string;
+    enrichUnavailable: string;
+    genreCountLabel: string;
   };
   personalBook: {
     title: string;
@@ -793,6 +795,8 @@ export const dictionaries: Record<Locale, Dictionary> = {
       publisherLabel: 'Publisher',
       isbnLabel: 'ISBN',
       languageLabel: 'Language',
+      subtitleLabel: 'Subtitle',
+      coverLabel: 'Cover',
       descriptionLabel: 'Description',
       removeButton: 'Remove from Library',
       removeConfirmTitle: 'Remove this book?',
@@ -812,12 +816,12 @@ export const dictionaries: Record<Locale, Dictionary> = {
       findMetadataButton: 'Find Cover & Metadata',
       findMissingMetadataButton: 'Find Missing Metadata',
       improveMetadataButton: 'Improve Metadata',
-      findMetadataTitle: 'Enrich Cover & Metadata',
-      findMetadataSubtitle: 'Search online catalogs to find missing covers, descriptions, and publication details.',
-      enrichSuccess: 'Book cover and metadata updated successfully.',
       enrichError: 'Failed to update book metadata.',
-      noCandidatesFound: 'No catalog matches found for this book. You can upload a cover manually.',
-      applySelectedCandidate: 'Apply This Metadata',
+      enrichChecking: 'Checking…',
+      enrichUpdated: 'Updated {fields}.',
+      enrichNoImprovements: 'No reliable metadata improvements were found.',
+      enrichUnavailable: 'Metadata services are temporarily unavailable. Please try again later.',
+      genreCountLabel: '{count} genre(s)',
     },
     personalBook: {
       title: 'Personal',
@@ -1379,6 +1383,8 @@ export const dictionaries: Record<Locale, Dictionary> = {
       publisherLabel: 'Yayınevi',
       isbnLabel: 'ISBN',
       languageLabel: 'Dil',
+      subtitleLabel: 'Alt Başlık',
+      coverLabel: 'Kapak',
       descriptionLabel: 'Açıklama',
       removeButton: 'Kütüphaneden Kaldır',
       removeConfirmTitle: 'Bu kitap kaldırılsın mı?',
@@ -1398,12 +1404,12 @@ export const dictionaries: Record<Locale, Dictionary> = {
       findMetadataButton: 'Kapak ve Bilgileri Bul',
       findMissingMetadataButton: 'Eksik Bilgileri Tamamla',
       improveMetadataButton: 'Bilgileri İyileştir',
-      findMetadataTitle: 'Kapak ve Bilgileri Tamamla',
-      findMetadataSubtitle: 'Eksik kapak, açıklama ve yayın bilgilerini bulmak için çevrim içi kataloglarda arayın.',
-      enrichSuccess: 'Kitap kapağı ve bilgileri başarıyla güncellendi.',
       enrichError: 'Kitap bilgileri güncellenemedi.',
-      noCandidatesFound: 'Bu kitap için katalog eşleşmesi bulunamadı. Kapağı manuel olarak yükleyebilirsiniz.',
-      applySelectedCandidate: 'Bu Bilgileri Uygula',
+      enrichChecking: 'Kontrol ediliyor…',
+      enrichUpdated: '{fields} güncellendi.',
+      enrichNoImprovements: 'Güvenilir bir bilgi iyileştirmesi bulunamadı.',
+      enrichUnavailable: 'Bilgi hizmetlerine şu anda ulaşılamıyor. Lütfen daha sonra tekrar deneyin.',
+      genreCountLabel: '{count} tür',
     },
     personalBook: {
       title: 'Kişisel',

@@ -1,7 +1,7 @@
 'use client';
 
 import * as React from 'react';
-import { BookOpen, ChevronDown, Sparkles } from 'lucide-react';
+import { BookOpen, ChevronDown, Loader2, Sparkles } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { bookStatusToneClass, type BookStatus } from '@/lib/ui/book-status';
@@ -130,6 +130,8 @@ interface MetadataDisclosureProps {
   dict: Dictionary;
   metadataButtonLabel: string;
   metadataComplete: boolean;
+  enriching: boolean;
+  checkingLabel: string;
   onEnrich: () => void;
 }
 
@@ -139,6 +141,8 @@ export function MetadataDisclosure({
   dict,
   metadataButtonLabel,
   metadataComplete,
+  enriching,
+  checkingLabel,
   onEnrich,
 }: MetadataDisclosureProps) {
   const [expanded, setExpanded] = React.useState(false);
@@ -199,11 +203,17 @@ export function MetadataDisclosure({
             type="button"
             variant={metadataComplete ? 'ghost' : 'outline'}
             onClick={onEnrich}
+            disabled={enriching}
+            aria-busy={enriching}
             className="w-full sm:w-auto"
             data-testid="find-metadata-button"
           >
-            <Sparkles className="h-4 w-4" aria-hidden="true" />
-            <span>{metadataButtonLabel}</span>
+            {enriching ? (
+              <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+            ) : (
+              <Sparkles className="h-4 w-4" aria-hidden="true" />
+            )}
+            <span>{enriching ? checkingLabel : metadataButtonLabel}</span>
           </Button>
         </div>
       )}
