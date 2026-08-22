@@ -159,7 +159,7 @@ export function LibraryClientView({
   };
 
   return (
-    <div className="space-y-6">
+    <div className={`space-y-6 ${isSelectionMode ? 'pb-24 sm:pb-0' : ''}`}>
       {/* Toast Notification */}
       {toastMessage && (
         <div
@@ -186,29 +186,48 @@ export function LibraryClientView({
         </div>
       )}
 
-      {/* Top Header Bar */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-slate-800/80 pb-6">
-        <div className="space-y-1">
-          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-white flex items-center gap-3">
-            <LibraryIcon className="w-7 h-7 text-amber-500 flex-shrink-0" />
-            <span>{dict.library.title}</span>
+      {/* Page identity */}
+      <div
+        className="flex items-start justify-between gap-3 border-b border-line pb-5 sm:items-center sm:pb-6"
+        data-testid="library-identity-row"
+      >
+        <div className="min-w-0 space-y-1">
+          <h1 className="flex items-center gap-2 text-2xl font-bold tracking-tight text-content sm:gap-3 sm:text-3xl">
+            <LibraryIcon className="h-6 w-6 flex-shrink-0 text-action sm:h-7 sm:w-7" aria-hidden="true" />
+            <span className="truncate">{dict.library.title}</span>
             {hasAnyBooks && (
-              <span className="text-xs font-normal text-slate-500 bg-slate-800/60 border border-slate-700/50 rounded-full px-2.5 py-0.5 ml-1 whitespace-nowrap">
-                {formatBookCount(counts.all, userLocale)}
+              <span className="inline-flex flex-shrink-0 items-center rounded-full border border-line bg-surface px-2 py-0.5 text-[11px] font-medium text-content-muted sm:px-2.5 sm:text-xs">
+                <span className="sm:hidden">{counts.all}</span>
+                <span className="hidden sm:inline">{formatBookCount(counts.all, userLocale)}</span>
               </span>
             )}
           </h1>
-          <p className="text-sm text-slate-400">{dict.library.subtitle}</p>
+          <p className="hidden text-sm text-content-muted sm:block">{dict.library.subtitle}</p>
         </div>
 
-        <div className="flex items-center gap-3">
+        <Link
+          href="/library/add"
+          className="inline-flex h-11 flex-shrink-0 items-center gap-2 rounded-control bg-action px-3 text-sm font-semibold text-action-foreground transition-colors hover:bg-action-hover sm:px-4"
+          data-testid="add-book-button"
+        >
+          <Plus className="h-4 w-4" aria-hidden="true" />
+          <span>{dict.library.addBookButton}</span>
+        </Link>
+      </div>
+
+      {/* Status navigation */}
+      {hasAnyBooks && (
+        <div className="flex min-w-0 items-center gap-3" data-testid="library-status-row">
+          <div className="min-w-0 flex-1">
+            <StatusFilter currentStatus={currentStatus} dict={dict} counts={counts} />
+          </div>
           {profileUsername && (
             <button
               type="button"
               onClick={() => {
                 if (!isPublic) {
                   setToastMessage({
-                    type: 'success', // Calm slate/info toast treatment
+                    type: 'success',
                     text: userLocale === 'tr'
                       ? 'Kütüphane paylaşımı kapalı. Tüm koleksiyonunuzu paylaşmak için Profil Ayarlarından kütüphanenizi herkese açık yapın.'
                       : 'Library sharing is off. Make your library public in Profile Settings to share the full collection.',
@@ -217,50 +236,42 @@ export function LibraryClientView({
                 }
                 setShowShareModal(true);
               }}
-              className="inline-flex items-center gap-2 px-3.5 py-2 text-xs font-semibold rounded-xl border bg-amber-500/10 hover:bg-amber-500/20 text-amber-400 border-amber-500/30 transition-all cursor-pointer shadow-sm"
+              className="inline-flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-control border border-line bg-surface text-content-secondary transition-colors hover:border-line-strong hover:bg-surface-elevated hover:text-content sm:w-auto sm:gap-2 sm:px-3"
               data-testid="share-library-button"
+              aria-label={dict.share.shareLibraryButton}
             >
-              <Share2 className="w-4 h-4" />
-              <span className="hidden sm:inline">{dict.share.shareLibraryButton}</span>
+              <Share2 className="h-4 w-4" aria-hidden="true" />
+              <span className="hidden text-xs font-semibold sm:inline">{dict.share.shareLibraryButton}</span>
             </button>
           )}
+        </div>
+      )}
 
-          {hasAnyBooks && (
+      {/* Utility toolbar */}
+      {hasAnyBooks && (
+        <div
+          className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-center"
+          data-testid="library-utility-toolbar"
+        >
+          <div className="min-w-0 flex-1">
+            <SearchBar currentQuery={currentQuery} dict={dict} />
+          </div>
+          <div className="flex min-w-0 items-center gap-3 sm:flex-shrink-0">
+            <SortSelect currentSort={currentSort || 'added_at'} dict={dict} />
             <button
               type="button"
               onClick={toggleSelectionMode}
-              className={`inline-flex items-center gap-2 px-3.5 py-2 text-xs font-semibold rounded-xl border transition-all cursor-pointer ${
+              aria-pressed={isSelectionMode}
+              className={`inline-flex h-11 flex-shrink-0 items-center gap-2 rounded-control border px-3 text-sm font-semibold transition-colors sm:px-4 ${
                 isSelectionMode
-                  ? 'bg-amber-500/20 text-amber-300 border-amber-500/50 ring-1 ring-amber-500/30'
-                  : 'bg-slate-900 hover:bg-slate-800 text-slate-300 border-slate-800 hover:text-white'
+                  ? 'border-action bg-action/10 text-action'
+                  : 'border-line bg-surface text-content-secondary hover:border-line-strong hover:bg-surface-elevated hover:text-content'
               }`}
               data-testid="toggle-selection-mode-button"
             >
-              <CheckSquare className="w-4 h-4 text-amber-400" />
-              <span>{isSelectionMode ? dict.library.cancelSelectionButton : dict.library.selectButton}</span>
+              <CheckSquare className="h-4 w-4" aria-hidden="true" />
+              <span>{dict.library.selectButton}</span>
             </button>
-          )}
-
-          <Link
-            href="/library/add"
-            className="inline-flex items-center gap-2 px-4 py-2.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold text-sm rounded-xl transition-all duration-150 shadow-md shadow-amber-500/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500"
-            data-testid="add-book-button"
-          >
-            <Plus className="w-4 h-4" />
-            <span>{dict.library.addBookButton}</span>
-          </Link>
-        </div>
-      </div>
-
-      {/* Filter and Search Controls */}
-      {hasAnyBooks && (
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <StatusFilter currentStatus={currentStatus} dict={dict} counts={counts} />
-          <div className="flex items-center gap-3 w-full md:w-auto">
-            <div className="flex-1 md:w-64">
-              <SearchBar currentQuery={currentQuery} dict={dict} />
-            </div>
-            <SortSelect currentSort={currentSort || 'added_at'} dict={dict} />
           </div>
         </div>
       )}
@@ -295,7 +306,7 @@ export function LibraryClientView({
         />
       ) : (
         <div
-          className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4 sm:gap-5 lg:gap-6"
+          className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-5 md:grid-cols-4 lg:grid-cols-5 lg:gap-6"
           data-testid="book-grid"
         >
           {displayedEntries.map((entry) => (
@@ -319,58 +330,66 @@ export function LibraryClientView({
         </div>
       )}
 
-      {/* Sticky Selection Toolbar (Active when Selection Mode is ON) */}
+      {/* Selection action bar */}
       {isSelectionMode && (
         <div
-          className="fixed bottom-4 left-4 right-4 max-w-xl mx-auto z-40 bg-slate-900/95 border border-slate-800 backdrop-blur-xl shadow-2xl rounded-2xl p-3.5 flex items-center justify-between gap-3 animate-in slide-in-from-bottom duration-200"
+          className="fixed inset-x-0 bottom-0 z-40 border-x border-t border-line bg-surface-elevated px-3 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-panel sm:sticky sm:bottom-4 sm:mx-auto sm:max-w-3xl sm:rounded-panel sm:border sm:p-3"
           data-testid="selection-toolbar"
         >
-          <div className="flex items-center gap-2">
-            <button
-              onClick={handleSelectAll}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-white text-xs font-medium rounded-lg border border-slate-700 transition-colors"
-              data-testid="select-all-button"
+          <div className="mx-auto flex min-w-0 max-w-3xl items-center justify-between gap-2">
+            <span
+              className="min-w-0 flex-1 truncate text-sm font-semibold text-content"
+              data-testid="selected-count-badge"
+              role="status"
+              aria-live="polite"
             >
-              {isAllSelected ? <Square className="w-3.5 h-3.5 text-amber-400" /> : <CheckSquare className="w-3.5 h-3.5 text-amber-400" />}
-              <span>{dict.library.selectAllButton}</span>
-            </button>
-            {selectedEntryIds.length > 0 && (
-              <button
-                onClick={handleClearSelection}
-                className="px-2.5 py-1.5 text-xs text-slate-400 hover:text-white transition-colors"
-                data-testid="clear-selection-button"
-              >
-                {dict.library.clearSelectionButton}
-              </button>
-            )}
-          </div>
-
-          <div className="flex items-center gap-3">
-            <span className="text-xs font-semibold text-amber-400 whitespace-nowrap" data-testid="selected-count-badge">
               {selectedEntryIds.length} {dict.library.selectedCount}
             </span>
 
             <button
-              disabled={selectedEntryIds.length === 0}
-              onClick={() => setIsConfirmingDelete(true)}
-              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-red-500 hover:bg-red-600 text-white text-xs font-bold rounded-xl transition-all shadow-md disabled:opacity-40 disabled:cursor-not-allowed"
-              data-testid="bulk-delete-button"
+              type="button"
+              onClick={handleSelectAll}
+              className="inline-flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-control border border-line bg-surface text-content-secondary transition-colors hover:bg-surface hover:text-content sm:w-auto sm:gap-2 sm:px-3"
+              data-testid="select-all-button"
+              aria-label={dict.library.selectAllButton}
             >
-              <Trash2 className="w-3.5 h-3.5" />
-              <span>{dict.library.bulkDeleteButton}</span>
+              {isAllSelected ? <Square className="h-4 w-4 text-action" aria-hidden="true" /> : <CheckSquare className="h-4 w-4 text-action" aria-hidden="true" />}
+              <span className="hidden text-xs font-semibold sm:inline">{dict.library.selectAllButton}</span>
             </button>
+            {selectedEntryIds.length > 0 && (
+              <button
+                type="button"
+                onClick={handleClearSelection}
+                className="inline-flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-control text-content-muted transition-colors hover:bg-surface hover:text-content sm:w-auto sm:px-3"
+                data-testid="clear-selection-button"
+                aria-label={dict.library.clearSelectionButton}
+              >
+                <X className="h-4 w-4 sm:hidden" aria-hidden="true" />
+                <span className="hidden text-xs font-semibold sm:inline">{dict.library.clearSelectionButton}</span>
+              </button>
+            )}
 
             <button
-              onClick={() => {
-                setIsSelectionMode(false);
-                setSelectedEntryIds([]);
-              }}
-              className="p-1.5 text-slate-400 hover:text-white rounded-lg transition-colors"
-              aria-label="Cancel selection mode"
+              type="button"
+              onClick={toggleSelectionMode}
+              className="inline-flex h-11 flex-shrink-0 items-center justify-center rounded-control px-2.5 text-xs font-semibold text-content-secondary transition-colors hover:bg-surface hover:text-content sm:px-3"
+              aria-label={dict.library.cancelSelectionButton}
               data-testid="cancel-selection-mode-button"
             >
-              <X className="w-4 h-4" />
+              {dict.library.cancelSelectionButton}
             </button>
+
+            {selectedEntryIds.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setIsConfirmingDelete(true)}
+                className="inline-flex h-11 flex-shrink-0 items-center gap-1.5 rounded-control bg-danger px-3 text-xs font-bold text-white transition-colors hover:bg-danger-hover"
+                data-testid="bulk-delete-button"
+              >
+                <Trash2 className="h-4 w-4" aria-hidden="true" />
+                <span>{dict.library.bulkDeleteButton}</span>
+              </button>
+            )}
           </div>
         </div>
       )}

@@ -64,7 +64,7 @@ export function SearchBar({ currentQuery, dict }: SearchBarProps) {
       data-testid="search-bar"
       role="search"
     >
-      <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-500 pointer-events-none" />
+      <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-content-muted" aria-hidden="true" />
       <input
         type="text"
         name="q"
@@ -75,18 +75,18 @@ export function SearchBar({ currentQuery, dict }: SearchBarProps) {
         autoCapitalize="none"
         autoCorrect="off"
         spellCheck={false}
-        className="w-full rounded-xl border border-slate-800 bg-slate-900/80 py-2.5 pl-10 pr-9 text-sm text-white placeholder-slate-500 transition-colors focus:border-amber-500/40 focus:outline-none focus:ring-2 focus:ring-amber-500/20"
+        className="h-11 w-full rounded-control border border-line bg-surface pl-10 pr-11 text-sm text-content placeholder:text-content-muted transition-colors hover:border-line-strong focus:border-focus focus:outline-none"
         data-testid="search-input"
       />
       {value.length > 0 && (
         <button
           type="button"
           onClick={handleClear}
-          className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-white rounded-lg transition-colors"
+          className="absolute right-0 top-0 inline-flex h-11 w-11 items-center justify-center rounded-control text-content-muted transition-colors hover:text-content"
           aria-label="Clear search query"
           data-testid="search-clear-button"
         >
-          <X className="w-3.5 h-3.5" />
+          <X className="h-4 w-4" aria-hidden="true" />
         </button>
       )}
     </form>

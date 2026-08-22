@@ -34,7 +34,11 @@ export function StatusFilter({ currentStatus, dict, counts }: StatusFilterProps)
   };
 
   return (
-    <div className="flex items-center gap-2 overflow-x-auto pb-2 scrollbar-none text-xs sm:text-sm font-medium" data-testid="status-filter">
+    <nav
+      className="flex items-center gap-2 overflow-x-auto overscroll-x-contain py-1 scrollbar-none"
+      data-testid="status-filter"
+      aria-label={dict.library.title}
+    >
       {STATUSES.map(({ key, dictKey }) => {
         const isActive = currentStatus === key;
         const count = counts
@@ -52,7 +56,8 @@ export function StatusFilter({ currentStatus, dict, counts }: StatusFilterProps)
             data-status={key ?? 'all'}
             data-count={count}
             aria-pressed={isActive}
-            className={`min-h-11 px-4 py-2 rounded-control border font-semibold transition-colors whitespace-nowrap cursor-pointer ${
+            aria-current={isActive ? 'page' : undefined}
+            className={`h-11 flex-shrink-0 whitespace-nowrap rounded-control border px-3 text-xs font-semibold transition-colors sm:px-4 sm:text-sm ${
               isActive
                 ? key === null
                   ? 'border-action bg-action text-action-foreground'
@@ -73,6 +78,6 @@ export function StatusFilter({ currentStatus, dict, counts }: StatusFilterProps)
           </button>
         );
       })}
-    </div>
+    </nav>
   );
 }

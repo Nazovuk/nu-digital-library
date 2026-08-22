@@ -8,6 +8,21 @@
 
 ---
 
+## 2026-08-22 V1.1A Batch 3 Library Browsing and Mobile Selection
+
+- Reorganized the authenticated Library into a page-identity row, compact horizontally scrollable status navigation, and a search-dominant utility toolbar that stacks safely at narrow mobile widths.
+- Moved Share Library out of the page-identity row, preserved every status/count/search/sort/share/Add Book path, and kept the existing four sort values unchanged.
+- Refined BookCard into a quieter cover-first semantic surface. Default visible identity is cover, title, author and centralized status tone; observability attributes used by the read-only harness remain intact.
+- Kept multi-select, Select All, Clear, Cancel and bulk-delete confirmation behavior. Bulk controls and card checkmarks are hidden by default; Delete appears only after selection, selected count is announced, and the mobile action bar honors the bottom safe area.
+- Distinguished a genuinely empty library from search/filter no-results; only the genuinely empty state offers Add Book.
+- Added 10 real-component regression tests for toolbar structure, status semantics, hidden bulk controls, selected count, card identity/status, empty-state distinction, narrow-layout classes, retained controls/sorts and forbidden visible metadata.
+- Product behavior, queries, database, Supabase schema, migrations, RLS, RPCs, auth, ingestion, lifecycle, sharing permissions and public-library behavior are unchanged.
+- Local gate: 71 Vitest files / 423 tests passed; TypeScript passed; lint passed with 0 errors and 36 pre-existing warnings; production build passed; `git diff --check` passed; Batch 1 mutation firewall passed 10/10.
+- Production read-only credentials were not configured. The harness returned exit `2` with `SKIPPED — required secret unavailable`; no production mutation test ran and no PASS is claimed.
+- Exact-SHA deployment, authenticated viewport and production health evidence are reported by the release run after the commit.
+
+---
+
 ## 2026-08-22 V1.1A Batch 2 Design Tokens, Shell and Accessibility
 
 - Added a semantic dark slate/amber token layer for surfaces, text, borders, actions, focus, spacing, radii, shadows and the four reading-status tones.
