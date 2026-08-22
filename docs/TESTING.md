@@ -44,8 +44,9 @@ NU Digital Library requires empirical runtime verification before any phase or f
 - **Critical Security Assertions**:
   - `profiles` RLS: Verified owner update policies and public read policies.
   - `avatars` Storage RLS: Owner bucket upload, update, select, and delete policies verified.
-  - `user_notes` RLS: User A cannot query user B's notes under any conditions.
-  - Public Share Token RLS: Share tokens load book catalog items but **never** return content from `user_notes`.
+  - `library_notes` / `library_quotes` RLS: User A cannot read or mutate User B's annotations; cross-owner entry insertion is rejected.
+  - Rating constraints/ownership: only `NULL` or 1–5 is accepted and other users cannot update the value.
+  - Public Share Token RLS: sanitized share functions load approved book fields but **never** return rating, annotations, or annotation identifiers.
 
 ### 3.4 End-to-End Testing (`Playwright`)
 - **Focus**: Critical user flows across mobile and desktop viewports (`375x667`, `1280x800`).

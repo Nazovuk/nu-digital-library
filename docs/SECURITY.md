@@ -15,7 +15,7 @@
 
 ## 2. Authentication & Ownership Boundaries
 - **Provider**: Supabase Auth (JWT-based session management).
-- **User Ownership**: All user library records (`user_library_entries`), custom books, and notes (`user_notes`) are strictly bound to `auth.uid()`.
+- **User Ownership**: Personal library records (`user_library_entries.rating`) and annotations (`library_notes`, `library_quotes`) are strictly bound to `auth.uid()`.
 - **Identity Isolation**: A user can never read, modify, or delete another user's library items unless explicitly exposed through an active public share token.
 
 ---
@@ -23,12 +23,13 @@
 ## 3. Row Level Security (RLS) Rules
 
 ### Critical Security Policies
-1. **`user_notes` Table Protection**:
+1. **Personal Annotation Table Protection**:
    - **`SELECT` / `INSERT` / `UPDATE` / `DELETE`**: Restricted exclusively to `auth.uid() = user_id`.
-   - **NO PUBLIC SELECT POLICY**: Under no circumstances shall an RLS policy allow public reads on `user_notes`, even when associated with a shared library token or public profile.
+   - **Owner consistency**: Composite `(entry_id, user_id)` foreign keys and RLS checks require Notes/Quotes to match the library-entry owner.
+   - **NO PUBLIC SELECT POLICY**: Under no circumstances shall public/profile visibility or a share token allow reads on `library_notes` or `library_quotes`.
 2. **`user_library_entries` Table Protection**:
-   - Owner access: `auth.uid() = user_id`.
-   - Public read access: Permitted ONLY IF the entry belongs to a profile where `is_public = true` OR matches an active token in `shared_links`.
+   - Direct table access: owner-only (`auth.uid() = user_id`), protecting the private `rating` column.
+   - Public read access: only through fixed-shape `get_public_library_entries` / `get_public_shared_entry` functions that omit rating and annotations.
 
 ---
 
@@ -51,10 +52,10 @@
 ## 6. Input Validation & Content Safety
 - **Validation Library**: All API endpoint payloads and server actions validated using `zod` schemas.
 - **Image Safety**: User cover uploads checked for valid MIME types (`image/jpeg`, `image/png`, `image/webp`), size limits (max 5MB), and sanitized filenames before storage in Supabase Storage buckets.
-- **XSS Prevention**: Markdown rendering for notes sanitized using `DOMPurify` / `rehype-sanitize`.
+- **XSS Prevention**: Notes and Quotes are rendered as React text nodes, not interpreted as HTML or Markdown.
 
 ---
 
 ## 7. Rate Limiting & Account Deletion
 - **Rate Limiting**: Applied to `/api/books/lookup`, `/api/books/cover-recognize`, and `/api/ai/*` endpoints via Vercel Edge Middleware / Redis rate limiters.
-- **Account Deletion**: Executing "Delete Account" triggers cascading deletion (`ON DELETE CASCADE`) across `profiles`, `user_library_entries`, `user_notes`, and `shared_links`.
+- **Account Deletion**: Executing "Delete Account" cascades across `profiles`, `user_library_entries`, `library_notes`, `library_quotes`, and sharing records without deleting canonical Works or editions.

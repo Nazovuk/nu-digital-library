@@ -293,6 +293,93 @@ export type Database = {
           },
         ]
       }
+      library_notes: {
+        Row: {
+          body: string
+          created_at: string
+          entry_id: string
+          id: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          body: string
+          created_at?: string
+          entry_id: string
+          id?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          body?: string
+          created_at?: string
+          entry_id?: string
+          id?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "fk_library_notes_owned_entry"
+            columns: ["entry_id", "user_id"]
+            isOneToOne: false
+            referencedRelation: "user_library_entries"
+            referencedColumns: ["id", "user_id"]
+          },
+          {
+            foreignKeyName: "library_notes_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      library_quotes: {
+        Row: {
+          created_at: string
+          entry_id: string
+          id: string
+          location: string | null
+          quote_text: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          entry_id: string
+          id?: string
+          location?: string | null
+          quote_text: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          entry_id?: string
+          id?: string
+          location?: string | null
+          quote_text?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "fk_library_quotes_owned_entry"
+            columns: ["entry_id", "user_id"]
+            isOneToOne: false
+            referencedRelation: "user_library_entries"
+            referencedColumns: ["id", "user_id"]
+          },
+          {
+            foreignKeyName: "library_quotes_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       potential_work_duplicates: {
         Row: {
           confidence_score: number
@@ -384,6 +471,7 @@ export type Database = {
           id: string
           is_shared: boolean
           preferred_edition_id: string | null
+          rating: number | null
           read_at: string | null
           share_token: string
           started_at: string | null
@@ -398,6 +486,7 @@ export type Database = {
           id?: string
           is_shared?: boolean
           preferred_edition_id?: string | null
+          rating?: number | null
           read_at?: string | null
           share_token?: string
           started_at?: string | null
@@ -412,6 +501,7 @@ export type Database = {
           id?: string
           is_shared?: boolean
           preferred_edition_id?: string | null
+          rating?: number | null
           read_at?: string | null
           share_token?: string
           started_at?: string | null
@@ -1078,6 +1168,54 @@ export type Database = {
       }
       classify_library_candidate: { Args: { p_candidate: Json }; Returns: Json }
       clean_isbn: { Args: { p_isbn: string }; Returns: string }
+      get_public_library_entries: {
+        Args: { p_user_id: string }
+        Returns: {
+          added_at: string
+          book_id: string
+          cover_url: string
+          description: string
+          id: string
+          is_shared: boolean
+          language: string
+          primary_isbn: string
+          publication_year: number
+          publisher: string
+          read_at: string
+          share_token: string
+          started_at: string
+          status: Database["public"]["Enums"]["book_status"]
+          subtitle: string
+          title: string
+          updated_at: string
+          user_id: string
+          work_id: string
+        }[]
+      }
+      get_public_shared_entry: {
+        Args: { p_token: string }
+        Returns: {
+          added_at: string
+          book_id: string
+          cover_url: string
+          description: string
+          id: string
+          is_shared: boolean
+          language: string
+          primary_isbn: string
+          publication_year: number
+          publisher: string
+          read_at: string
+          share_token: string
+          started_at: string
+          status: Database["public"]["Enums"]["book_status"]
+          subtitle: string
+          title: string
+          updated_at: string
+          user_id: string
+          work_id: string
+        }[]
+      }
       get_canonical_isbn13: { Args: { p_isbn: string }; Returns: string }
       isbn10_to_isbn13: { Args: { p_isbn10: string }; Returns: string }
       normalize_author_name: { Args: { p_text: string }; Returns: string }

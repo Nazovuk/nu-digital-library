@@ -19,13 +19,14 @@ import {
 import { EnrichMetadataModal } from '@/components/library/enrich-metadata-modal';
 import { ShareModal } from '@/components/library/share-modal';
 import { BookCategoriesControl } from '@/components/library/book-categories-control';
+import { PersonalAnnotationsSection, PersonalRatingControl } from '@/components/library/personal-book-section';
 import { StatusSelector } from '@/components/library/status-selector';
 import { Button } from '@/components/ui/button';
 import { isGenuineDescription } from '@/lib/services/books/normalization';
 import { bookStatusToneClass } from '@/lib/ui/book-status';
 import { formatLanguageName } from '@/lib/utils/language';
 import { normalizeBookTitle } from '@/lib/utils/title-normalization';
-import type { LibraryCategoryWithCount, LibraryEntryWithBook } from '@/lib/queries/library';
+import type { LibraryCategoryWithCount, LibraryEntryWithBook, PersonalBookLayer } from '@/lib/queries/library';
 import type { Dictionary } from '@/lib/utils/i18n';
 import type { Database } from '@/types/database';
 
@@ -36,6 +37,7 @@ interface BookDetailClientProps {
   dict: Dictionary;
   ownerDisplayName?: string;
   allCategories?: LibraryCategoryWithCount[];
+  personalLayer?: PersonalBookLayer;
 }
 
 interface LifecyclePanelProps {
@@ -187,7 +189,13 @@ function LifecyclePanel({
   );
 }
 
-export function BookDetailClient({ entry, dict, ownerDisplayName, allCategories = [] }: BookDetailClientProps) {
+export function BookDetailClient({
+  entry,
+  dict,
+  ownerDisplayName,
+  allCategories = [],
+  personalLayer = { rating: null, notes: [], quotes: [] },
+}: BookDetailClientProps) {
   const router = useRouter();
   const isTurkish = dict.library.title === 'Kütüphanem';
   const { book, authors } = entry;
@@ -382,6 +390,7 @@ export function BookDetailClient({ entry, dict, ownerDisplayName, allCategories 
               onCancelStartDate={() => setIsEditingStartDate(false)}
               onCancelReadDate={() => setIsEditingReadDate(false)}
             />
+            <PersonalRatingControl entryId={entry.id} initialRating={personalLayer.rating} dict={dict} />
             <BookCategoriesControl entryId={entry.id} categories={allCategories} assignedCategories={entry.categories || []} dict={dict} />
           </section>
 
@@ -406,6 +415,8 @@ export function BookDetailClient({ entry, dict, ownerDisplayName, allCategories 
             metadataComplete={!!book.cover_url && hasCoreMetadata}
             onEnrich={() => setShowEnrichModal(true)}
           />
+
+          <PersonalAnnotationsSection entryId={entry.id} initialLayer={personalLayer} dict={dict} />
 
           <section aria-labelledby="sharing-heading" className="space-y-4 border-t border-line pt-8" data-testid="sharing-section" data-shared={isBookShared ? 'true' : 'false'}>
             <h2 id="sharing-heading" className="text-lg font-semibold text-content sm:text-xl">

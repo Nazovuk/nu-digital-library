@@ -101,14 +101,14 @@ Phase 8: PWA, Hardening & Production Release
 ---
 
 ## Phase 7 — Personal Notes & Selective Sharing
-- **Objective**: Implement single private notes editor per book and tokenized public sharing controls for books, lists, and profiles.
+- **Objective**: Implement an owner-private personal book layer and tokenized public sharing controls for books, lists, and profiles.
 - **Deliverables**:
-  - Auto-saving private Markdown notes component on `/book/[id]`.
+  - Optional private 1–5 rating plus multiple plain-text Notes and Quotes on `/library/[id]`.
   - Share modal for generating public tokens.
   - `/share/[token]` public read-only views for books, lists, or profiles.
-  - Strict Note Shielding RLS verification (notes NEVER exposed in public shares).
+  - Strict personal-layer RLS and sanitized share functions (rating/notes/quotes NEVER exposed in public shares).
 - **Dependencies**: Phase 6 complete.
-- **Acceptance Criteria**: User can write private notes; public share links render clean shelves without personal notes.
+- **Acceptance Criteria**: User can set/clear a private rating and CRUD private Notes/Quotes; public share links render clean shelves without personal annotations.
 - **Explicit Non-Goals**: Gamification, habit tracking, public reviews.
 
 ---
@@ -160,6 +160,6 @@ Phase 8: PWA, Hardening & Production Release
 - **Localization**: Full English (`Collections`, `Add to Collection`, `Create Collection`) and Turkish (`Koleksiyonlar`, `Koleksiyona Ekle`, `Koleksiyon Oluştur`) dictionaries.
 
 ### 4. Non-Goals & Product Boundaries
-- Collections MUST NOT become social Goodreads shelves, public lists, ratings, reviews, reading goals, or habit progress tracking.
+- Collections MUST NOT become social Goodreads shelves, public lists, public/global ratings, reviews, reading goals, or habit progress tracking.
 
 > **Prioritization Note**: Implementation of Personal Book Collections and AI Summaries (Phase 5) requires explicit Product Owner approval before work commences. Neither feature is initiated in this emergency repair.

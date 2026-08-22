@@ -3,7 +3,7 @@ import { redirect, notFound } from 'next/navigation';
 import { createServerClient } from '@/lib/supabase/server';
 import { getDictionary } from '@/lib/utils/i18n';
 import { getAppLocale } from '@/lib/utils/locale-server';
-import { getLibraryEntryDetail, getUserLibraryCategories } from '@/lib/queries/library';
+import { getLibraryEntryDetail, getPersonalBookLayer, getUserLibraryCategories } from '@/lib/queries/library';
 import { BookDetailClient } from '@/components/library/book-detail-client';
 import { AppPageContainer } from '@/components/layout/app-page-container';
 
@@ -37,17 +37,31 @@ export default async function BookDetailPage({ params }: PageProps) {
     notFound();
   }
 
-  const { data: profile } = await supabase
-    .from('profiles')
-    .select('full_name, username')
-    .eq('id', user.id)
-    .maybeSingle();
+  const [personalLayer, profileResult] = await Promise.all([
+    getPersonalBookLayer(entry.id, user.id),
+    supabase
+      .from('profiles')
+      .select('full_name, username')
+      .eq('id', user.id)
+      .maybeSingle(),
+  ]);
 
+  if (!personalLayer) {
+    notFound();
+  }
+
+  const profile = profileResult.data;
   const ownerDisplayName = profile?.full_name || profile?.username || undefined;
 
   return (
     <AppPageContainer testId="book-detail-page">
-      <BookDetailClient entry={entry} dict={dict} ownerDisplayName={ownerDisplayName} allCategories={categories} />
+      <BookDetailClient
+        entry={entry}
+        dict={dict}
+        ownerDisplayName={ownerDisplayName}
+        allCategories={categories}
+        personalLayer={personalLayer}
+      />
     </AppPageContainer>
   );
 }

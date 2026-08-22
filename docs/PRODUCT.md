@@ -19,7 +19,7 @@ Optional supporting attribution: *by Nazov Ventures* (kept subtle and secondary 
 ## 3. Primary Value Proposition
 - **Near-Zero Manual Data Entry**: Multi-modal acquisition via barcode scan, cover camera scan, or auto-complete search instantly fetches all verified metadata.
 - **Visual-First Bookshelf**: Clean, uncluttered layout centered around book covers rather than dense textual tables or chart-heavy dashboards.
-- **Privacy & Simplicity**: Strictly single-user personal library model with optional, controlled link-sharing. Personal notes remain private by default and are completely omitted from public links.
+- **Privacy & Simplicity**: Strictly single-user personal library model with optional, controlled link-sharing. Personal ratings, notes, and quotes remain private and are completely omitted from public links.
 - **Intelligent Contextual Enrichment**: AI automatically categorizes, tags, summarizes (spoiler-free for fiction), and recommends related books with concise rationale.
 
 ---
@@ -43,9 +43,9 @@ Optional supporting attribution: *by Nazov Ventures* (kept subtle and secondary 
    - *Note*: Specification & database model updated in Phase 2; actual CRUD behavior implemented in Phase 3.
 7. **Visual Library View**: Grid/Bookshelf view supporting status filters (`All`, `Read`, `Reading`, `Want to Read`), category/author filters, and sorting (`Recently Added`, `Title`, `Author`, `Publication Year`).
 8. **Book Details & AI Summary**: Comprehensive metadata display with concise AI-generated summary (spoiler-free by default for fiction).
-9. **Optional Personal Notes**: A single optional Markdown/plain text personal notes area per book, strictly private by default.
+9. **Personal Book Layer**: An optional 1–5 rating plus zero or more plain-text notes and saved quotes per library entry, strictly owner-private.
 10. **AI Recommendations**: Similar-book recommendations with brief explanations of why each book was suggested, plus list of other works by the same author.
-11. **Controlled Sharing**: Tokenized public link generation for an individual book, a status list, or a full public profile. Personal notes are strictly excluded from shared payloads.
+11. **Controlled Sharing**: Tokenized public link generation for an individual book, a status list, or a full public profile. Personal ratings, notes, quotes, and their identifiers are strictly excluded from shared payloads.
 12. **Responsive Web & PWA**: Seamless operation across desktop and mobile devices with PWA installation support.
 13. **Internationalization**: System localization for English (`en`) and Turkish (`tr`).
 
@@ -55,7 +55,7 @@ Optional supporting attribution: *by Nazov Ventures* (kept subtle and secondary 
 - **NO Habit/Productivity Tracking**: No reading speed metrics, daily page counters, or reading time logs.
 - **NO Page Progress**: No "page 142 of 350" progress bars or percentage trackers.
 - **NO Reading Session Logs**: No calendar reading-session logs, reading start-date tracking, or finish-date workflows (simple historical `read_at` date timestamp only).
-- **NO Ratings or Reviews**: No 5-star ratings or public text reviews.
+- **NO Public Rating/Review System**: A private 1–5 owner rating is allowed; no global averages, public ratings, social reactions, or public text reviews.
 - **NO Reading Goals or Gamification**: No yearly goal badges, reading streaks, challenges, or points.
 - **NO Social Network Features**: No direct messaging, user follow graphs, activity feeds, comments, or public likes.
 - **NO Unnecessary Manual Form Fields**: Metadata must be retrieved automatically whenever possible.
@@ -79,7 +79,7 @@ Optional supporting attribution: *by Nazov Ventures* (kept subtle and secondary 
 | FR-09 | AI | Generate concise, spoiler-free book summary (fiction spoiler flag respected) | MVP |
 | FR-10 | AI | Generate 3-5 similar book recommendations with concise justification | MVP |
 | FR-11 | Library | Render visual grid view sorted/filtered by status, category, author, year, date added | MVP |
-| FR-12 | Notes | Provide private personal notes text area per user library item | MVP |
+| FR-12 | Personal Layer | Provide owner-private 1–5 rating, multiple notes, and multiple quotes per user library item | MVP |
 | FR-13 | Sharing | Generate read-only public share links for single books, lists, or profiles | MVP |
 | FR-14 | PWA | Support offline shell, install prompt, and responsive viewport sizing | MVP |
 | FR-15 | i18n | System localization for English and Turkish | MVP |
@@ -87,12 +87,12 @@ Optional supporting attribution: *by Nazov Ventures* (kept subtle and secondary 
 ---
 
 ## 7. Privacy Model
-- **Default State**: All user data, shelf lists, and personal notes are strictly private to the authenticated user account (`auth.uid()`).
+- **Default State**: All user data, shelf lists, personal ratings, notes, and quotes are strictly private to the authenticated user account (`auth.uid()`).
 - **Selective Sharing**: Users can explicitly generate public share tokens for:
   1. A single book entry.
   2. A status-filtered shelf view (e.g., "My Reading List").
   3. A full public library profile view.
-- **Note Shielding**: Personal notes are *never* exposed in public API endpoints, database views for public tokens, or shared UI views under any circumstance.
+- **Annotation Shielding**: Personal ratings, notes, quotes, and their internal identifiers are *never* exposed in public API endpoints, sanitized share functions, or shared UI views.
 
 ---
 

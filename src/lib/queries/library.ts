@@ -20,6 +20,27 @@ export type Genre = {
   normalized_name: string;
 };
 
+export type PersonalBookNote = {
+  id: string;
+  body: string;
+  created_at: string;
+  updated_at: string;
+};
+
+export type PersonalBookQuote = {
+  id: string;
+  quote_text: string;
+  location: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+export type PersonalBookLayer = {
+  rating: number | null;
+  notes: PersonalBookNote[];
+  quotes: PersonalBookQuote[];
+};
+
 export type LinkedEdition = {
   id: string;
   title: string;
@@ -92,6 +113,28 @@ interface RawEntryJoinRow {
     canonical_title: string;
     normalized_canonical_title: string;
   } | null;
+}
+
+interface PublicSafeEntryRow {
+  id: string;
+  user_id: string;
+  work_id: string;
+  status: BookStatus;
+  started_at: string | null;
+  read_at: string | null;
+  added_at: string;
+  updated_at: string;
+  share_token: string;
+  is_shared: boolean;
+  book_id: string;
+  title: string;
+  subtitle: string | null;
+  description: string | null;
+  cover_url: string | null;
+  publication_year: number | null;
+  language: string | null;
+  publisher: string | null;
+  primary_isbn: string | null;
 }
 
 interface RawCategoryLinkRow {
@@ -483,6 +526,128 @@ export async function getLibraryEntryDetail(
   };
 }
 
+export async function getPersonalBookLayer(
+  entryId: string,
+  userId: string
+): Promise<PersonalBookLayer | null> {
+  const supabase = await createServerClient();
+  const { data: entry, error: entryError } = await supabase
+    .from('user_library_entries')
+    .select('id, rating')
+    .eq('id', entryId)
+    .eq('user_id', userId)
+    .maybeSingle();
+
+  if (entryError) throw new Error(`Personal rating query failed (${entryError.code || 'unknown'})`);
+  if (!entry) return null;
+
+  const [notesResult, quotesResult] = await Promise.all([
+    supabase
+      .from('library_notes')
+      .select('id, body, created_at, updated_at')
+      .eq('entry_id', entry.id)
+      .eq('user_id', userId)
+      .order('created_at', { ascending: false }),
+    supabase
+      .from('library_quotes')
+      .select('id, quote_text, location, created_at, updated_at')
+      .eq('entry_id', entry.id)
+      .eq('user_id', userId)
+      .order('created_at', { ascending: false }),
+  ]);
+
+  if (notesResult.error) throw new Error(`Personal notes query failed (${notesResult.error.code || 'unknown'})`);
+  if (quotesResult.error) throw new Error(`Personal quotes query failed (${quotesResult.error.code || 'unknown'})`);
+
+  return {
+    rating: entry.rating,
+    notes: notesResult.data || [],
+    quotes: quotesResult.data || [],
+  };
+}
+
+function applyPublicLibraryParams(
+  entries: LibraryEntryWithBook[],
+  params: LibraryQueryParams
+): LibraryEntryWithBook[] {
+  let result = entries;
+  if (params.status) result = result.filter((entry) => entry.status === params.status);
+  result = applyLibraryOrganizationFilters(result, null, params.genreId);
+
+  if (params.search?.trim()) {
+    result = filterAndRankLibraryEntries(result, params.search, (entry) => ({
+      title: entry.book.title,
+      subtitle: entry.book.subtitle,
+      authors: entry.authors.map((author) => author.name),
+      publisher: entry.book.publisher,
+      isbn: entry.book.primary_isbn,
+      genres: entry.genres?.map((genre) => genre.name),
+    })).matches;
+  }
+
+  if (params.sort === 'title') {
+    result.sort((a, b) => a.book.title.localeCompare(b.book.title, 'tr-TR', { sensitivity: 'base', numeric: true }));
+  } else if (params.sort === 'author') {
+    result.sort((a, b) => (a.authors[0]?.name || '').localeCompare(b.authors[0]?.name || '', 'tr-TR', { sensitivity: 'base', numeric: true }));
+  } else if (params.sort === 'publication_year') {
+    result.sort((a, b) => (b.book.publication_year ?? -Infinity) - (a.book.publication_year ?? -Infinity));
+  }
+
+  return result;
+}
+
+async function hydratePublicSafeEntries(
+  supabase: ServerSupabaseClient,
+  rows: PublicSafeEntryRow[],
+  params: LibraryQueryParams = {}
+): Promise<LibraryEntryWithBook[]> {
+  if (rows.length === 0) return [];
+  const workIds = [...new Set(rows.map((row) => row.work_id))];
+  const { data: workAuthors, error: authorError } = await supabase
+    .from('work_authors')
+    .select('work_id, author_order, author:authors!inner(id, name)')
+    .in('work_id', workIds)
+    .order('author_order', { ascending: true });
+  if (authorError) throw new Error(`Public author query failed (${authorError.code || 'unknown'})`);
+
+  const authorMap = new Map<string, { id: string; name: string }[]>();
+  for (const row of (workAuthors || []) as unknown as RawWorkAuthorRow[]) {
+    const current = authorMap.get(row.work_id) || [];
+    current.push(row.author);
+    authorMap.set(row.work_id, current);
+  }
+
+  const { genreMap } = await loadEntryOrganization(supabase, [], workIds, false);
+  const entries = rows.map((row): LibraryEntryWithBook => ({
+    id: row.id,
+    work_id: row.work_id,
+    status: row.status,
+    started_at: row.started_at,
+    read_at: row.read_at,
+    added_at: row.added_at,
+    updated_at: row.updated_at,
+    share_token: row.share_token,
+    is_shared: row.is_shared,
+    book: {
+      id: row.book_id,
+      title: row.title,
+      subtitle: row.subtitle,
+      description: row.description,
+      cover_url: row.cover_url,
+      publication_year: row.publication_year,
+      language: row.language,
+      publisher: row.publisher,
+      primary_isbn: row.primary_isbn,
+    },
+    authors: authorMap.get(row.work_id) || [],
+    categories: [],
+    genres: genreMap.get(row.work_id) || [],
+    editions: [],
+  }));
+
+  return applyPublicLibraryParams(entries, params);
+}
+
 export async function getUserLibraryCategories(userId: string): Promise<LibraryCategoryWithCount[]> {
   const supabase = await createServerClient();
   const { data: categories, error } = await supabase
@@ -577,7 +742,11 @@ export async function getPublicLibraryBySlug(
     };
   }
 
-  const entries = await getUserLibraryEntries(profile.id, params);
+  const { data: publicRows, error: publicError } = await supabase.rpc('get_public_library_entries', {
+    p_user_id: profile.id,
+  });
+  if (publicError) throw new Error(`Public library query failed (${publicError.code || 'unknown'})`);
+  const entries = await hydratePublicSafeEntries(supabase, (publicRows || []) as PublicSafeEntryRow[], params);
 
   return {
     owner: profile,
@@ -598,22 +767,10 @@ export async function getPublicSharedBookDetail(
   const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(tokenOrId);
   if (!isUuid) return null;
 
-  // Query entry by share_token OR id
-  let { data: entryRow } = await supabase
-    .from('user_library_entries')
-    .select('id, user_id, share_token, is_shared')
-    .eq('share_token', tokenOrId)
+  const { data: entryRow, error: entryError } = await supabase
+    .rpc('get_public_shared_entry', { p_token: tokenOrId })
     .maybeSingle();
-
-  if (!entryRow) {
-    const { data: idEntry } = await supabase
-      .from('user_library_entries')
-      .select('id, user_id, share_token, is_shared')
-      .eq('id', tokenOrId)
-      .maybeSingle();
-    entryRow = idEntry;
-  }
-
+  if (entryError) throw new Error(`Public book query failed (${entryError.code || 'unknown'})`);
   if (!entryRow) return null;
 
   const { data: profile } = await supabase
@@ -624,20 +781,7 @@ export async function getPublicSharedBookDetail(
 
   if (!profile) return null;
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  const isOwner = user?.id === profile.id;
-
-  // SECURITY MANDATE: Public book view is allowed ONLY IF:
-  // 1. Caller is owner
-  // 2. Profile is public (is_public = true)
-  // 3. Book is explicitly shared (is_shared = true)
-  if (!isOwner && !profile.is_public && !entryRow.is_shared) {
-    return null; // DENIED: Private unshared book
-  }
-
-  const entry = await getLibraryEntryDetail(entryRow.id, profile.id, false);
+  const [entry] = await hydratePublicSafeEntries(supabase, [entryRow as PublicSafeEntryRow]);
   if (!entry) return null;
 
   return {

@@ -4,7 +4,7 @@
 The database design follows strict 3NF normalisation for global bibliographic metadata while isolating user-specific shelf entries, statuses, and private notes.
 
 - **Global Entities**: `works`, `books` (editions), `edition_identifiers`, `authors`, `work_authors`, `book_authors`, `genres`, `work_genres`, and other system metadata.
-- **User Entities**: `profiles`, `user_library_entries`, `library_categories`, `user_library_entry_categories`, `user_notes`, and sharing records.
+- **User Entities**: `profiles`, `user_library_entries`, `library_categories`, `user_library_entry_categories`, `library_notes`, `library_quotes`, and sharing records.
 - **Classification boundary**: Categories are private, user-owned shelf organization attached to a library entry. Genres are canonical, system-managed discovery metadata attached to a Work. These domains are intentionally separate.
 
 ---
@@ -98,6 +98,7 @@ Maps a user to a Work and selected/preferred edition in their personal collectio
 - `added_at` (TIMESTAMPTZ)
 - `started_at` (DATE, Nullable)
 - `read_at` (DATE, Nullable) -- Historical read date timestamp for 'READ' status
+- `rating` (SMALLINT, Nullable, Check: `rating BETWEEN 1 AND 5`)
 - `updated_at` (TIMESTAMPTZ, Default: `NOW()`)
 - Uniqueness is enforced at the user/Work relationship boundary, preserving one library relationship across editions.
 
@@ -108,16 +109,28 @@ Maps a user to a Work and selected/preferred edition in their personal collectio
 4. If a book status changes away from `READ`, `read_at` is preserved (not deleted) to retain historical data.
 5. If the book status later returns to `READ`, the existing `read_at` is reused unless manually updated by the user.
 
-### 2.8 `user_notes`
-Private notes attached to a user's library entry.
+### 2.8 `library_notes`
+Zero or more owner-private notes attached to a user's library entry.
 - `id` (UUID, Primary Key, Default: `gen_random_uuid()`)
-- `library_entry_id` (UUID, Unique, Foreign Key -> `user_library_entries.id` ON DELETE CASCADE)
+- `entry_id` (UUID, Foreign Key -> `user_library_entries.id` ON DELETE CASCADE)
 - `user_id` (UUID, Foreign Key -> `profiles.id` ON DELETE CASCADE)
-- `content` (TEXT, NOT NULL)
+- `body` (TEXT, NOT NULL, non-blank, maximum 10,000 characters)
 - `created_at` (TIMESTAMPTZ, Default: `NOW()`)
 - `updated_at` (TIMESTAMPTZ, Default: `NOW()`)
+- Composite owner FK `(entry_id, user_id)` guarantees the annotation and entry have the same owner.
+- Indexes support newest-first entry lookup and owner/entry filtering.
 
-### 2.9 `ai_summaries`
+### 2.9 `library_quotes`
+Zero or more owner-private saved excerpts attached to a user's library entry.
+- `id` (UUID, Primary Key, Default: `gen_random_uuid()`)
+- `entry_id` (UUID, Foreign Key -> `user_library_entries.id` ON DELETE CASCADE)
+- `user_id` (UUID, Foreign Key -> `profiles.id` ON DELETE CASCADE)
+- `quote_text` (TEXT, NOT NULL, non-blank, maximum 5,000 characters)
+- `location` (TEXT, Nullable, non-blank when present, maximum 200 characters)
+- `created_at`, `updated_at` (TIMESTAMPTZ, Default: `NOW()`)
+- The same composite owner FK and indexed newest-first lookup rules as Notes apply.
+
+### 2.10 `ai_summaries`
 Cached AI-generated book summaries.
 - `id` (UUID, Primary Key)
 - `book_id` (UUID, Unique, Foreign Key -> `books.id` ON DELETE CASCADE)
@@ -127,7 +140,7 @@ Cached AI-generated book summaries.
 - `model_version` (VARCHAR(50), NOT NULL)
 - `created_at` (TIMESTAMPTZ, Default: `NOW()`)
 
-### 2.10 `recommendations`
+### 2.11 `recommendations`
 Cached AI/tag recommendation pairings.
 - `id` (UUID, Primary Key)
 - `source_book_id` (UUID, Foreign Key -> `books.id` ON DELETE CASCADE, Index)
@@ -137,7 +150,7 @@ Cached AI/tag recommendation pairings.
 - `created_at` (TIMESTAMPTZ, Default: `NOW()`)
 - Uniqueness Constraint: `UNIQUE(source_book_id, recommended_book_id)`
 
-### 2.11 `shared_links`
+### 2.12 `shared_links`
 Tokenized public sharing records.
 - `id` (UUID, Primary Key, Default: `gen_random_uuid()`)
 - `user_id` (UUID, Foreign Key -> `profiles.id` ON DELETE CASCADE)
@@ -157,8 +170,8 @@ Tokenized public sharing records.
 - **UPDATE**: `auth.uid() = id`.
 
 ### `user_library_entries`
-- **ALL**: `auth.uid() = user_id`.
-- **SELECT (Shared Access)**: Readable via validated active `shared_links` token or if user's profile is public.
+- **SELECT/INSERT/UPDATE/DELETE**: owner only (`auth.uid() = user_id`) with explicit authenticated grants.
+- **Shared Access**: anonymous and non-owner readers have no direct table access. `get_public_library_entries` and `get_public_shared_entry` are fixed-shape, security-definer functions that return only approved shelf and bibliographic fields; `rating` is absent.
 
 ### `library_categories`
 - **SELECT/INSERT/UPDATE/DELETE**: owner only (`auth.uid() = user_id`).
@@ -168,8 +181,10 @@ Tokenized public sharing records.
 - **SELECT/INSERT/DELETE**: only when the authenticated user owns both the library entry and category.
 - Cross-user assignment is rejected even if an identifier is guessed.
 
-### `user_notes`
-- **ALL**: `auth.uid() = user_id`. Strictly NO public select policy under any circumstances.
+### `library_notes` and `library_quotes`
+- **SELECT/INSERT/UPDATE/DELETE**: owner only (`auth.uid() = user_id`) with both RLS and explicit authenticated grants.
+- Insert/update checks verify that `entry_id` belongs to the authenticated owner; the composite owner FK independently rejects mismatched ownership.
+- Anonymous roles receive no table privileges. Shared tokens and public/profile visibility never grant annotation access.
 
 ### Global Metadata (`works`, `books`, `authors`, `genres`, `work_genres`, system summaries/recommendations)
 - **SELECT**: `true` (Publicly readable by authenticated and anon users).

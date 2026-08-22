@@ -1,10 +1,22 @@
 # CURRENT STATUS — NU Digital Library
 
 **Last Updated**: 2026-08-22
-**Current Phase**: V1.2A — Categories & Genres Architecture + UX
+**Current Phase**: V1.2B — Personal Book Layer release qualification
 **Production Deployment**: Live on Vercel (`https://nu-digital-library.vercel.app`)  
-**Production Includes**: V1.1A baseline and release gates; exact deployed SHA is recorded in each release entry
+**Production Includes**: V1.2A; V1.2B remains local until migration, CI, and deployment gates complete
 **Canonical Local Checkout**: `/Users/nazov1907/Developer/NU Digital Library`
+
+---
+
+## 2026-08-22 V1.2B Personal Book Layer
+
+- Added nullable 1–5 owner rating on `user_library_entries` and repeatable owner-private `library_notes` / `library_quotes` with practical text limits, timestamps, indexed newest-first lookup, composite owner consistency, and cascade only from the personal library relationship.
+- Replaced direct public entry-table reads with fixed-shape `get_public_library_entries` and `get_public_shared_entry` functions. Direct entry SELECT is owner-only; public functions preserve approved shelf/book metadata while omitting rating, annotations, and annotation identifiers.
+- Added authenticated server actions for rating set/change/clear and owner-scoped Note/Quote create/edit/delete. No client-provided owner identity is trusted.
+- Added compact keyboard-operable Rating to My Library and a private Personal section after metadata with Notes and Quotes collapsed by default, compact zero states, explicit deletion confirmation, EN/TR parity, and narrow-screen-safe controls. Book Cards and public surfaces remain annotation-free.
+- Database qualification passed after one privilege-layer correction and clean reset: V1.2A + V1.2B pgTAP 2 files / 45 tests PASS. Database lint reported only retained warnings in pre-existing ISBN/RPC functions and no V1.2B finding. Local generated types match the V1.2B schema additions.
+- Focused frozen-scope regression passed 15 files / 176 tests, covering the personal layer, Library, Categories/Genres, Book Detail, public sharing, lifecycle, Add Candidate including deterministic `İnsan Sonrası`, ISBN provenance, canonical persistence, and mutation firewall.
+- The single final local gate passed: lint 0 errors / 28 retained warnings; TypeScript passed; 76 deterministic Vitest files / 494 tests passed; production build completed with a fresh build ID. No Rating, Note, or Quote rows were fabricated locally or in production. Production migration, commit/push, exact-SHA CI/deployment, health/log, and authenticated browser evidence are recorded only after their respective gates complete.
 
 ---
 

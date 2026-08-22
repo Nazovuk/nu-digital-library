@@ -210,6 +210,36 @@ export interface Dictionary {
     noCandidatesFound: string;
     applySelectedCandidate: string;
   };
+  personalBook: {
+    title: string;
+    privateDescription: string;
+    ratingLabel: string;
+    setRating: string;
+    clearRating: string;
+    notesTitle: string;
+    quotesTitle: string;
+    noteLabel: string;
+    quoteLabel: string;
+    locationLabel: string;
+    notePlaceholder: string;
+    quotePlaceholder: string;
+    locationPlaceholder: string;
+    addNote: string;
+    addQuote: string;
+    emptyNotes: string;
+    emptyQuotes: string;
+    editNote: string;
+    deleteNote: string;
+    editQuote: string;
+    deleteQuote: string;
+    edit: string;
+    delete: string;
+    save: string;
+    cancel: string;
+    confirmDeleteTitle: string;
+    confirmDelete: string;
+    genericError: string;
+  };
   addBook: {
     title: string;
     subtitle: string;
@@ -747,6 +777,36 @@ export const dictionaries: Record<Locale, Dictionary> = {
       noCandidatesFound: 'No catalog matches found for this book. You can upload a cover manually.',
       applySelectedCandidate: 'Apply This Metadata',
     },
+    personalBook: {
+      title: 'Personal',
+      privateDescription: 'Your rating, notes, and quotes are private and never included in shared links.',
+      ratingLabel: 'My Rating',
+      setRating: 'Set rating to {rating} of 5',
+      clearRating: 'Clear rating',
+      notesTitle: 'Notes',
+      quotesTitle: 'Quotes',
+      noteLabel: 'Note',
+      quoteLabel: 'Quote',
+      locationLabel: 'Location (optional)',
+      notePlaceholder: 'Write a private note…',
+      quotePlaceholder: 'Save a private quote…',
+      locationPlaceholder: 'Page, chapter, or section',
+      addNote: 'Add note',
+      addQuote: 'Add quote',
+      emptyNotes: 'No notes yet.',
+      emptyQuotes: 'No quotes yet.',
+      editNote: 'Edit note',
+      deleteNote: 'Delete note',
+      editQuote: 'Edit quote',
+      deleteQuote: 'Delete quote',
+      edit: 'Edit',
+      delete: 'Delete',
+      save: 'Save',
+      cancel: 'Cancel',
+      confirmDeleteTitle: 'Delete this private item?',
+      confirmDelete: 'Delete',
+      genericError: 'The personal change could not be saved.',
+    },
     addBook: {
       title: 'Add a Book',
       subtitle: 'Manually add a book to your personal library.',
@@ -1281,6 +1341,36 @@ export const dictionaries: Record<Locale, Dictionary> = {
       enrichError: 'Kitap bilgileri güncellenemedi.',
       noCandidatesFound: 'Bu kitap için katalog eşleşmesi bulunamadı. Kapağı manuel olarak yükleyebilirsiniz.',
       applySelectedCandidate: 'Bu Bilgileri Uygula',
+    },
+    personalBook: {
+      title: 'Kişisel',
+      privateDescription: 'Puanınız, notlarınız ve alıntılarınız gizlidir; paylaşılan bağlantılara asla eklenmez.',
+      ratingLabel: 'Puanım',
+      setRating: 'Puanı 5 üzerinden {rating} olarak ayarla',
+      clearRating: 'Puanı temizle',
+      notesTitle: 'Notlar',
+      quotesTitle: 'Alıntılar',
+      noteLabel: 'Not',
+      quoteLabel: 'Alıntı',
+      locationLabel: 'Konum (isteğe bağlı)',
+      notePlaceholder: 'Gizli bir not yazın…',
+      quotePlaceholder: 'Gizli bir alıntı kaydedin…',
+      locationPlaceholder: 'Sayfa, bölüm veya kısım',
+      addNote: 'Not ekle',
+      addQuote: 'Alıntı ekle',
+      emptyNotes: 'Henüz not yok.',
+      emptyQuotes: 'Henüz alıntı yok.',
+      editNote: 'Notu düzenle',
+      deleteNote: 'Notu sil',
+      editQuote: 'Alıntıyı düzenle',
+      deleteQuote: 'Alıntıyı sil',
+      edit: 'Düzenle',
+      delete: 'Sil',
+      save: 'Kaydet',
+      cancel: 'İptal',
+      confirmDeleteTitle: 'Bu gizli öğe silinsin mi?',
+      confirmDelete: 'Sil',
+      genericError: 'Kişisel değişiklik kaydedilemedi.',
     },
     addBook: {
       title: 'Kitap Ekle',

@@ -65,9 +65,9 @@
 ---
 
 ## ADR-009: Private-by-Default Personal Notes
-- **Status**: Decided
+- **Status**: Superseded by ADR-026 in V1.2B
 - **Context**: User personal notes must remain private to prevent accidental disclosure when sharing library lists.
-- **Decision**: Notes stored in `user_notes` table with explicit owner-only RLS policies. Notes fields strictly excluded from public share API routes and shared link UI components.
+- **Decision**: The original speculative single-note `user_notes` shape was never migrated. ADR-026 replaces it with the implemented multi-note personal layer.
 - **Consequences**: Complete privacy guarantee for personal user thoughts.
 
 ---
@@ -241,3 +241,16 @@
   4. Keep Category queries and UI owner-only. Public library and public book surfaces may expose canonical Genres but never Categories.
   5. Combine active Category and Genre filters with AND semantics. Filter state uses stable UUID URL parameters and invalid/deleted category identifiers are removed safely.
 - **Consequences**: Category deletion only cascades through private assignments and cannot delete library, Work, or edition identity. Genre classification is consistent across editions. Existing lifecycle, ingestion, sharing permissions, and Work/Edition/ISBN resolution remain unchanged.
+
+---
+
+## ADR-026: Owner-Private Personal Book Layer and Sanitized Sharing
+
+- **Status**: Decided & Implemented in V1.2B
+- **Context**: Rating is a single value on the owner/library relationship, while Notes and Quotes are repeatable annotations. The existing public-select policy on `user_library_entries` could not provide column-level privacy once a personal rating column was added.
+- **Decision**:
+  1. Store nullable 1–5 `rating` on `user_library_entries`; store repeatable annotations in `library_notes` and `library_quotes`.
+  2. Enforce annotation ownership with owner-only RLS, explicit grants, and composite `(entry_id, user_id)` foreign keys.
+  3. Restore direct `user_library_entries` SELECT to owner-only. Preserve existing public-library and shared-book behavior through fixed-shape `get_public_library_entries` and `get_public_shared_entry` functions that omit all personal-layer fields.
+  4. Keep rating compact in My Library; keep Notes and Quotes collapsed in a Personal section. Do not add any of them to Book Cards or public views.
+- **Consequences**: Share tokens cannot select ratings or annotations, existing entries naturally begin with `rating = NULL`, and annotation deletion cannot delete canonical Work/Edition identity. Future `rating`, `has:notes`, and `has:quotes` filters remain schema-feasible without redesign.
