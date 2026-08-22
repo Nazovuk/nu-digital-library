@@ -1,7 +1,7 @@
 # CURRENT STATUS — NU Digital Library
 
 **Last Updated**: 2026-08-22
-**Current Phase**: V1.1A Batch 2 — Design Foundation
+**Current Phase**: V1.1A Batch 3 — Library Browsing Polish
 **Production Deployment**: Live on Vercel (`https://nu-digital-library.vercel.app`)  
 **Production Includes**: V1.1A baseline and release gates; exact deployed SHA is recorded in each release entry
 **Canonical Local Checkout**: `/Users/nazov1907/Developer/NU Digital Library`
@@ -19,7 +19,9 @@
 - Product behavior, queries, database, Supabase schema, migrations, RLS, RPCs, auth, ingestion, lifecycle, sharing permissions and public-library behavior are unchanged.
 - Local gate: 71 Vitest files / 423 tests passed; TypeScript passed; lint passed with 0 errors and 36 pre-existing warnings; production build passed; `git diff --check` passed; Batch 1 mutation firewall passed 10/10.
 - Production read-only credentials were not configured. The harness returned exit `2` with `SKIPPED — required secret unavailable`; no production mutation test ran and no PASS is claimed.
-- Exact-SHA deployment, authenticated viewport and production health evidence are reported by the release run after the commit.
+- UI commit `4a2b098ad4f127d6a8b64e4ad99b6325640f4450` deployed to Vercel production as `dpl_CtYSpyDmPRmwMhA16dDcxb1cb8ko` with exact matching Git SHA; production health reports `healthy` and database `connected`.
+- GitHub Actions run `32567477995` did not start any workflow step because account payment/spending-limit policy prevented runner allocation. This is an external billing blocker, not a test failure; CI SUCCESS remains unmet.
+- Authenticated multi-viewport inspection remains `BLOCKED — admin-enforced browser security policy`; no visual PASS is claimed.
 
 ---
 
