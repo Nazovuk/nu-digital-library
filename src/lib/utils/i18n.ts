@@ -107,8 +107,21 @@ export interface Dictionary {
     didYouMeanSuffix: string;
   };
   bookDetail: {
+    myLibraryTitle: string;
+    bookInformationTitle: string;
+    editionsAdditionalTitle: string;
+    editionCountLabel: string;
+    sharingTitle: string;
+    advancedTitle: string;
+    noCoverLabel: string;
+    unknownAuthorLabel: string;
     statusLabel: string;
+    addedToLibraryLabel: string;
+    startedReadingLabel: string;
+    addedToBuyListLabel: string;
+    notSetLabel: string;
     readDateLabel: string;
+    startDateEdit: string;
     readDateEdit: string;
     readDateSave: string;
     readDateCancel: string;
@@ -123,13 +136,18 @@ export interface Dictionary {
     removeConfirmButton: string;
     removeCancelButton: string;
     removeSuccess: string;
+    removeError: string;
     statusUpdateSuccess: string;
     statusUpdateError: string;
+    startDateUpdateSuccess: string;
+    startDateUpdateError: string;
     readDateUpdateSuccess: string;
     readDateUpdateError: string;
     notFound: string;
     backToLibrary: string;
     findMetadataButton: string;
+    findMissingMetadataButton: string;
+    improveMetadataButton: string;
     findMetadataTitle: string;
     findMetadataSubtitle: string;
     enrichSuccess: string;
@@ -463,8 +481,21 @@ export const dictionaries: Record<Locale, Dictionary> = {
       didYouMeanSuffix: '?',
     },
     bookDetail: {
+      myLibraryTitle: 'My Library',
+      bookInformationTitle: 'Book Information',
+      editionsAdditionalTitle: 'Editions & additional metadata',
+      editionCountLabel: '{count} editions',
+      sharingTitle: 'Sharing',
+      advancedTitle: 'Advanced',
+      noCoverLabel: 'No cover',
+      unknownAuthorLabel: 'Unknown author',
       statusLabel: 'Reading Status',
+      addedToLibraryLabel: 'Added to Library',
+      startedReadingLabel: 'Started Reading',
+      addedToBuyListLabel: 'Added to Buy List',
+      notSetLabel: 'Not set',
       readDateLabel: 'Read on',
+      startDateEdit: 'Edit start date',
       readDateEdit: 'Edit read date',
       readDateSave: 'Save',
       readDateCancel: 'Cancel',
@@ -479,13 +510,18 @@ export const dictionaries: Record<Locale, Dictionary> = {
       removeConfirmButton: 'Remove',
       removeCancelButton: 'Cancel',
       removeSuccess: 'Book removed from your library.',
+      removeError: 'Failed to remove book.',
       statusUpdateSuccess: 'Reading status updated.',
       statusUpdateError: 'Failed to update reading status.',
+      startDateUpdateSuccess: 'Start date updated.',
+      startDateUpdateError: 'Failed to update start date.',
       readDateUpdateSuccess: 'Read date updated.',
       readDateUpdateError: 'Failed to update read date.',
       notFound: 'Book not found in your library.',
       backToLibrary: 'Back to Library',
       findMetadataButton: 'Find Cover & Metadata',
+      findMissingMetadataButton: 'Find Missing Metadata',
+      improveMetadataButton: 'Improve Metadata',
       findMetadataTitle: 'Enrich Cover & Metadata',
       findMetadataSubtitle: 'Search online catalogs to find missing covers, descriptions, and publication details.',
       enrichSuccess: 'Book cover and metadata updated successfully.',
@@ -817,8 +853,21 @@ export const dictionaries: Record<Locale, Dictionary> = {
       didYouMeanSuffix: ' mi demek istediniz?',
     },
     bookDetail: {
+      myLibraryTitle: 'Kütüphanem',
+      bookInformationTitle: 'Kitap Bilgileri',
+      editionsAdditionalTitle: 'Baskılar ve ek bilgiler',
+      editionCountLabel: '{count} baskı',
+      sharingTitle: 'Paylaşım',
+      advancedTitle: 'Gelişmiş',
+      noCoverLabel: 'Kapak yok',
+      unknownAuthorLabel: 'Bilinmeyen yazar',
       statusLabel: 'Okuma Durumu',
+      addedToLibraryLabel: 'Kütüphaneye Eklendi',
+      startedReadingLabel: 'Okunmaya Başlandı',
+      addedToBuyListLabel: 'Satın Alma Listesine Eklendi',
+      notSetLabel: 'Belirtilmedi',
       readDateLabel: 'Okunma tarihi',
+      startDateEdit: 'Başlangıç tarihini düzenle',
       readDateEdit: 'Okunma tarihini düzenle',
       readDateSave: 'Kaydet',
       readDateCancel: 'İptal',
@@ -833,13 +882,18 @@ export const dictionaries: Record<Locale, Dictionary> = {
       removeConfirmButton: 'Kaldır',
       removeCancelButton: 'İptal',
       removeSuccess: 'Kitap kütüphanenizden kaldırıldı.',
+      removeError: 'Kitap kaldırılamadı.',
       statusUpdateSuccess: 'Okuma durumu güncellendi.',
       statusUpdateError: 'Okuma durumu güncellenemedi.',
+      startDateUpdateSuccess: 'Okunma başlangıç tarihi güncellendi.',
+      startDateUpdateError: 'Okunma başlangıç tarihi güncellenemedi.',
       readDateUpdateSuccess: 'Okunma tarihi güncellendi.',
       readDateUpdateError: 'Okunma tarihi güncellenemedi.',
       notFound: 'Kitap kütüphanenizde bulunamadı.',
       backToLibrary: 'Kütüphaneye Dön',
       findMetadataButton: 'Kapak ve Bilgileri Bul',
+      findMissingMetadataButton: 'Eksik Bilgileri Tamamla',
+      improveMetadataButton: 'Bilgileri İyileştir',
       findMetadataTitle: 'Kapak ve Bilgileri Tamamla',
       findMetadataSubtitle: 'Eksik kapak, açıklama ve yayın bilgilerini bulmak için çevrim içi kataloglarda arayın.',
       enrichSuccess: 'Kitap kapağı ve bilgileri başarıyla güncellendi.',

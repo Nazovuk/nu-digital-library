@@ -1,10 +1,23 @@
 # CURRENT STATUS — NU Digital Library
 
 **Last Updated**: 2026-08-22
-**Current Phase**: V1.1A Batch 3 — Library Browsing Polish
+**Current Phase**: V1.1A Batch 4 — Book Detail Information Architecture
 **Production Deployment**: Live on Vercel (`https://nu-digital-library.vercel.app`)  
 **Production Includes**: V1.1A baseline and release gates; exact deployed SHA is recorded in each release entry
 **Canonical Local Checkout**: `/Users/nazov1907/Developer/NU Digital Library`
+
+---
+
+## 2026-08-22 V1.1A Batch 4 Book Detail Information Architecture
+
+- Reorganized the owner Book Detail page into a book-identity hero, My Library relationship panel, compact Book Information definition list, legitimate-description reading section, collapsed editions/additional-metadata disclosure, distinct Sharing section, and separated Advanced/remove area.
+- Preserved status transitions and lifecycle semantics exactly: Want to Read and To Buy use `added_at`, Reading uses editable `started_at`, and Read uses editable `read_at`. Narrow date editors stack input, Save, and Cancel controls without fixed-width overflow.
+- Moved linked editions and the existing metadata-enrichment action behind an accessible disclosure that is collapsed by default. Sharing still uses the existing permission action and shared Dialog; removal keeps its existing confirmation and persistence path.
+- Added English and Turkish labels for the new hierarchy, lifecycle copy, missing-cover/author fallbacks, metadata-action states, and start-date feedback. No Rating, Notes, or Quotes placeholder or fake persistence was introduced.
+- Added 16 real-component tests covering hero identity, missing subtitle, all four lifecycle sources, both date-update actions, metadata presence/absence, genuine descriptions, disclosure behavior, sharing, destructive separation, and narrow-layout structure.
+- Focused regression: 8 files / 104 tests passed, covering Book Detail, Library/card polish, lifecycle separation, canonical persistence, ISBN provenance, sharing, and identity. The opt-in live `İnsan Sonrası` integration fixture was not run because it contains production-write paths; the deterministic Batch 4 fixture retains its canonical ISBN, author, publisher, year, and cover.
+- Final local gate passed after one sandbox-permission retry: lint 0 errors / 36 existing warnings; TypeScript passed; 72 Vitest files / 439 tests passed; production build passed. `git diff --check` is recorded at commit time.
+- Database, schema, migrations, RLS, RPC, auth, queries, ingestion, ISBN/Work/Edition resolution, lifecycle semantics, sharing permissions, and production data were not changed.
 
 ---
 
