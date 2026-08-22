@@ -298,3 +298,18 @@
   4. Return actual affected rows. Category operations are idempotent. Status mutation writes only `status`, preserving every orthogonal field and the existing read-date trigger contract.
   5. Keep bulk organization private and personal: no Work/edition, ISBN, preferred edition, Genre, enrichment evidence, sharing, Rating, Note, Quote, provider, AI, or reading-process expansion.
 - **Consequences**: One user action produces one coherent database mutation and one Library revalidation. Filtered rows may correctly disappear after organization without becoming a query-error or true-empty state. Confirmed removal retains existing personal cascade semantics while canonical catalogue identity survives.
+
+---
+
+## ADR-030: Versioned On-Request Owner Library Export
+
+- **Status**: Decided & Implemented in V1.2F
+- **Context**: Owners need an independent portable record of their complete library, but a database dump would expose implementation identifiers and a persistent export system would add unnecessary storage, token, expiry, and cleanup risks.
+- **Decision**:
+  1. Generate exactly JSON and CSV through one authenticated GET route. Resolve identity with the server-side Supabase session, use the normal RLS-aware client, accept no `user_id`, and persist no export artifact.
+  2. Define JSON marker `nu-digital-library-export`, schema version `1`, explicit nulls, semantic names, and no internal UUID dependency so a future Import milestone can parse the file without implementing Import now.
+  3. Treat JSON as the complete library backup: portable book/edition fields, lifecycle, Rating, Category/Genre names, and timestamped Notes/Quotes. Treat CSV as a quoted UTF-8 BOM summary with annotation counts, not bodies.
+  4. Hydrate with one owner-entry query plus batched relationship reads. Order books by addition time descending and a portable bibliographic tie-breaker; order annotations chronologically.
+  5. Explicitly whitelist output fields. Exclude user/entry/Work/edition/organization/annotation/evidence IDs, share tokens and URLs, credentials, sessions, provider/OCR diagnostics, environment data, and enrichment evidence.
+  6. Include only safe, durable HTTPS cover display URLs. Reject signed or credential-bearing URLs, private/reserved hosts, placeholders, and embedded binaries.
+- **Consequences**: Export stays read-only, owner-scoped, deterministic for the same snapshot/export timestamp, storage-free, and compatible with future semantic restoration. No schema, migration, service-role path, public endpoint change, Import, scheduled job, or sharing-semantic change is required.

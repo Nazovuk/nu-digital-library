@@ -11,6 +11,7 @@ import { AppPageContainer } from '@/components/layout/app-page-container';
 import { Button } from '@/components/ui/button';
 import { createBrowserClient } from '@/lib/supabase/client';
 import { getDictionary, type Locale } from '@/lib/utils/i18n';
+import { LibraryExportSection } from '@/components/profile/library-export-section';
 
 export default function ProfilePage() {
   const router = useRouter();
@@ -246,6 +247,8 @@ export default function ProfilePage() {
             </div>
           )}
         </section>
+
+        <LibraryExportSection dict={dict} />
 
         <section aria-labelledby="account-security-heading" className="space-y-4 rounded-panel border border-line bg-surface p-4 shadow-card sm:p-6" data-testid="profile-security-section">
           <div className="space-y-1"><h2 id="account-security-heading" className="flex items-center gap-2 text-lg font-semibold text-content"><ShieldCheck className="h-5 w-5 text-action" aria-hidden="true" />{dict.profile.accountSecurityTitle}</h2><p className="text-sm text-content-muted">{dict.profile.accountSecurityDescription}</p></div>

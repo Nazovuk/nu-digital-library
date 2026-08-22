@@ -87,6 +87,7 @@ Optional supporting attribution: *by Nazov Ventures* (kept subtle and secondary 
 | FR-15 | i18n | System localization for English and Turkish | MVP |
 | FR-16 | Metadata Quality | Explicit owner-triggered, provenance-aware enrichment that preserves Work/Edition identity and maps trusted provider subjects to controlled canonical Genres without AI | V1.2D |
 | FR-17 | Library Organization | Select up to 100 visible personal Library Entries and atomically add/remove a Category, change status, or confirm personal-entry removal without canonical metadata mutation | V1.2E |
+| FR-18 | Data Ownership | Let the authenticated owner download a versioned complete-library JSON backup and a spreadsheet-friendly CSV summary without internal IDs, tokens, evidence, or public annotation exposure | V1.2F |
 
 ---
 
@@ -97,6 +98,7 @@ Optional supporting attribution: *by Nazov Ventures* (kept subtle and secondary 
   2. A status-filtered shelf view (e.g., "My Reading List").
   3. A full public library profile view.
 - **Annotation Shielding**: Personal ratings, notes, quotes, and their internal identifiers are *never* exposed in public API endpoints, sanitized share functions, or shared UI views.
+- **Owner Export**: An authenticated owner may explicitly download library content through a private, on-request export. JSON contains the complete personal library contract, including Notes and Quotes; CSV contains counts only. Neither format contains account/profile history, database UUIDs, share tokens, credentials, sessions, provider diagnostics, or enrichment evidence.
 
 ---
 

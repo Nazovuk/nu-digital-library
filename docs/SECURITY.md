@@ -59,3 +59,15 @@
 ## 7. Rate Limiting & Account Deletion
 - **Rate Limiting**: Applied to `/api/books/lookup`, `/api/books/cover-recognize`, and `/api/ai/*` endpoints via Vercel Edge Middleware / Redis rate limiters.
 - **Account Deletion**: Executing "Delete Account" cascades across `profiles`, `user_library_entries`, `library_notes`, `library_quotes`, and sharing records without deleting canonical Works or editions.
+
+---
+
+## 8. Owner Library Export Boundary
+
+- **Authentication**: `/api/library/export` obtains the current user with server-side Supabase Auth. Requests without a confirmed user return `401`; query-string owner IDs are ignored and cannot select another account.
+- **Authorization**: All entry and annotation reads are filtered to the confirmed owner and run through the ordinary authenticated RLS-aware client. No service-role credential is used.
+- **Private completeness**: JSON may contain the owner's private Rating, Notes, and Quotes because the file is an explicit owner download. These fields remain absent from public library/book functions and routes. CSV contains only annotation counts.
+- **Explicit exclusions**: Output construction is allowlist-only and excludes every database UUID, row-owner field, share token/private share URL, session/auth token, password, API credential, environment value, metadata-enrichment evidence/provenance, provider diagnostic, and OCR/debug payload.
+- **Transport/storage**: Responses are generated on demand with `private, no-store`, attachment, UTF-8, and `nosniff` headers. No export row, server file, object-storage artifact, scheduled job, or reusable download token is created.
+- **Cover URLs**: Export permits only credential-free HTTPS display URLs on non-private hosts. Signed storage routes, secret-bearing query/hash values, embedded data, placeholders, and private/reserved hosts are omitted.
+- **Failure isolation**: Authentication, format validation, read/serialization, and browser download failures produce bounded user-facing states without SQL, table, RPC, stack, or credential detail.

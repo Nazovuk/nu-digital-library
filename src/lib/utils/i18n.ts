@@ -86,6 +86,15 @@ export interface Dictionary {
     copyFailed: string;
     unsavedSharingNotice: string;
     stopSharingNotice: string;
+    yourDataTitle: string;
+    exportLibraryDescription: string;
+    exportJsonDescription: string;
+    exportCsvDescription: string;
+    exportJsonButton: string;
+    exportCsvButton: string;
+    preparingExport: string;
+    exportReady: string;
+    exportFailed: string;
     accountSecurityTitle: string;
     accountSecurityDescription: string;
     passwordAction: string;
@@ -693,6 +702,15 @@ export const dictionaries: Record<Locale, Dictionary> = {
       copyFailed: 'The link could not be copied. Please try again.',
       unsavedSharingNotice: 'Save changes to apply this sharing setting.',
       stopSharingNotice: 'Saving will make the full library private. Existing individual book links keep their own sharing setting.',
+      yourDataTitle: 'Your data',
+      exportLibraryDescription: 'Download a portable copy of your personal library. Exports are created privately when you request them.',
+      exportJsonDescription: 'JSON includes your complete library, Categories, Rating, Notes and Quotes.',
+      exportCsvDescription: 'CSV is a spreadsheet-friendly summary without full Note or Quote text.',
+      exportJsonButton: 'Export JSON',
+      exportCsvButton: 'Export CSV',
+      preparingExport: 'Preparing export…',
+      exportReady: 'Export ready. Your download has started.',
+      exportFailed: "We couldn't create your library export. Try again.",
       accountSecurityTitle: 'Account & security',
       accountSecurityDescription: 'Your email and password are managed through your secure sign-in account.',
       passwordAction: 'Reset password',
@@ -1298,6 +1316,15 @@ export const dictionaries: Record<Locale, Dictionary> = {
       copyFailed: 'Bağlantı kopyalanamadı. Lütfen tekrar deneyin.',
       unsavedSharingNotice: 'Bu paylaşım ayarını uygulamak için değişiklikleri kaydedin.',
       stopSharingNotice: 'Kaydettiğinizde kütüphanenin tamamı gizli olacaktır. Tek tek paylaşılan kitap bağlantıları kendi paylaşım ayarlarını korur.',
+      yourDataTitle: 'Verileriniz',
+      exportLibraryDescription: 'Kişisel kütüphanenizin taşınabilir bir kopyasını indirin. Dışa aktarımlar yalnızca siz istediğinizde gizli olarak oluşturulur.',
+      exportJsonDescription: 'JSON; tüm kütüphanenizi, Kategorileri, Puanı, Notları ve Alıntıları içerir.',
+      exportCsvDescription: 'CSV, tam Not veya Alıntı metinlerini içermeyen elektronik tablo uyumlu bir özettir.',
+      exportJsonButton: 'JSON Dışa Aktar',
+      exportCsvButton: 'CSV Dışa Aktar',
+      preparingExport: 'Dışa aktarım hazırlanıyor…',
+      exportReady: 'Dışa aktarım hazır. İndirme başladı.',
+      exportFailed: 'Kütüphane dışa aktarımı oluşturulamadı. Tekrar deneyin.',
       accountSecurityTitle: 'Hesap ve güvenlik',
       accountSecurityDescription: 'E-posta ve şifreniz güvenli oturum açma hesabınız üzerinden yönetilir.',
       passwordAction: 'Şifreyi sıfırla',

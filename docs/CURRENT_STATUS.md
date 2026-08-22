@@ -1,10 +1,24 @@
 # CURRENT STATUS — NU Digital Library
 
 **Last Updated**: 2026-08-22
-**Current Phase**: V1.2E — Bulk Library Organization release qualification
+**Current Phase**: V1.2F — Owner Library Export & Portable Backup release qualification
 **Production Deployment**: Live on Vercel (`https://nu-digital-library.vercel.app`)  
-**Production Includes**: V1.2A, V1.2B, V1.2C and V1.2D; V1.2E remains local until CI and deployment gates complete
+**Production Baseline Before Current Release**: V1.2A through V1.2E; V1.2F exact-SHA release evidence is recorded by the release run
 **Canonical Local Checkout**: `/Users/nazov1907/Developer/NU Digital Library`
+
+---
+
+## 2026-08-22 V1.2F Owner Library Export & Portable Backup
+
+- Added a compact `Profile → Your Data` surface with explicit JSON and CSV downloads, responsive stacked controls, EN/TR copy, accessible busy/live/error states, and no Library-toolbar clutter.
+- Added an authenticated on-request route that derives the owner exclusively from the server-confirmed Supabase session and reads through the normal RLS-aware client. It accepts no owner identity, creates no persistent artifact, uses no service role, and performs no database mutation.
+- JSON uses the stable marker `nu-digital-library-export` and integer version `1`. It preserves portable bibliographic identity, preferred-edition metadata, truthful lifecycle values, nullable Rating, Category/Genre names, and complete timestamped Notes/Quotes while excluding database UUIDs, tokens, credentials, provider diagnostics, OCR payloads, and enrichment evidence.
+- CSV is a UTF-8 BOM-prefixed, RFC-style quoted summary with one row per entry, semicolon-delimited Authors/Categories/Genres, and Note/Quote counts without private annotation bodies. Empty libraries remain valid in both formats.
+- Export hydration avoids N+1 reads: preferred edition and Work title are loaded with the owner entries, followed by batched Author, Category, Genre, Note, Quote, and edition-identifier reads. Books are ordered by `added_at` descending with a portable bibliographic tie-breaker; annotations are chronological.
+- Cover binaries are never embedded. Only credential-free HTTPS display URLs on non-private hosts survive; signed storage paths, credential-bearing URLs, placeholders, data URLs, and private/reserved hosts are omitted.
+- Focused release qualification passes 32 regression files / 303 tests, including the 5-file / 21-test V1.2F contract package and the frozen Library, discovery, organization, personal, lifecycle, sharing, enrichment, ingestion, ISBN, canonical-persistence, deterministic `İnsan Sonrası`, and mutation-firewall scope. The production read-only browser harness is configured to skip safely when its owner-auth secret is unavailable.
+- The final local gate passes lint with 0 errors / 24 retained warnings, TypeScript, and 89 deterministic Vitest files / 597 tests. Its production-build step was denied before compilation only by sandbox access to `.next/trace`; the unchanged build passed once with failure-specific filesystem authorization and includes the dynamic `/api/library/export` route.
+- No schema, migration, export table, filesystem storage, Import/Restore path, background job, sharing change, or production-data write was introduced. Local, exact-SHA CI, deployment, health/log, and authenticated-browser evidence are recorded only by the corresponding release gates.
 
 ---
 
