@@ -1,10 +1,26 @@
 # CURRENT STATUS — NU Digital Library
 
 **Last Updated**: 2026-08-22
-**Current Phase**: V1.1A Batch 6 — Final Product Polish
+**Current Phase**: V1.2A — Categories & Genres Architecture + UX
 **Production Deployment**: Live on Vercel (`https://nu-digital-library.vercel.app`)  
 **Production Includes**: V1.1A baseline and release gates; exact deployed SHA is recorded in each release entry
 **Canonical Local Checkout**: `/Users/nazov1907/Developer/NU Digital Library`
+
+---
+
+## 2026-08-22 V1.2A Categories & Genres Architecture + UX
+
+- Added two deliberately separate classification domains: private owner-defined `library_categories` assigned to `user_library_entries`, and canonical system-managed `genres` assigned to `works`. Category deletion cascades only through assignments; Work, edition, and library-entry identity are preserved.
+- Added owner-only category creation, rename, deletion, assignment, removal, usage counts, normalized per-user uniqueness, and cross-user assignment protection. Categories are absent from public-library and public-book query/render paths.
+- Added read-only canonical Genre query/display support on Book Detail and public book metadata. No genre is fabricated when a Work has none, and ordinary clients receive no Genre mutation grant.
+- Added compact Category and Genre filters to the Library toolbar, removable active filters, stable UUID URL state, invalid/deleted-category cleanup, and deterministic AND composition with status, search, and sort. Book cards remain cover-first with no classification clutter.
+- Added a shared accessible category manager and a compact Book Detail `My Library` category control with inline create-and-assign. Controls retain 44px targets and narrow-screen stacking.
+- Extended deterministic search to title, author, ISBN, Category, and Genre without adding AI or changing ingestion.
+- Added ADR-025 and corrected the database reference to reflect the existing Work/Edition model and the new privacy/identity boundary.
+- Local database qualification passed after two clean resets: pgTAP 1 file / 13 tests, and database lint reported no V1.2A finding. Linked production migration `20260822125434_v1_2a_categories_genres.sql` was applied once; local and remote migration history match. Production row data was not created, modified, or deleted for feature verification.
+- Focused frozen-scope regression passed 13 files / 144 tests. Final local gate passed: lint 0 errors / 28 retained warnings; TypeScript passed; 75 Vitest files / 483 tests passed; production build passed. The first gate attempts were interrupted only by a local Supabase-generated lint artefact and sandbox denial of the TypeScript cache file; cleanup and authorized retry completed without weakening checks.
+- Authentication, Add Book flows, ISBN resolution, Work/Edition detection, provider ranking, OCR/barcode/bookshelf logic, duplicate semantics, canonical covers, `started_at`, `read_at`, status semantics, sharing permissions, and the production read-only harness were not changed.
+- Exact-SHA CI, Vercel deployment, health, logs, and browser-qualification evidence are recorded by the release run after commit and push.
 
 ---
 

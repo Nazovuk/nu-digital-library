@@ -68,12 +68,11 @@ export function PublicBookClient({ entry, owner, dict }: PublicBookClientProps) 
             <p className="break-words text-base font-semibold text-action" data-testid="public-book-author">{authorNames}</p>
           </div>
 
-          {metadata.length > 0 && (
+          {(metadata.length > 0 || (entry.genres?.length ?? 0) > 0) && (
             <section aria-labelledby="public-book-information-heading" className="space-y-3" data-testid="core-metadata-card">
               <h2 id="public-book-information-heading" className="text-lg font-semibold text-content">{dict.bookDetail.bookInformationTitle}</h2>
-              <dl className="grid grid-cols-1 gap-3 rounded-panel border border-line bg-surface p-4 sm:grid-cols-2">
-                {metadata.map((item) => <div key={item.label} className="min-w-0"><dt className="text-xs font-medium text-content-muted">{item.label}</dt><dd className="break-words text-sm font-semibold text-content-secondary">{item.value}</dd></div>)}
-              </dl>
+              {metadata.length > 0 && <dl className="grid grid-cols-1 gap-3 rounded-panel border border-line bg-surface p-4 sm:grid-cols-2">{metadata.map((item) => <div key={item.label} className="min-w-0"><dt className="text-xs font-medium text-content-muted">{item.label}</dt><dd className="break-words text-sm font-semibold text-content-secondary">{item.value}</dd></div>)}</dl>}
+              {(entry.genres?.length ?? 0) > 0 && <div className="space-y-2" data-testid="public-book-genres"><h3 className="text-xs font-semibold uppercase tracking-wide text-content-muted">{dict.organization.genresLabel}</h3><ul className="flex flex-wrap gap-2" aria-label={dict.organization.genresLabel}>{entry.genres!.map((genre) => <li key={genre.id} className="rounded-full border border-line bg-surface px-3 py-1 text-xs font-medium text-content-secondary">{genre.name}</li>)}</ul></div>}
             </section>
           )}
 

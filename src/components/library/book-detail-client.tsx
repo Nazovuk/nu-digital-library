@@ -18,13 +18,14 @@ import {
 } from '@/components/library/book-detail-sections';
 import { EnrichMetadataModal } from '@/components/library/enrich-metadata-modal';
 import { ShareModal } from '@/components/library/share-modal';
+import { BookCategoriesControl } from '@/components/library/book-categories-control';
 import { StatusSelector } from '@/components/library/status-selector';
 import { Button } from '@/components/ui/button';
 import { isGenuineDescription } from '@/lib/services/books/normalization';
 import { bookStatusToneClass } from '@/lib/ui/book-status';
 import { formatLanguageName } from '@/lib/utils/language';
 import { normalizeBookTitle } from '@/lib/utils/title-normalization';
-import type { LibraryEntryWithBook } from '@/lib/queries/library';
+import type { LibraryCategoryWithCount, LibraryEntryWithBook } from '@/lib/queries/library';
 import type { Dictionary } from '@/lib/utils/i18n';
 import type { Database } from '@/types/database';
 
@@ -34,6 +35,7 @@ interface BookDetailClientProps {
   entry: LibraryEntryWithBook;
   dict: Dictionary;
   ownerDisplayName?: string;
+  allCategories?: LibraryCategoryWithCount[];
 }
 
 interface LifecyclePanelProps {
@@ -185,7 +187,7 @@ function LifecyclePanel({
   );
 }
 
-export function BookDetailClient({ entry, dict, ownerDisplayName }: BookDetailClientProps) {
+export function BookDetailClient({ entry, dict, ownerDisplayName, allCategories = [] }: BookDetailClientProps) {
   const router = useRouter();
   const isTurkish = dict.library.title === 'Kütüphanem';
   const { book, authors } = entry;
@@ -380,9 +382,10 @@ export function BookDetailClient({ entry, dict, ownerDisplayName }: BookDetailCl
               onCancelStartDate={() => setIsEditingStartDate(false)}
               onCancelReadDate={() => setIsEditingReadDate(false)}
             />
+            <BookCategoriesControl entryId={entry.id} categories={allCategories} assignedCategories={entry.categories || []} dict={dict} />
           </section>
 
-          {hasAnyCoreField && <BookInformation book={book} formattedLanguage={formattedLanguage} dict={dict} />}
+          {(hasAnyCoreField || (entry.genres?.length ?? 0) > 0) && <BookInformation book={book} formattedLanguage={formattedLanguage} genres={entry.genres || []} dict={dict} />}
 
           {book.description && isGenuineDescription(book.description) && (
             <section aria-labelledby="book-description-heading" className="max-w-2xl space-y-4" data-testid="book-description-section">

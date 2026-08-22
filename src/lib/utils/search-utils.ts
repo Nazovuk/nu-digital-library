@@ -46,6 +46,9 @@ export type SearchableEntry = {
   subtitle?: string | null;
   authors: string[];
   publisher?: string | null;
+  isbn?: string | null;
+  categories?: string[];
+  genres?: string[];
 };
 
 export type SearchResult<T> = {
@@ -80,16 +83,22 @@ export function filterAndRankLibraryEntries<T>(
     const titleNorm = normalizeForSearch(fields.title);
     const subtitleNorm = fields.subtitle ? normalizeForSearch(fields.subtitle) : '';
     const publisherNorm = fields.publisher ? normalizeForSearch(fields.publisher) : '';
+    const isbnNorm = fields.isbn ? normalizeForSearch(fields.isbn) : '';
     const authorNorms = fields.authors.map((a) => normalizeForSearch(a));
+    const categoryNorms = (fields.categories || []).map((category) => normalizeForSearch(category));
+    const genreNorms = (fields.genres || []).map((genre) => normalizeForSearch(genre));
     const combinedAuthorsNorm = authorNorms.join(' ');
+    const combinedOrganizationNorm = [...categoryNorms, ...genreNorms].join(' ');
 
     // 1. Direct substring check
     const isDirectMatch =
       titleNorm.includes(qNorm) ||
       subtitleNorm.includes(qNorm) ||
       publisherNorm.includes(qNorm) ||
+      isbnNorm.includes(qNorm) ||
       combinedAuthorsNorm.includes(qNorm) ||
-      authorNorms.some((an) => an.includes(qNorm));
+      authorNorms.some((an) => an.includes(qNorm)) ||
+      combinedOrganizationNorm.includes(qNorm);
 
     if (isDirectMatch) {
       exactOrTokenMatches.push(entry);
@@ -102,7 +111,9 @@ export function filterAndRankLibraryEntries<T>(
         titleNorm.includes(token) ||
         subtitleNorm.includes(token) ||
         publisherNorm.includes(token) ||
-        combinedAuthorsNorm.includes(token)
+        isbnNorm.includes(token) ||
+        combinedAuthorsNorm.includes(token) ||
+        combinedOrganizationNorm.includes(token)
       );
     });
 
@@ -134,6 +145,12 @@ export function filterAndRankLibraryEntries<T>(
       if (author) {
         const norm = normalizeForSearch(author);
         if (norm) candidateMap.set(norm, author);
+      }
+    }
+    for (const value of [...(fields.categories || []), ...(fields.genres || [])]) {
+      if (value) {
+        const norm = normalizeForSearch(value);
+        if (norm) candidateMap.set(norm, value);
       }
     }
   }

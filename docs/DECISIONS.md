@@ -227,3 +227,17 @@
   5. Use the shared Dialog primitive for common modal behavior: dialog naming, modal semantics, initial focus, focus trapping, Escape/overlay dismissal, body scroll locking and focus restoration.
   6. Keep the existing route structure and business behavior unchanged; specialized workflow modals can migrate incrementally when their behavior receives equivalent regression coverage.
 - **Consequences**: New shared UI can use stable semantic primitives without duplicating raw palette choices. Header and Share dialog behavior now have direct component-level accessibility coverage; no query, schema, ingestion, sharing or mutation contract changes.
+
+---
+
+## ADR-025: Separate Personal Categories from Canonical Genres
+
+- **Status**: Decided & Implemented in V1.2A
+- **Context**: Personal shelf organization and canonical bibliographic classification have different ownership, privacy, lifecycle, and identity requirements. Treating both as one global category model would leak private labels and attach edition-independent metadata at the wrong boundary.
+- **Decision**:
+  1. Store owner-defined Categories in `library_categories` and attach them to `user_library_entries` through `user_library_entry_categories`.
+  2. Normalize category names per owner and reject same-owner duplicates while allowing different users to use the same name.
+  3. Store canonical Genres globally in `genres` and attach them to `works` through `work_genres`; genres are read-only to ordinary users in V1.2A.
+  4. Keep Category queries and UI owner-only. Public library and public book surfaces may expose canonical Genres but never Categories.
+  5. Combine active Category and Genre filters with AND semantics. Filter state uses stable UUID URL parameters and invalid/deleted category identifiers are removed safely.
+- **Consequences**: Category deletion only cascades through private assignments and cannot delete library, Work, or edition identity. Genre classification is consistent across editions. Existing lifecycle, ingestion, sharing permissions, and Work/Edition/ISBN resolution remain unchanged.

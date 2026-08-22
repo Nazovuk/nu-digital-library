@@ -131,6 +131,36 @@ export interface Dictionary {
     didYouMeanPrefix: string;
     didYouMeanSuffix: string;
   };
+  organization: {
+    categoryLabel: string;
+    allCategories: string;
+    genreLabel: string;
+    allGenres: string;
+    manageCategories: string;
+    manageCategoriesDescription: string;
+    createCategory: string;
+    newCategoryPlaceholder: string;
+    emptyCategories: string;
+    renameCategory: string;
+    deleteCategory: string;
+    saveRename: string;
+    cancel: string;
+    usageCount: string;
+    deleteConfirmTitle: string;
+    deleteConfirmAssigned: string;
+    deleteConfirmEmpty: string;
+    confirmDelete: string;
+    duplicateError: string;
+    genericError: string;
+    categoriesForBook: string;
+    categoriesForBookDescription: string;
+    noAssignedCategories: string;
+    assignmentUpdated: string;
+    genresLabel: string;
+    activeCategory: string;
+    activeGenre: string;
+    clearFilter: string;
+  };
   bookDetail: {
     myLibraryTitle: string;
     bookInformationTitle: string;
@@ -638,6 +668,36 @@ export const dictionaries: Record<Locale, Dictionary> = {
       didYouMeanPrefix: 'Did you mean ',
       didYouMeanSuffix: '?',
     },
+    organization: {
+      categoryLabel: 'Category',
+      allCategories: 'All categories',
+      genreLabel: 'Genre',
+      allGenres: 'All genres',
+      manageCategories: 'Manage categories',
+      manageCategoriesDescription: 'Create and maintain personal labels for organizing your library.',
+      createCategory: 'Create category',
+      newCategoryPlaceholder: 'Category name',
+      emptyCategories: 'No categories yet.',
+      renameCategory: 'Rename',
+      deleteCategory: 'Delete',
+      saveRename: 'Save',
+      cancel: 'Cancel',
+      usageCount: '{count} books',
+      deleteConfirmTitle: 'Delete this category?',
+      deleteConfirmAssigned: 'This removes the category from {count} books. The books remain in your library.',
+      deleteConfirmEmpty: 'The category will be deleted. No books will be removed.',
+      confirmDelete: 'Delete category',
+      duplicateError: 'A category with this name already exists.',
+      genericError: 'The category change could not be saved.',
+      categoriesForBook: 'Categories',
+      categoriesForBookDescription: 'Personal labels visible only in your library.',
+      noAssignedCategories: 'No categories assigned.',
+      assignmentUpdated: 'Categories updated.',
+      genresLabel: 'Genres',
+      activeCategory: 'Category: {name}',
+      activeGenre: 'Genre: {name}',
+      clearFilter: 'Clear {name} filter',
+    },
     bookDetail: {
       myLibraryTitle: 'My Library',
       bookInformationTitle: 'Book Information',
@@ -1142,6 +1202,36 @@ export const dictionaries: Record<Locale, Dictionary> = {
       addWithoutCoverButton: 'Kapaksız Ekle',
       didYouMeanPrefix: '',
       didYouMeanSuffix: ' mi demek istediniz?',
+    },
+    organization: {
+      categoryLabel: 'Kategori',
+      allCategories: 'Tüm kategoriler',
+      genreLabel: 'Tür',
+      allGenres: 'Tüm türler',
+      manageCategories: 'Kategorileri yönet',
+      manageCategoriesDescription: 'Kütüphanenizi düzenlemek için kişisel etiketler oluşturun ve yönetin.',
+      createCategory: 'Kategori oluştur',
+      newCategoryPlaceholder: 'Kategori adı',
+      emptyCategories: 'Henüz kategori yok.',
+      renameCategory: 'Yeniden adlandır',
+      deleteCategory: 'Sil',
+      saveRename: 'Kaydet',
+      cancel: 'İptal',
+      usageCount: '{count} kitap',
+      deleteConfirmTitle: 'Bu kategori silinsin mi?',
+      deleteConfirmAssigned: 'Kategori {count} kitaptan kaldırılacak. Kitaplar kütüphanenizde kalır.',
+      deleteConfirmEmpty: 'Kategori silinecek. Hiçbir kitap kaldırılmayacak.',
+      confirmDelete: 'Kategoriyi sil',
+      duplicateError: 'Bu adla bir kategori zaten var.',
+      genericError: 'Kategori değişikliği kaydedilemedi.',
+      categoriesForBook: 'Kategoriler',
+      categoriesForBookDescription: 'Yalnızca kişisel kütüphanenizde görünen etiketler.',
+      noAssignedCategories: 'Kategori atanmamış.',
+      assignmentUpdated: 'Kategoriler güncellendi.',
+      genresLabel: 'Türler',
+      activeCategory: 'Kategori: {name}',
+      activeGenre: 'Tür: {name}',
+      clearFilter: '{name} filtresini temizle',
     },
     bookDetail: {
       myLibraryTitle: 'Kütüphanem',

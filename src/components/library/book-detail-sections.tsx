@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button';
 import { bookStatusToneClass, type BookStatus } from '@/lib/ui/book-status';
 import { formatLanguageName } from '@/lib/utils/language';
 import type { Dictionary } from '@/lib/utils/i18n';
-import type { LibraryEntryWithBook, LinkedEdition } from '@/lib/queries/library';
+import type { Genre, LibraryEntryWithBook, LinkedEdition } from '@/lib/queries/library';
 
 interface BookDetailHeroProps {
   book: LibraryEntryWithBook['book'];
@@ -83,10 +83,11 @@ export function BookDetailHero({ book, authors, displayTitle, status, dict }: Bo
 interface BookInformationProps {
   book: LibraryEntryWithBook['book'];
   formattedLanguage: string | null;
+  genres: Genre[];
   dict: Dictionary;
 }
 
-export function BookInformation({ book, formattedLanguage, dict }: BookInformationProps) {
+export function BookInformation({ book, formattedLanguage, genres, dict }: BookInformationProps) {
   const fields = [
     book.publisher ? { label: dict.bookDetail.publisherLabel, value: book.publisher } : null,
     book.publication_year
@@ -96,7 +97,7 @@ export function BookInformation({ book, formattedLanguage, dict }: BookInformati
     book.primary_isbn ? { label: dict.bookDetail.isbnLabel, value: book.primary_isbn } : null,
   ].filter((field): field is { label: string; value: string } => field !== null);
 
-  if (fields.length === 0) return null;
+  if (fields.length === 0 && genres.length === 0) return null;
 
   return (
     <section aria-labelledby="book-information-heading" className="space-y-5" data-testid="book-information-section">
@@ -111,6 +112,14 @@ export function BookInformation({ book, formattedLanguage, dict }: BookInformati
           </div>
         ))}
       </dl>
+      {genres.length > 0 && (
+        <div className="space-y-2" data-testid="book-genres">
+          <h3 className="text-xs font-semibold uppercase tracking-wide text-content-muted">{dict.organization.genresLabel}</h3>
+          <ul className="flex flex-wrap gap-2" aria-label={dict.organization.genresLabel}>
+            {genres.map((genre) => <li key={genre.id} className="rounded-full border border-line bg-surface px-3 py-1 text-xs font-medium text-content-secondary">{genre.name}</li>)}
+          </ul>
+        </div>
+      )}
     </section>
   );
 }

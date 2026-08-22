@@ -15,7 +15,7 @@ import {
   CheckCircle2,
   Share2,
 } from 'lucide-react';
-import type { LibraryEntryWithBook, LibraryQueryParams } from '@/lib/queries/library';
+import type { Genre, LibraryCategoryWithCount, LibraryEntryWithBook, LibraryQueryParams } from '@/lib/queries/library';
 import type { Dictionary, Locale } from '@/lib/utils/i18n';
 import { formatBookCount } from '@/lib/utils/i18n';
 import type { Database } from '@/types/database';
@@ -27,6 +27,8 @@ import { EmptyState } from './empty-state';
 import { bulkRemoveLibraryEntriesAction } from '@/lib/actions/library';
 import { filterAndRankLibraryEntries } from '@/lib/utils/search-utils';
 import { ShareModal } from '@/components/library/share-modal';
+import { LibraryOrganizationFilters } from './library-organization-filters';
+import { CategoryManagerDialog } from './category-manager-dialog';
 
 type BookStatus = Database['public']['Enums']['book_status'];
 
@@ -36,6 +38,10 @@ interface LibraryClientViewProps {
   currentStatus: BookStatus | null;
   currentQuery: string;
   currentSort: LibraryQueryParams['sort'];
+  currentCategoryId?: string | null;
+  currentGenreId?: string | null;
+  categories?: LibraryCategoryWithCount[];
+  genres?: Genre[];
   userLocale: Locale;
   dict: Dictionary;
   profileUsername?: string;
@@ -48,6 +54,10 @@ export function LibraryClientView({
   currentStatus,
   currentQuery,
   currentSort,
+  currentCategoryId = null,
+  currentGenreId = null,
+  categories = [],
+  genres = [],
   userLocale,
   dict,
   profileUsername,
@@ -55,6 +65,7 @@ export function LibraryClientView({
 }: LibraryClientViewProps) {
   const router = useRouter();
   const [showShareModal, setShowShareModal] = useState(false);
+  const [showCategoryManager, setShowCategoryManager] = useState(false);
   const [entries, setEntries] = useState<LibraryEntryWithBook[]>(initialEntries);
   const [counts, setCounts] = useState(initialCounts);
   const [prevInitialEntries, setPrevInitialEntries] = useState(initialEntries);
@@ -77,6 +88,9 @@ export function LibraryClientView({
       subtitle: e.book.subtitle,
       authors: e.authors.map((a) => a.name),
       publisher: e.book.publisher,
+      isbn: e.book.primary_isbn,
+      categories: e.categories?.map((category) => category.name),
+      genres: e.genres?.map((genre) => genre.name),
     }));
   }, [entries, currentQuery]);
 
@@ -237,33 +251,36 @@ export function LibraryClientView({
           )}
         </div>
       )}
+      {!hasAnyBooks && (
+        <LibraryOrganizationFilters categories={categories} genres={genres} currentCategoryId={currentCategoryId} currentGenreId={currentGenreId} onManageCategories={() => setShowCategoryManager(true)} dict={dict} />
+      )}
 
       {/* Utility toolbar */}
       {hasAnyBooks && (
-        <div
-          className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-center"
-          data-testid="library-utility-toolbar"
-        >
-          <div className="min-w-0 flex-1">
-            <SearchBar currentQuery={currentQuery} dict={dict} />
+        <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:flex-wrap" data-testid="library-utility-toolbar">
+          <div className="flex min-w-0 w-full flex-col gap-3 sm:flex-row sm:items-center">
+            <div className="min-w-0 flex-1">
+              <SearchBar currentQuery={currentQuery} dict={dict} />
+            </div>
+            <div className="flex min-w-0 items-center gap-3 sm:flex-shrink-0">
+              <SortSelect currentSort={currentSort || 'added_at'} dict={dict} />
+              <button
+                type="button"
+                onClick={toggleSelectionMode}
+                aria-pressed={isSelectionMode}
+                className={`inline-flex h-11 flex-shrink-0 items-center gap-2 rounded-control border px-3 text-sm font-semibold transition-colors sm:px-4 ${
+                  isSelectionMode
+                    ? 'border-action bg-action/10 text-action'
+                    : 'border-line bg-surface text-content-secondary hover:border-line-strong hover:bg-surface-elevated hover:text-content'
+                }`}
+                data-testid="toggle-selection-mode-button"
+              >
+                <CheckSquare className="h-4 w-4" aria-hidden="true" />
+                <span>{dict.library.selectButton}</span>
+              </button>
+            </div>
           </div>
-          <div className="flex min-w-0 items-center gap-3 sm:flex-shrink-0">
-            <SortSelect currentSort={currentSort || 'added_at'} dict={dict} />
-            <button
-              type="button"
-              onClick={toggleSelectionMode}
-              aria-pressed={isSelectionMode}
-              className={`inline-flex h-11 flex-shrink-0 items-center gap-2 rounded-control border px-3 text-sm font-semibold transition-colors sm:px-4 ${
-                isSelectionMode
-                  ? 'border-action bg-action/10 text-action'
-                  : 'border-line bg-surface text-content-secondary hover:border-line-strong hover:bg-surface-elevated hover:text-content'
-              }`}
-              data-testid="toggle-selection-mode-button"
-            >
-              <CheckSquare className="h-4 w-4" aria-hidden="true" />
-              <span>{dict.library.selectButton}</span>
-            </button>
-          </div>
+          <LibraryOrganizationFilters categories={categories} genres={genres} currentCategoryId={currentCategoryId} currentGenreId={currentGenreId} onManageCategories={() => setShowCategoryManager(true)} dict={dict} />
         </div>
       )}
 
@@ -292,7 +309,7 @@ export function LibraryClientView({
       ) : displayedEntries.length === 0 ? (
         <EmptyState
           variant="no-results"
-          reason={currentQuery ? 'search-empty' : currentStatus ? 'status-empty' : 'search-empty'}
+          reason={currentQuery ? 'search-empty' : currentStatus || currentCategoryId || currentGenreId ? 'status-empty' : 'search-empty'}
           dict={dict}
         />
       ) : (
@@ -453,6 +470,7 @@ export function LibraryClientView({
         isShared={isPublic}
         settingsHref={isPublic ? undefined : '/profile#library-sharing'}
       />
+      <CategoryManagerDialog open={showCategoryManager} onClose={() => setShowCategoryManager(false)} categories={categories} dict={dict} />
     </div>
   );
 }

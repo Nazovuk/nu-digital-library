@@ -234,6 +234,65 @@ export type Database = {
           },
         ]
       }
+      genres: {
+        Row: {
+          created_at: string
+          id: string
+          name: string
+          normalized_name: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          name: string
+          normalized_name: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          name?: string
+          normalized_name?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      library_categories: {
+        Row: {
+          created_at: string
+          id: string
+          name: string
+          normalized_name: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          name: string
+          normalized_name: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          name?: string
+          normalized_name?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "library_categories_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       potential_work_duplicates: {
         Row: {
           confidence_score: number
@@ -388,6 +447,39 @@ export type Database = {
             columns: ["work_id"]
             isOneToOne: false
             referencedRelation: "works"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      user_library_entry_categories: {
+        Row: {
+          category_id: string
+          created_at: string
+          entry_id: string
+        }
+        Insert: {
+          category_id: string
+          created_at?: string
+          entry_id: string
+        }
+        Update: {
+          category_id?: string
+          created_at?: string
+          entry_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "user_library_entry_categories_category_id_fkey"
+            columns: ["category_id"]
+            isOneToOne: false
+            referencedRelation: "library_categories"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "user_library_entry_categories_entry_id_fkey"
+            columns: ["entry_id"]
+            isOneToOne: false
+            referencedRelation: "user_library_entries"
             referencedColumns: ["id"]
           },
         ]
@@ -772,6 +864,42 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: "work_external_identifiers_work_id_fkey"
+            columns: ["work_id"]
+            isOneToOne: false
+            referencedRelation: "works"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      work_genres: {
+        Row: {
+          created_at: string
+          genre_id: string
+          source: string
+          work_id: string
+        }
+        Insert: {
+          created_at?: string
+          genre_id: string
+          source?: string
+          work_id: string
+        }
+        Update: {
+          created_at?: string
+          genre_id?: string
+          source?: string
+          work_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "work_genres_genre_id_fkey"
+            columns: ["genre_id"]
+            isOneToOne: false
+            referencedRelation: "genres"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "work_genres_work_id_fkey"
             columns: ["work_id"]
             isOneToOne: false
             referencedRelation: "works"

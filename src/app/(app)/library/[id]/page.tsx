@@ -3,7 +3,7 @@ import { redirect, notFound } from 'next/navigation';
 import { createServerClient } from '@/lib/supabase/server';
 import { getDictionary } from '@/lib/utils/i18n';
 import { getAppLocale } from '@/lib/utils/locale-server';
-import { getLibraryEntryDetail } from '@/lib/queries/library';
+import { getLibraryEntryDetail, getUserLibraryCategories } from '@/lib/queries/library';
 import { BookDetailClient } from '@/components/library/book-detail-client';
 import { AppPageContainer } from '@/components/layout/app-page-container';
 
@@ -28,7 +28,10 @@ export default async function BookDetailPage({ params }: PageProps) {
   const userLocale = await getAppLocale();
   const dict = getDictionary(userLocale);
 
-  const entry = await getLibraryEntryDetail(id, user.id);
+  const [entry, categories] = await Promise.all([
+    getLibraryEntryDetail(id, user.id),
+    getUserLibraryCategories(user.id),
+  ]);
 
   if (!entry) {
     notFound();
@@ -44,7 +47,7 @@ export default async function BookDetailPage({ params }: PageProps) {
 
   return (
     <AppPageContainer testId="book-detail-page">
-      <BookDetailClient entry={entry} dict={dict} ownerDisplayName={ownerDisplayName} />
+      <BookDetailClient entry={entry} dict={dict} ownerDisplayName={ownerDisplayName} allCategories={categories} />
     </AppPageContainer>
   );
 }
