@@ -56,6 +56,10 @@ export type SearchResult<T> = {
   suggestion: string | null;
 };
 
+function normalizedIsbn(value: string | null | undefined): string {
+  return (value || '').replace(/[^0-9Xx]/g, '').toUpperCase();
+}
+
 /**
  * Unified library search algorithm with token-order independence and fuzzy "Did you mean?" suggestions.
  */
@@ -76,54 +80,57 @@ export function filterAndRankLibraryEntries<T>(
     return { matches: entries, suggestion: null };
   }
 
-  const exactOrTokenMatches: T[] = [];
+  const rankedMatches: Array<{ entry: T; score: number; index: number }> = [];
 
-  for (const entry of entries) {
+  entries.forEach((entry, index) => {
     const fields = getFields(entry);
     const titleNorm = normalizeForSearch(fields.title);
     const subtitleNorm = fields.subtitle ? normalizeForSearch(fields.subtitle) : '';
     const publisherNorm = fields.publisher ? normalizeForSearch(fields.publisher) : '';
-    const isbnNorm = fields.isbn ? normalizeForSearch(fields.isbn) : '';
     const authorNorms = fields.authors.map((a) => normalizeForSearch(a));
     const categoryNorms = (fields.categories || []).map((category) => normalizeForSearch(category));
     const genreNorms = (fields.genres || []).map((genre) => normalizeForSearch(genre));
     const combinedAuthorsNorm = authorNorms.join(' ');
     const combinedOrganizationNorm = [...categoryNorms, ...genreNorms].join(' ');
+    const queryIsbn = normalizedIsbn(trimmed);
+    const entryIsbn = normalizedIsbn(fields.isbn);
 
-    // 1. Direct substring check
-    const isDirectMatch =
-      titleNorm.includes(qNorm) ||
-      subtitleNorm.includes(qNorm) ||
-      publisherNorm.includes(qNorm) ||
-      isbnNorm.includes(qNorm) ||
-      combinedAuthorsNorm.includes(qNorm) ||
-      authorNorms.some((an) => an.includes(qNorm)) ||
-      combinedOrganizationNorm.includes(qNorm);
+    let score = 0;
 
-    if (isDirectMatch) {
-      exactOrTokenMatches.push(entry);
-      continue;
-    }
+    if (queryIsbn.length >= 10 && entryIsbn === queryIsbn) score = 1000;
+    else if (titleNorm === qNorm) score = 900;
+    else if (titleNorm.startsWith(qNorm)) score = 825;
+    else if (titleNorm.includes(qNorm)) score = 775;
+    else if (authorNorms.some((author) => author === qNorm)) score = 725;
+    else if (combinedAuthorsNorm.includes(qNorm)) score = 675;
+    else if (subtitleNorm.includes(qNorm)) score = 575;
+    else if (publisherNorm.includes(qNorm)) score = 525;
+    else if (categoryNorms.some((category) => category === qNorm)) score = 425;
+    else if (categoryNorms.some((category) => category.includes(qNorm))) score = 400;
+    else if (genreNorms.some((genre) => genre === qNorm)) score = 375;
+    else if (genreNorms.some((genre) => genre.includes(qNorm))) score = 350;
+    else if (entryIsbn.includes(queryIsbn) && queryIsbn.length >= 4) score = 325;
 
-    // 2. Token-order-insensitive match (all query tokens must match somewhere in title/authors/publisher)
-    const allTokensMatch = qTokens.every((token) => {
+    // Token-order-insensitive fallback. Every query token must be present.
+    const allTokensMatch = score === 0 && qTokens.every((token) => {
+      const isbnToken = normalizedIsbn(token);
       return (
         titleNorm.includes(token) ||
         subtitleNorm.includes(token) ||
         publisherNorm.includes(token) ||
-        isbnNorm.includes(token) ||
+        (isbnToken.length >= 4 && entryIsbn.includes(isbnToken)) ||
         combinedAuthorsNorm.includes(token) ||
         combinedOrganizationNorm.includes(token)
       );
     });
 
-    if (allTokensMatch) {
-      exactOrTokenMatches.push(entry);
-    }
-  }
+    if (allTokensMatch) score = 250;
+    if (score > 0) rankedMatches.push({ entry, score, index });
+  });
 
-  if (exactOrTokenMatches.length > 0) {
-    return { matches: exactOrTokenMatches, suggestion: null };
+  if (rankedMatches.length > 0) {
+    rankedMatches.sort((a, b) => b.score - a.score || a.index - b.index);
+    return { matches: rankedMatches.map(({ entry }) => entry), suggestion: null };
   }
 
   // 3. Fuzzy matching for "Did you mean?" suggestion

@@ -121,7 +121,8 @@ describe('LibraryClientView production-distribution regression', () => {
   });
 
   it('preserves the collection for empty search, search/clear, and every sort', () => {
-    const searchMarkup = renderLibrary(entries, null, 'insan');
+    const serverFilteredEntries = entries.filter((entry) => entry.book.title === 'İnsan Sonrası');
+    const searchMarkup = renderLibrary(serverFilteredEntries, null, 'insan');
     expect(renderedCardCount(searchMarkup)).toBe(1);
     expect(searchMarkup).toContain('İnsan Sonrası');
 
@@ -132,6 +133,13 @@ describe('LibraryClientView production-distribution regression', () => {
       const sortedMarkup = renderLibrary([...entries], null, '', sort);
       expect(renderedCardCount(sortedMarkup)).toBe(29);
     }
+  });
+
+  it('trusts the server result instead of independently reconstructing filters', () => {
+    const serverResult = [entries[1]];
+    const markup = renderLibrary(serverResult, null, 'a query not present on this card');
+    expect(renderedCardCount(markup)).toBe(1);
+    expect(markup).toContain(serverResult[0].book.title);
   });
 
   it('keeps both Reading cards regardless of started_at presence', () => {

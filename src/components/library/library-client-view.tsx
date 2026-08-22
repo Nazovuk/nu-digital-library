@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import {
   Library as LibraryIcon,
   Plus,
@@ -19,13 +19,13 @@ import type { Genre, LibraryCategoryWithCount, LibraryEntryWithBook, LibraryQuer
 import type { Dictionary, Locale } from '@/lib/utils/i18n';
 import { formatBookCount } from '@/lib/utils/i18n';
 import type { Database } from '@/types/database';
+import { clearLibraryDiscoveryParams, type RatingFilter } from '@/lib/utils/library-discovery';
 import { BookCard } from './book-card';
 import { StatusFilter } from './status-filter';
 import { SearchBar } from './search-bar';
 import { SortSelect } from './sort-select';
 import { EmptyState } from './empty-state';
 import { bulkRemoveLibraryEntriesAction } from '@/lib/actions/library';
-import { filterAndRankLibraryEntries } from '@/lib/utils/search-utils';
 import { ShareModal } from '@/components/library/share-modal';
 import { LibraryOrganizationFilters } from './library-organization-filters';
 import { CategoryManagerDialog } from './category-manager-dialog';
@@ -34,12 +34,16 @@ type BookStatus = Database['public']['Enums']['book_status'];
 
 interface LibraryClientViewProps {
   initialEntries: LibraryEntryWithBook[];
+  initialSuggestion?: string | null;
   initialCounts: { all: number; read: number; reading: number; want_to_read: number; to_buy: number };
   currentStatus: BookStatus | null;
   currentQuery: string;
   currentSort: LibraryQueryParams['sort'];
   currentCategoryId?: string | null;
   currentGenreId?: string | null;
+  currentRating?: RatingFilter | null;
+  currentHasNotes?: boolean;
+  currentHasQuotes?: boolean;
   categories?: LibraryCategoryWithCount[];
   genres?: Genre[];
   userLocale: Locale;
@@ -50,12 +54,16 @@ interface LibraryClientViewProps {
 
 export function LibraryClientView({
   initialEntries,
+  initialSuggestion = null,
   initialCounts,
   currentStatus,
   currentQuery,
   currentSort,
   currentCategoryId = null,
   currentGenreId = null,
+  currentRating = null,
+  currentHasNotes = false,
+  currentHasQuotes = false,
   categories = [],
   genres = [],
   userLocale,
@@ -64,6 +72,7 @@ export function LibraryClientView({
   isPublic = false,
 }: LibraryClientViewProps) {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const [showShareModal, setShowShareModal] = useState(false);
   const [showCategoryManager, setShowCategoryManager] = useState(false);
   const [entries, setEntries] = useState<LibraryEntryWithBook[]>(initialEntries);
@@ -82,20 +91,14 @@ export function LibraryClientView({
   const [isDeleting, setIsDeleting] = useState(false);
   const [toastMessage, setToastMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
-  const searchResult = React.useMemo(() => {
-    return filterAndRankLibraryEntries(entries, currentQuery, (e) => ({
-      title: e.book.title,
-      subtitle: e.book.subtitle,
-      authors: e.authors.map((a) => a.name),
-      publisher: e.book.publisher,
-      isbn: e.book.primary_isbn,
-      categories: e.categories?.map((category) => category.name),
-      genres: e.genres?.map((genre) => genre.name),
-    }));
-  }, [entries, currentQuery]);
+  const displayedEntries = entries;
+  const suggestion = initialSuggestion;
 
-  const displayedEntries = searchResult.matches;
-  const suggestion = searchResult.suggestion;
+  const clearAllDiscovery = () => {
+    const next = clearLibraryDiscoveryParams(new URLSearchParams(searchParams.toString()));
+    const query = next.toString();
+    router.push(`/library${query ? `?${query}` : ''}`);
+  };
 
   const handleSuggestionClick = (suggestedQuery: string) => {
     const params = new URLSearchParams(window.location.search);
@@ -252,7 +255,7 @@ export function LibraryClientView({
         </div>
       )}
       {!hasAnyBooks && (
-        <LibraryOrganizationFilters categories={categories} genres={genres} currentCategoryId={currentCategoryId} currentGenreId={currentGenreId} onManageCategories={() => setShowCategoryManager(true)} dict={dict} />
+        <LibraryOrganizationFilters categories={categories} genres={genres} currentCategoryId={currentCategoryId} currentGenreId={currentGenreId} currentRating={currentRating} currentHasNotes={currentHasNotes} currentHasQuotes={currentHasQuotes} onManageCategories={() => setShowCategoryManager(true)} dict={dict} />
       )}
 
       {/* Utility toolbar */}
@@ -280,7 +283,7 @@ export function LibraryClientView({
               </button>
             </div>
           </div>
-          <LibraryOrganizationFilters categories={categories} genres={genres} currentCategoryId={currentCategoryId} currentGenreId={currentGenreId} onManageCategories={() => setShowCategoryManager(true)} dict={dict} />
+          <LibraryOrganizationFilters categories={categories} genres={genres} currentCategoryId={currentCategoryId} currentGenreId={currentGenreId} currentRating={currentRating} currentHasNotes={currentHasNotes} currentHasQuotes={currentHasQuotes} onManageCategories={() => setShowCategoryManager(true)} dict={dict} />
         </div>
       )}
 
@@ -309,8 +312,9 @@ export function LibraryClientView({
       ) : displayedEntries.length === 0 ? (
         <EmptyState
           variant="no-results"
-          reason={currentQuery ? 'search-empty' : currentStatus || currentCategoryId || currentGenreId ? 'status-empty' : 'search-empty'}
+          reason={currentQuery ? 'search-empty' : currentStatus || currentCategoryId || currentGenreId || currentRating || currentHasNotes || currentHasQuotes ? 'status-empty' : 'search-empty'}
           dict={dict}
+          onClearFilters={clearAllDiscovery}
         />
       ) : (
         <div

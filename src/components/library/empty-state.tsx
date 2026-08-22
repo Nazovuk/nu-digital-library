@@ -7,9 +7,10 @@ interface EmptyStateProps {
   variant: 'empty' | 'no-results';
   reason: 'library-empty' | 'status-empty' | 'search-empty';
   dict: Dictionary;
+  onClearFilters?: () => void;
 }
 
-export function EmptyState({ variant, reason, dict }: EmptyStateProps) {
+export function EmptyState({ variant, reason, dict, onClearFilters }: EmptyStateProps) {
   const title = variant === 'empty' ? dict.library.emptyTitle : dict.library.noResultsTitle;
   const subtitle = variant === 'empty' ? dict.library.emptySubtitle : dict.library.noResultsSubtitle;
   const Icon = variant === 'empty' ? BookOpen : Search;
@@ -36,6 +37,17 @@ export function EmptyState({ variant, reason, dict }: EmptyStateProps) {
           <Plus className="h-4 w-4" aria-hidden="true" />
           {dict.library.addBookButton}
         </Link>
+      )}
+      {variant === 'no-results' && onClearFilters && (
+        <button
+          type="button"
+          onClick={onClearFilters}
+          className="inline-flex h-11 items-center rounded-control border border-line bg-surface-elevated px-4 text-sm font-semibold text-content-secondary transition-colors hover:border-line-strong hover:text-content"
+          aria-label={dict.library.clearAllFilters}
+          data-testid="no-results-clear-all"
+        >
+          {dict.library.clearAllFilters}
+        </button>
       )}
     </div>
   );

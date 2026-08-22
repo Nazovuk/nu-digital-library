@@ -111,6 +111,8 @@ export interface Dictionary {
     sortLabel: string;
     noResultsTitle: string;
     noResultsSubtitle: string;
+    clearAllFilters: string;
+    clearSearch: string;
     booksCount: string;
     selectButton: string;
     cancelSelectionButton: string;
@@ -160,6 +162,25 @@ export interface Dictionary {
     activeCategory: string;
     activeGenre: string;
     clearFilter: string;
+  };
+  discovery: {
+    filtersButton: string;
+    activeFilterCount: string;
+    activeFiltersLabel: string;
+    ratingLabel: string;
+    ratingAny: string;
+    ratingFive: string;
+    ratingFourPlus: string;
+    ratingThreePlus: string;
+    ratingTwoPlus: string;
+    ratingOnePlus: string;
+    ratingUnrated: string;
+    activeRating: string;
+    hasNotes: string;
+    hasQuotes: string;
+    clearRating: string;
+    clearNotes: string;
+    clearQuotes: string;
   };
   bookDetail: {
     myLibraryTitle: string;
@@ -678,6 +699,8 @@ export const dictionaries: Record<Locale, Dictionary> = {
       sortLabel: 'Sort by',
       noResultsTitle: 'No books match your search',
       noResultsSubtitle: 'Try adjusting your search or filters.',
+      clearAllFilters: 'Clear all',
+      clearSearch: 'Clear search query',
       booksCount: 'books',
       selectButton: 'Select',
       cancelSelectionButton: 'Cancel',
@@ -727,6 +750,25 @@ export const dictionaries: Record<Locale, Dictionary> = {
       activeCategory: 'Category: {name}',
       activeGenre: 'Genre: {name}',
       clearFilter: 'Clear {name} filter',
+    },
+    discovery: {
+      filtersButton: 'Filters',
+      activeFilterCount: '{count} active filters',
+      activeFiltersLabel: 'Active library filters',
+      ratingLabel: 'Rating',
+      ratingAny: 'Any rating',
+      ratingFive: '5 stars',
+      ratingFourPlus: '4+ stars',
+      ratingThreePlus: '3+ stars',
+      ratingTwoPlus: '2+ stars',
+      ratingOnePlus: '1+ star',
+      ratingUnrated: 'Not rated',
+      activeRating: 'Rating: {rating}',
+      hasNotes: 'Has notes',
+      hasQuotes: 'Has quotes',
+      clearRating: 'Clear rating filter',
+      clearNotes: 'Clear notes filter',
+      clearQuotes: 'Clear quotes filter',
     },
     bookDetail: {
       myLibraryTitle: 'My Library',
@@ -1243,6 +1285,8 @@ export const dictionaries: Record<Locale, Dictionary> = {
       sortLabel: 'Sıralama',
       noResultsTitle: 'Aramanızla eşleşen kitap yok',
       noResultsSubtitle: 'Aramanızı veya filtrelerinizi ayarlamayı deneyin.',
+      clearAllFilters: 'Tümünü temizle',
+      clearSearch: 'Aramayı temizle',
       booksCount: 'kitap',
       selectButton: 'Seç',
       cancelSelectionButton: 'İptal',
@@ -1292,6 +1336,25 @@ export const dictionaries: Record<Locale, Dictionary> = {
       activeCategory: 'Kategori: {name}',
       activeGenre: 'Tür: {name}',
       clearFilter: '{name} filtresini temizle',
+    },
+    discovery: {
+      filtersButton: 'Filtreler',
+      activeFilterCount: '{count} etkin filtre',
+      activeFiltersLabel: 'Etkin kütüphane filtreleri',
+      ratingLabel: 'Puan',
+      ratingAny: 'Tüm puanlar',
+      ratingFive: '5 yıldız',
+      ratingFourPlus: '4+ yıldız',
+      ratingThreePlus: '3+ yıldız',
+      ratingTwoPlus: '2+ yıldız',
+      ratingOnePlus: '1+ yıldız',
+      ratingUnrated: 'Puanlanmamış',
+      activeRating: 'Puan: {rating}',
+      hasNotes: 'Notu var',
+      hasQuotes: 'Alıntısı var',
+      clearRating: 'Puan filtresini temizle',
+      clearNotes: 'Not filtresini temizle',
+      clearQuotes: 'Alıntı filtresini temizle',
     },
     bookDetail: {
       myLibraryTitle: 'Kütüphanem',

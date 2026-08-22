@@ -71,6 +71,7 @@ export function SearchBar({ currentQuery, dict }: SearchBarProps) {
         value={value}
         onChange={handleChange}
         placeholder={dict.library.searchPlaceholder}
+        aria-label={dict.library.searchPlaceholder}
         enterKeyHint="search"
         autoCapitalize="none"
         autoCorrect="off"
@@ -83,7 +84,7 @@ export function SearchBar({ currentQuery, dict }: SearchBarProps) {
           type="button"
           onClick={handleClear}
           className="absolute right-0 top-0 inline-flex h-11 w-11 items-center justify-center rounded-control text-content-muted transition-colors hover:text-content"
-          aria-label="Clear search query"
+          aria-label={dict.library.clearSearch}
           data-testid="search-clear-button"
         >
           <X className="h-4 w-4" aria-hidden="true" />

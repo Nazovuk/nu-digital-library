@@ -1,10 +1,23 @@
 # CURRENT STATUS — NU Digital Library
 
 **Last Updated**: 2026-08-22
-**Current Phase**: V1.2B — Personal Book Layer release qualification
+**Current Phase**: V1.2C — Smart Search & Discovery release qualification
 **Production Deployment**: Live on Vercel (`https://nu-digital-library.vercel.app`)  
-**Production Includes**: V1.2A; V1.2B remains local until migration, CI, and deployment gates complete
+**Production Includes**: V1.2A and V1.2B; V1.2C remains local until CI and deployment gates complete
 **Canonical Local Checkout**: `/Users/nazov1907/Developer/NU Digital Library`
+
+---
+
+## 2026-08-22 V1.2C Smart Search & Discovery
+
+- Replaced the duplicated server/client Library filtering pipeline with a server-owned discovery result. `LibraryClientView` renders the authoritative cards and handles only URL interaction/presentation, so a client-side reconstruction can no longer silently turn a successful server result into zero cards.
+- Extended deterministic free-text ranking across title, subtitle, author, exact ISBN, publisher, private Category name, and canonical Genre name. Exact ISBN and exact normalized title rank first; conservative fuzzy behavior remains suggestion-only, with Turkish/Unicode normalization preserved.
+- Added compact structured filters for Category, Genre, Rating (`5`, `4plus`, `3plus`, `2plus`, `1plus`, `unrated`), `has_notes=true`, and `has_quotes=true`. All active dimensions, existing status, and free text compose with AND semantics and stable URL state.
+- Added removable active-filter chips, discovery-only Clear All that preserves unrelated route state, a responsive filter disclosure with Escape/focus restoration, and a no-results Clear All action. Book Cards remain cover-first and unchanged.
+- Added owner-only annotation-existence hydration through two bulk `entry_id` queries. Note/Quote bodies are not loaded into the Library and annotation-content search is intentionally deferred; public search continues using sanitized public data only.
+- No schema, migration, index, provider, AI, OCR, ingestion, lifecycle, or sharing-permission change was required. Main, author, organization, annotation, and count query failures now throw into the existing safe error boundary instead of masquerading as a legitimate empty result.
+- Focused Smart Search and frozen-scope regression passed 18 files / 184 tests. The final local gate passed with lint 0 errors / 28 retained warnings, TypeScript PASS, 78 deterministic Vitest files / 512 tests PASS, and production build PASS. The first gate attempt reached 512/512 tests but its build was denied only by sandbox access to `.next/trace-build`; the unchanged gate passed with authorized local build access.
+- Read-only pre-release production aggregates are 29 entries (7 Read / 2 Reading / 19 Want to Read / 1 To Buy), 0 Categories, 0 Category assignments, 0 rated entries, 0 Notes, 0 Quotes, 0 Genres, and 0 Work/Genre assignments. No synthetic production data was created.
 
 ---
 

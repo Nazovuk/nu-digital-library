@@ -102,6 +102,14 @@ Maps a user to a Work and selected/preferred edition in their personal collectio
 - `updated_at` (TIMESTAMPTZ, Default: `NOW()`)
 - Uniqueness is enforced at the user/Work relationship boundary, preserving one library relationship across editions.
 
+#### V1.2C owner-library discovery query
+
+- The owner Library base query selects the active status scope and the private `rating` with owner RLS.
+- Authors, Category assignments, Genres, Note existence, and Quote existence are hydrated with bounded bulk queries over the candidate entry/Work identifiers; there is no per-card query and annotation bodies are not loaded.
+- A single server data-layer pipeline applies Category, Genre, Rating, Has Notes, Has Quotes, free text, ranking, and sort before the card collection reaches the client.
+- No V1.2C migration or index is required for the current schema and library scale. Existing owner/index paths support entry-scoped annotation existence checks.
+- Public library/book functions remain fixed-shape and do not return Rating, Categories, Notes, Quotes, or annotation identifiers.
+
 #### Read Date (`read_at`) Data Rules:
 1. `read_at` stores a date-only value (no time component).
 2. When a book is added directly with status `READ`, `read_at` automatically defaults to `CURRENT_DATE`.

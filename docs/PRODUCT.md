@@ -41,7 +41,7 @@ Optional supporting attribution: *by Nazov Ventures* (kept subtle and secondary 
    - Changing status away from `Read` preserves historical `read_at` data; returning to `Read` reuses existing `read_at`.
    - Shown only for `Read` books with locale-aware formatting (`en` and `tr`).
    - *Note*: Specification & database model updated in Phase 2; actual CRUD behavior implemented in Phase 3.
-7. **Visual Library View**: Grid/Bookshelf view supporting status filters (`All`, `Read`, `Reading`, `Want to Read`), category/author filters, and sorting (`Recently Added`, `Title`, `Author`, `Publication Year`).
+7. **Visual Library View & Smart Discovery**: Cover-first grid supporting deterministic search across title, subtitle, author, ISBN, publisher, private Category, and canonical Genre; AND-composed status, Category, Genre, private Rating, Has Notes, and Has Quotes filters; stable URL state; and sorting (`Recently Added`, `Title`, `Author`, `Publication Year`). Default Library search is database/local driven and never invokes AI or metadata providers.
 8. **Book Details & AI Summary**: Comprehensive metadata display with concise AI-generated summary (spoiler-free by default for fiction).
 9. **Personal Book Layer**: An optional 1–5 rating plus zero or more plain-text notes and saved quotes per library entry, strictly owner-private.
 10. **AI Recommendations**: Similar-book recommendations with brief explanations of why each book was suggested, plus list of other works by the same author.

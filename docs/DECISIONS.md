@@ -254,3 +254,18 @@
   3. Restore direct `user_library_entries` SELECT to owner-only. Preserve existing public-library and shared-book behavior through fixed-shape `get_public_library_entries` and `get_public_shared_entry` functions that omit all personal-layer fields.
   4. Keep rating compact in My Library; keep Notes and Quotes collapsed in a Personal section. Do not add any of them to Book Cards or public views.
 - **Consequences**: Share tokens cannot select ratings or annotations, existing entries naturally begin with `rating = NULL`, and annotation deletion cannot delete canonical Work/Edition identity. Future `rating`, `has:notes`, and `has:quotes` filters remain schema-feasible without redesign.
+
+---
+
+## ADR-027: Server-Owned Deterministic Library Discovery
+
+- **Status**: Decided & Implemented in V1.2C
+- **Context**: Library search was applied in the server query and then reconstructed in `LibraryClientView`. Counts came from another query, leaving a historical failure class where correct status badges could coexist with zero rendered cards. V1.2B made Rating and annotation existence available for private discovery without allowing those fields on public routes.
+- **Decision**:
+  1. Make the owner server/data layer the only source of truth for the card collection. The client manages URL interactions and renders the returned entries without reapplying search rules.
+  2. Keep normal free text deterministic across bibliographic identity plus private Category and canonical Genre names. Rank exact ISBN, exact normalized title, title, author, subtitle, publisher, Category, and Genre in that order; fuzzy matching remains a conservative suggestion only.
+  3. Compose status, Category, Genre, discrete Rating, Has Notes, Has Quotes, and free text with AND semantics. Persist meaningful state through `q`, `status`, `sort`, `category`, `genre`, `rating`, `has_notes`, and `has_quotes` URL parameters.
+  4. Hydrate Note/Quote existence using bulk identifier-only owner queries. Do not load annotation bodies into the Library and defer annotation-content search until a justified private search architecture exists.
+  5. Keep public search on sanitized public rows and canonical Genres only. Do not accept or expose Rating, Categories, Notes, or Quotes through public discovery.
+  6. Propagate data-query failures to the existing safe route error boundary; never translate a failed query into an empty collection.
+- **Consequences**: Refresh and browser navigation reproduce one deterministic result, counts/cards cannot diverge through client re-filtering, Book Cards remain uncluttered, and no AI/provider call, external search service, schema migration, or annotation-content exposure is introduced.

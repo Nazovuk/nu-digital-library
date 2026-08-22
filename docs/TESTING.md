@@ -62,3 +62,10 @@ NU Digital Library requires empirical runtime verification before any phase or f
   - Health check endpoint `/api/health` returns `200 OK` (`database: connected`).
   - Production build checks (`npm run build`) complete cleanly with 0 TypeScript/ESLint warnings.
   - Vitest test suite (`npm run test`) runs and passes 100%.
+
+### 3.6 V1.2C Smart Search & Discovery regression
+- Call the real `filterAndRankLibraryEntries`, structured-filter utilities, Library query boundary, and filter components rather than reproducing their rules in test-only helpers.
+- Cover empty/title/author/ISBN/publisher/Category/Genre/Turkish search, exact-over-fuzzy ranking, all Rating modes, Note/Quote existence, full multi-dimensional AND composition, URL preservation/cleanup, every existing sort, and legitimate no-results behavior.
+- Prove the owner query uses bulk annotation identifier reads, propagates query errors, and leaves `LibraryClientView` free of independent filtering.
+- Retain V1.2A/V1.2B privacy, Categories/Genres, Rating/Notes/Quotes, lifecycle, sharing, ingestion, ISBN provenance, canonical persistence, `İnsan Sonrası`, and production mutation-firewall regressions in the focused release gate.
+- Public qualification must confirm that private Rating, Categories, Notes, Quotes, and annotation identifiers remain unavailable through public library, public book, and share-token paths.

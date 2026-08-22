@@ -1,6 +1,10 @@
 import { createServerClient } from '@/lib/supabase/server';
 import type { Database } from '@/types/database';
 import { filterAndRankLibraryEntries } from '@/lib/utils/search-utils';
+import {
+  applyLibraryStructuredFilters,
+  type RatingFilter,
+} from '@/lib/utils/library-discovery';
 
 type BookStatus = Database['public']['Enums']['book_status'];
 
@@ -62,6 +66,9 @@ export type LibraryEntryWithBook = {
   updated_at: string;
   share_token: string;
   is_shared: boolean;
+  rating?: number | null;
+  has_notes?: boolean;
+  has_quotes?: boolean;
   book: {
     id: string;
     title: string;
@@ -86,6 +93,9 @@ export type LibraryQueryParams = {
   categoryId?: string | null;
   genreId?: string | null;
   includePrivateCategories?: boolean;
+  rating?: RatingFilter | null;
+  hasNotes?: boolean;
+  hasQuotes?: boolean;
 };
 
 interface RawWorkAuthorRow {
@@ -107,6 +117,7 @@ interface RawEntryJoinRow {
   updated_at: string;
   share_token: string;
   is_shared: boolean;
+  rating: number | null;
   preferred_edition: LinkedEdition & { description: string | null } | null;
   work: {
     id: string;
@@ -170,32 +181,33 @@ async function loadEntryOrganization(
   const categoryMap = new Map<string, LibraryCategory[]>();
   const genreMap = new Map<string, Genre[]>();
 
-  if (includePrivateCategories && entryIds.length > 0) {
-    const { data, error } = await supabase
+  const categoryPromise = includePrivateCategories && entryIds.length > 0
+    ? supabase
       .from('user_library_entry_categories')
       .select('entry_id, category:library_categories!inner(id, name, normalized_name)')
-      .in('entry_id', entryIds);
-
-    if (error) throw new Error(`Category query failed (${error.code || 'unknown'})`);
-    for (const link of (data || []) as unknown as RawCategoryLinkRow[]) {
-      const current = categoryMap.get(link.entry_id) || [];
-      current.push(link.category);
-      categoryMap.set(link.entry_id, current);
-    }
-  }
-
-  if (workIds.length > 0) {
-    const { data, error } = await supabase
+      .in('entry_id', entryIds)
+    : Promise.resolve({ data: [], error: null });
+  const genrePromise = workIds.length > 0
+    ? supabase
       .from('work_genres')
       .select('work_id, genre:genres!inner(id, name, normalized_name)')
-      .in('work_id', workIds);
+      .in('work_id', workIds)
+    : Promise.resolve({ data: [], error: null });
 
-    if (error) throw new Error(`Genre query failed (${error.code || 'unknown'})`);
-    for (const link of (data || []) as unknown as RawGenreLinkRow[]) {
-      const current = genreMap.get(link.work_id) || [];
-      current.push(link.genre);
-      genreMap.set(link.work_id, current);
-    }
+  const [categoryResult, genreResult] = await Promise.all([categoryPromise, genrePromise]);
+
+  if (categoryResult.error) throw new Error(`Category query failed (${categoryResult.error.code || 'unknown'})`);
+  for (const link of (categoryResult.data || []) as unknown as RawCategoryLinkRow[]) {
+    const current = categoryMap.get(link.entry_id) || [];
+    current.push(link.category);
+    categoryMap.set(link.entry_id, current);
+  }
+
+  if (genreResult.error) throw new Error(`Genre query failed (${genreResult.error.code || 'unknown'})`);
+  for (const link of (genreResult.data || []) as unknown as RawGenreLinkRow[]) {
+    const current = genreMap.get(link.work_id) || [];
+    current.push(link.genre);
+    genreMap.set(link.work_id, current);
   }
 
   for (const values of categoryMap.values()) values.sort((a, b) => a.name.localeCompare(b.name));
@@ -204,10 +216,37 @@ async function loadEntryOrganization(
   return { categoryMap, genreMap };
 }
 
-export async function getUserLibraryEntries(
+async function loadPersonalDiscoveryExistence(
+  supabase: ServerSupabaseClient,
+  userId: string,
+  entryIds: string[]
+) {
+  const noteEntryIds = new Set<string>();
+  const quoteEntryIds = new Set<string>();
+  if (entryIds.length === 0) return { noteEntryIds, quoteEntryIds };
+
+  const [notesResult, quotesResult] = await Promise.all([
+    supabase.from('library_notes').select('entry_id').eq('user_id', userId).in('entry_id', entryIds),
+    supabase.from('library_quotes').select('entry_id').eq('user_id', userId).in('entry_id', entryIds),
+  ]);
+
+  if (notesResult.error) throw new Error(`Library note existence query failed (${notesResult.error.code || 'unknown'})`);
+  if (quotesResult.error) throw new Error(`Library quote existence query failed (${quotesResult.error.code || 'unknown'})`);
+  for (const row of notesResult.data || []) noteEntryIds.add(row.entry_id);
+  for (const row of quotesResult.data || []) quoteEntryIds.add(row.entry_id);
+
+  return { noteEntryIds, quoteEntryIds };
+}
+
+export type LibraryDiscoveryResult = {
+  entries: LibraryEntryWithBook[];
+  suggestion: string | null;
+};
+
+export async function getUserLibraryDiscovery(
   userId: string,
   params: LibraryQueryParams = {}
-): Promise<LibraryEntryWithBook[]> {
+): Promise<LibraryDiscoveryResult> {
   const supabase = await createServerClient();
 
   let query = supabase
@@ -222,6 +261,7 @@ export async function getUserLibraryEntries(
       updated_at,
       share_token,
       is_shared,
+      rating,
       preferred_edition:books!user_library_entries_preferred_edition_id_fkey (
         id,
         title,
@@ -266,9 +306,10 @@ export async function getUserLibraryEntries(
 
   const typedEntries = entries as unknown as RawEntryJoinRow[];
   const workIds = typedEntries.map((e) => e.work_id).filter(Boolean);
-  if (workIds.length === 0) return [];
+  if (workIds.length === 0) return { entries: [], suggestion: null };
 
-  const { data: workAuthors } = await supabase
+  const entryIds = typedEntries.map((entry) => entry.id);
+  const workAuthorsPromise = supabase
     .from('work_authors')
     .select(`
       work_id,
@@ -281,6 +322,18 @@ export async function getUserLibraryEntries(
     .in('work_id', workIds)
     .order('author_order', { ascending: true });
 
+  const [
+    { data: workAuthors, error: workAuthorsError },
+    { categoryMap, genreMap },
+    { noteEntryIds, quoteEntryIds },
+  ] = await Promise.all([
+    workAuthorsPromise,
+    loadEntryOrganization(supabase, entryIds, workIds, params.includePrivateCategories === true),
+    loadPersonalDiscoveryExistence(supabase, userId, entryIds),
+  ]);
+
+  if (workAuthorsError) throw new Error(`Library author query failed (${workAuthorsError.code || 'unknown'})`);
+
   const authorMap = new Map<string, { id: string; name: string }[]>();
   if (workAuthors) {
     for (const wa of workAuthors as unknown as RawWorkAuthorRow[]) {
@@ -289,13 +342,6 @@ export async function getUserLibraryEntries(
       authorMap.set(wa.work_id, existing);
     }
   }
-
-  const { categoryMap, genreMap } = await loadEntryOrganization(
-    supabase,
-    typedEntries.map((entry) => entry.id),
-    workIds,
-    params.includePrivateCategories === true
-  );
 
   let result: LibraryEntryWithBook[] = typedEntries.map((entry) => {
     const prefEd = entry.preferred_edition || {
@@ -320,6 +366,9 @@ export async function getUserLibraryEntries(
       updated_at: entry.updated_at,
       share_token: entry.share_token,
       is_shared: entry.is_shared,
+      rating: entry.rating,
+      has_notes: noteEntryIds.has(entry.id),
+      has_quotes: quoteEntryIds.has(entry.id),
       book: prefEd,
       authors: authorMap.get(entry.work_id) || [],
       categories: categoryMap.get(entry.id) || [],
@@ -327,8 +376,15 @@ export async function getUserLibraryEntries(
     };
   });
 
-  result = applyLibraryOrganizationFilters(result, params.categoryId, params.genreId);
+  result = applyLibraryStructuredFilters(result, {
+    categoryId: params.categoryId,
+    genreId: params.genreId,
+    rating: params.rating,
+    hasNotes: params.hasNotes,
+    hasQuotes: params.hasQuotes,
+  });
 
+  let suggestion: string | null = null;
   if (params.search && params.search.trim()) {
     const searchResult = filterAndRankLibraryEntries(result, params.search, (e) => ({
       title: e.book.title,
@@ -340,6 +396,7 @@ export async function getUserLibraryEntries(
       genres: e.genres?.map((genre) => genre.name),
     }));
     result = searchResult.matches;
+    suggestion = searchResult.suggestion;
   }
 
   if (params.sort === 'title') {
@@ -362,7 +419,14 @@ export async function getUserLibraryEntries(
     });
   }
 
-  return result;
+  return { entries: result, suggestion };
+}
+
+export async function getUserLibraryEntries(
+  userId: string,
+  params: LibraryQueryParams = {}
+): Promise<LibraryEntryWithBook[]> {
+  return (await getUserLibraryDiscovery(userId, params)).entries;
 }
 
 export async function getLibraryEntryDetail(

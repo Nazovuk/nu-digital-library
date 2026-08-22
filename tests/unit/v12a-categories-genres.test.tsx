@@ -117,6 +117,7 @@ describe('V1.2A Categories and Genres', () => {
 
   it('7. preserves existing URL state when Category and Genre filters change', () => {
     render(<LibraryOrganizationFilters categories={[category]} genres={[genre]} currentCategoryId={null} currentGenreId={null} onManageCategories={vi.fn()} dict={dict} />);
+    fireEvent.click(screen.getByTestId('library-filters-button'));
     fireEvent.change(screen.getByTestId('category-filter-select'), { target: { value: category.id } });
     expect(mocks.push).toHaveBeenCalledWith(expect.stringContaining(`category=${category.id}`));
     expect(mocks.push).toHaveBeenCalledWith(expect.stringContaining('status=want_to_read'));
@@ -179,6 +180,7 @@ describe('V1.2A Categories and Genres', () => {
     const turkish = getDictionary('tr').organization;
     expect(Object.keys(english)).toEqual(Object.keys(turkish));
     const { container } = render(<LibraryOrganizationFilters categories={[]} genres={[]} currentCategoryId={null} currentGenreId={null} onManageCategories={vi.fn()} dict={dict} />);
+    fireEvent.click(screen.getByTestId('library-filters-button'));
     expect(container.querySelector('.grid-cols-1')).toBeInTheDocument();
     expect(screen.getByTestId('manage-categories-button')).toHaveClass('h-11');
   });
