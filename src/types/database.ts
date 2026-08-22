@@ -1304,9 +1304,11 @@ export type Database = {
         }[]
       }
       get_canonical_isbn13: { Args: { p_isbn: string }; Returns: string }
+      import_library_backup: { Args: { p_books: Json }; Returns: Json }
       isbn10_to_isbn13: { Args: { p_isbn10: string }; Returns: string }
       normalize_author_name: { Args: { p_text: string }; Returns: string }
       normalize_title_text: { Args: { p_text: string }; Returns: string }
+      preview_library_backup: { Args: { p_books: Json }; Returns: Json }
       resolve_and_process_library_candidate: {
         Args: { p_candidate: Json }
         Returns: Json

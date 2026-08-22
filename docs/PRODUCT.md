@@ -88,6 +88,7 @@ Optional supporting attribution: *by Nazov Ventures* (kept subtle and secondary 
 | FR-16 | Metadata Quality | Explicit owner-triggered, provenance-aware enrichment that preserves Work/Edition identity and maps trusted provider subjects to controlled canonical Genres without AI | V1.2D |
 | FR-17 | Library Organization | Select up to 100 visible personal Library Entries and atomically add/remove a Category, change status, or confirm personal-entry removal without canonical metadata mutation | V1.2E |
 | FR-18 | Data Ownership | Let the authenticated owner download a versioned complete-library JSON backup and a spreadsheet-friendly CSV summary without internal IDs, tokens, evidence, or public annotation exposure | V1.2F |
+| FR-19 | Data Restore | Let the authenticated owner strictly validate, preview, confirm, and idempotently import a version-1 NU Digital Library JSON backup while preserving canonical identity, owner data, privacy, and ambiguous-item review | V1.2G |
 
 ---
 
@@ -99,6 +100,7 @@ Optional supporting attribution: *by Nazov Ventures* (kept subtle and secondary 
   3. A full public library profile view.
 - **Annotation Shielding**: Personal ratings, notes, quotes, and their internal identifiers are *never* exposed in public API endpoints, sanitized share functions, or shared UI views.
 - **Owner Export**: An authenticated owner may explicitly download library content through a private, on-request export. JSON contains the complete personal library contract, including Notes and Quotes; CSV contains counts only. Neither format contains account/profile history, database UUIDs, share tokens, credentials, sessions, provider diagnostics, or enrichment evidence.
+- **Owner Restore**: Import accepts only the version-1 NU JSON backup, previews without writes, and requires explicit confirmation. Exact canonical ISBN and deterministic no-ISBN title/author matches are reused; ambiguous items are skipped for review. Existing owner data wins, missing personal Categories/Notes/Quotes merge idempotently, imported sharing never activates, and uploaded Genre names never extend the canonical vocabulary.
 
 ---
 

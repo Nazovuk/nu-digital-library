@@ -1,10 +1,23 @@
 # CURRENT STATUS — NU Digital Library
 
 **Last Updated**: 2026-08-22
-**Current Phase**: V1.2F — Owner Library Export & Portable Backup release qualification
+**Current Phase**: V1.2G — Safe Import & Restore release qualification
 **Production Deployment**: Live on Vercel (`https://nu-digital-library.vercel.app`)  
-**Production Baseline Before Current Release**: V1.2A through V1.2E; V1.2F exact-SHA release evidence is recorded by the release run
+**Production Baseline Before Current Release**: V1.2A through V1.2F at `c32e5ab7ef455a5ccff39c57fd706552a4661def`; V1.2G evidence is recorded only after its release gates
 **Canonical Local Checkout**: `/Users/nazov1907/Developer/NU Digital Library`
+
+---
+
+## 2026-08-22 V1.2G Safe Import & Restore
+
+- Added a JSON-only `Profile → Your Data` import surface with 5 MiB/1,000-book limits, write-free preview, explicit confirmation, review-required visibility, sharing warning, bounded success/error states, EN/TR copy, accessible focus handling, and mobile-safe controls.
+- The strict parser accepts only marker `nu-digital-library-export`, version `1`, and allowlisted V1.2F fields. It validates lifecycle dates, ISBN consistency, nested limits, safe cover URLs, and dangerous keys; malformed individual books are isolated for review while an invalid envelope/version rejects the file.
+- Server actions reparse the file and confirm the signed-in user with Supabase Auth. The database independently derives `auth.uid()` and exposes authenticated-only preview/import RPCs; no client/upload owner identity, anonymous execution, or service-role browser write exists.
+- Exact ISBN reuses canonical identity. No-ISBN restoration requires one normalized title/primary-author Work and an unambiguous edition. Ambiguous candidates are skipped as `review_required`; new books use the existing identified-book ingestion boundary.
+- Confirmed import is one atomic transaction. Existing canonical and owner values win; only missing lifecycle/Rating data plus normalized Categories and deduplicated timestamped Notes/Quotes merge. Imported Genre names never extend canonical Genres, and exported sharing state never activates sharing or restores tokens.
+- Replaying the same file is idempotent and reports `already_present`; transaction constraint failures roll back earlier batch items. Clean-reset DB qualification passes 49 V1.2G assertions and 163 combined V1.2A/B/D/E/G assertions.
+- Focused frozen-scope qualification passes 33 files / 308 tests. The final local gate passes lint with 0 errors / 24 retained warnings, TypeScript, 92 deterministic Vitest files / 621 tests, and the Next.js production build.
+- Production qualification remains read-only and must not confirm a real owner import. Exact-SHA CI, deployment, health/log, and browser results are recorded only when their gates complete.
 
 ---
 

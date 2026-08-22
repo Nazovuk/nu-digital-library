@@ -3,6 +3,7 @@
 import * as React from 'react';
 import { Download, FileJson, FileSpreadsheet, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { LibraryImportSection } from '@/components/profile/library-import-section';
 import type { Dictionary } from '@/lib/utils/i18n';
 
 type ExportFormat = 'json' | 'csv';
@@ -98,6 +99,8 @@ export function LibraryExportSection({ dict }: { dict: Dictionary }) {
       >
         {result === 'success' ? dict.profile.exportReady : result === 'error' ? dict.profile.exportFailed : ''}
       </p>
+
+      <LibraryImportSection dict={dict} />
     </section>
   );
 }

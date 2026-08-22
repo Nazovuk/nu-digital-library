@@ -95,6 +95,38 @@ export interface Dictionary {
     preparingExport: string;
     exportReady: string;
     exportFailed: string;
+    importLibraryTitle: string;
+    importLibraryDescription: string;
+    importChooseFile: string;
+    importReplaceFile: string;
+    importFileHelp: string;
+    importPreviewButton: string;
+    importPreviewing: string;
+    importBooksInFile: string;
+    importNewBooks: string;
+    importAlreadyPresent: string;
+    importWillMerge: string;
+    importNeedsReview: string;
+    importInvalid: string;
+    importReviewTitle: string;
+    importReviewDescription: string;
+    importSharedNotice: string;
+    importConfirmButton: string;
+    importConfirmTitle: string;
+    importConfirmDescription: string;
+    importCancelButton: string;
+    importRunning: string;
+    importComplete: string;
+    importPartial: string;
+    importResetButton: string;
+    importUnsupportedFile: string;
+    importInvalidJson: string;
+    importUnsupportedVersion: string;
+    importFileTooLarge: string;
+    importMalformed: string;
+    importAuthenticationRequired: string;
+    importPreviewUnavailable: string;
+    importFailed: string;
     accountSecurityTitle: string;
     accountSecurityDescription: string;
     passwordAction: string;
@@ -711,6 +743,38 @@ export const dictionaries: Record<Locale, Dictionary> = {
       preparingExport: 'Preparing export…',
       exportReady: 'Export ready. Your download has started.',
       exportFailed: "We couldn't create your library export. Try again.",
+      importLibraryTitle: 'Import Library',
+      importLibraryDescription: 'Preview a NU Digital Library JSON backup, then import only entries that can be resolved safely.',
+      importChooseFile: 'Choose JSON backup',
+      importReplaceFile: 'Choose another file',
+      importFileHelp: 'JSON export version 1 only. Maximum 5 MB and 1,000 books.',
+      importPreviewButton: 'Preview import',
+      importPreviewing: 'Checking backup…',
+      importBooksInFile: 'Books in file',
+      importNewBooks: 'New',
+      importAlreadyPresent: 'Already in library',
+      importWillMerge: 'Will merge',
+      importNeedsReview: 'Needs review',
+      importInvalid: 'Invalid',
+      importReviewTitle: 'Items not imported automatically',
+      importReviewDescription: 'Ambiguous or malformed items will be skipped. Other safe items can still be imported.',
+      importSharedNotice: 'Sharing from the backup is informational only. Imported books remain private unless you share them separately.',
+      importConfirmButton: 'Import backup',
+      importConfirmTitle: 'Import this backup?',
+      importConfirmDescription: 'Safe entries will be imported or merged. Existing owner data wins, and items needing review are skipped.',
+      importCancelButton: 'Cancel',
+      importRunning: 'Importing…',
+      importComplete: 'Import complete.',
+      importPartial: 'Import complete. Some items were skipped for review or validation.',
+      importResetButton: 'Clear import',
+      importUnsupportedFile: 'Choose a NU Digital Library JSON backup.',
+      importInvalidJson: 'This file is not valid JSON.',
+      importUnsupportedVersion: 'This backup format or version is not supported.',
+      importFileTooLarge: 'This backup exceeds the 5 MB limit.',
+      importMalformed: 'The backup structure is invalid.',
+      importAuthenticationRequired: 'Sign in again before importing your library.',
+      importPreviewUnavailable: 'The import preview is unavailable. Try again.',
+      importFailed: 'The library import failed. No success was recorded.',
       accountSecurityTitle: 'Account & security',
       accountSecurityDescription: 'Your email and password are managed through your secure sign-in account.',
       passwordAction: 'Reset password',
@@ -1325,6 +1389,38 @@ export const dictionaries: Record<Locale, Dictionary> = {
       preparingExport: 'Dışa aktarım hazırlanıyor…',
       exportReady: 'Dışa aktarım hazır. İndirme başladı.',
       exportFailed: 'Kütüphane dışa aktarımı oluşturulamadı. Tekrar deneyin.',
+      importLibraryTitle: 'Kütüphaneyi İçe Aktar',
+      importLibraryDescription: 'NU Digital Library JSON yedeğini önizleyin; ardından yalnızca güvenle çözümlenen kayıtları içe aktarın.',
+      importChooseFile: 'JSON yedeği seç',
+      importReplaceFile: 'Başka dosya seç',
+      importFileHelp: 'Yalnızca JSON dışa aktarım sürümü 1. En fazla 5 MB ve 1.000 kitap.',
+      importPreviewButton: 'İçe aktarımı önizle',
+      importPreviewing: 'Yedek kontrol ediliyor…',
+      importBooksInFile: 'Dosyadaki kitaplar',
+      importNewBooks: 'Yeni',
+      importAlreadyPresent: 'Kütüphanede mevcut',
+      importWillMerge: 'Birleştirilecek',
+      importNeedsReview: 'İnceleme gerekli',
+      importInvalid: 'Geçersiz',
+      importReviewTitle: 'Otomatik aktarılmayacak öğeler',
+      importReviewDescription: 'Belirsiz veya hatalı öğeler atlanır. Diğer güvenli öğeler yine içe aktarılabilir.',
+      importSharedNotice: 'Yedekteki paylaşım bilgisi yalnızca bilgilendirme amaçlıdır. İçe aktarılan kitaplar ayrıca paylaşılmadıkça gizli kalır.',
+      importConfirmButton: 'Yedeği içe aktar',
+      importConfirmTitle: 'Bu yedek içe aktarılsın mı?',
+      importConfirmDescription: 'Güvenli kayıtlar içe aktarılır veya birleştirilir. Mevcut sahip verileri korunur, inceleme gerekenler atlanır.',
+      importCancelButton: 'İptal',
+      importRunning: 'İçe aktarılıyor…',
+      importComplete: 'İçe aktarım tamamlandı.',
+      importPartial: 'İçe aktarım tamamlandı. Bazı öğeler inceleme veya doğrulama nedeniyle atlandı.',
+      importResetButton: 'İçe aktarımı temizle',
+      importUnsupportedFile: 'Bir NU Digital Library JSON yedeği seçin.',
+      importInvalidJson: 'Bu dosya geçerli JSON değil.',
+      importUnsupportedVersion: 'Bu yedek biçimi veya sürümü desteklenmiyor.',
+      importFileTooLarge: 'Bu yedek 5 MB sınırını aşıyor.',
+      importMalformed: 'Yedek yapısı geçersiz.',
+      importAuthenticationRequired: 'Kütüphanenizi içe aktarmadan önce yeniden oturum açın.',
+      importPreviewUnavailable: 'İçe aktarım önizlemesi kullanılamıyor. Tekrar deneyin.',
+      importFailed: 'Kütüphane içe aktarımı başarısız oldu. Başarı kaydedilmedi.',
       accountSecurityTitle: 'Hesap ve güvenlik',
       accountSecurityDescription: 'E-posta ve şifreniz güvenli oturum açma hesabınız üzerinden yönetilir.',
       passwordAction: 'Şifreyi sıfırla',

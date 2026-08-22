@@ -71,3 +71,13 @@
 - **Transport/storage**: Responses are generated on demand with `private, no-store`, attachment, UTF-8, and `nosniff` headers. No export row, server file, object-storage artifact, scheduled job, or reusable download token is created.
 - **Cover URLs**: Export permits only credential-free HTTPS display URLs on non-private hosts. Signed storage routes, secret-bearing query/hash values, embedded data, placeholders, and private/reserved hosts are omitted.
 - **Failure isolation**: Authentication, format validation, read/serialization, and browser download failures produce bounded user-facing states without SQL, table, RPC, stack, or credential detail.
+
+---
+
+## 9. Owner Library Import Boundary
+
+- **Strict contract**: Import accepts only a UTF-8 version-1 NU JSON backup up to 5 MiB/1,000 books. Zod allowlists every field and nested object, rejects dangerous object keys, inconsistent ISBNs, malformed dates/lifecycle, oversized annotations, unknown versions, and all CSV input.
+- **Authentication/authorization**: Both server actions call `supabase.auth.getUser()`. Database functions derive the owner from `auth.uid()`; no uploaded/client owner ID is accepted. Public import functions are revoked from `PUBLIC`/`anon` and granted only to `authenticated`.
+- **Two-step consent**: Preview resolves identity without mutation. A named confirmation dialog is required before the atomic write action; duplicate submissions are disabled.
+- **Conservative persistence**: Exact ISBN or unambiguous normalized title/primary-author identity is required. Ambiguous records are review-only. Existing owner/canonical values win, arbitrary Genres are ignored, and exported sharing state/tokens cannot activate sharing.
+- **Atomicity and disclosure**: The confirmed batch uses a fixed-search-path private function and transaction-scoped identity locks. Any persistence error rolls back the full batch. UI errors and results expose bounded status/counts, never SQL, internal identifiers, credentials, or tokens.

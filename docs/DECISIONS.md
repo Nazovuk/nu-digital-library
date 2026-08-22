@@ -313,3 +313,17 @@
   5. Explicitly whitelist output fields. Exclude user/entry/Work/edition/organization/annotation/evidence IDs, share tokens and URLs, credentials, sessions, provider/OCR diagnostics, environment data, and enrichment evidence.
   6. Include only safe, durable HTTPS cover display URLs. Reject signed or credential-bearing URLs, private/reserved hosts, placeholders, and embedded binaries.
 - **Consequences**: Export stays read-only, owner-scoped, deterministic for the same snapshot/export timestamp, storage-free, and compatible with future semantic restoration. No schema, migration, service-role path, public endpoint change, Import, scheduled job, or sharing-semantic change is required.
+
+---
+
+## ADR-031: Previewed, Conservative, Atomic Library Restore
+
+- **Status**: Decided & Implemented in V1.2G
+- **Context**: The portable V1.2F JSON backup contains enough semantic identity and owner data for restoration, but blindly replaying it could duplicate canonical Works, overwrite stronger local data, recreate arbitrary Genres, or activate stale sharing state.
+- **Decision**:
+  1. Accept only JSON marker `nu-digital-library-export`, integer version `1`, at most 5 MiB and 1,000 books. Strictly allowlist every envelope/book/nested field, validate lifecycle and ISBN consistency, and reject CSV import.
+  2. Parse on the server, derive identity with `supabase.auth.getUser()` and `auth.uid()`, expose a write-free preview, and require an explicit confirmation before one atomic import RPC.
+  3. Resolve exact canonical ISBN first. Without ISBN, reuse only one exact normalized title/primary-author Work and one unambiguous edition; otherwise return `review_required` without writing.
+  4. Preserve existing canonical and owner values. Create only safely unresolved new books through the approved ingestion path; merge missing lifecycle/Rating values, normalized Categories, and deduplicated Notes/Quotes without deleting anything.
+  5. Treat exported Genre and sharing values as informational. Never create arbitrary canonical Genres, enable sharing, or restore share tokens.
+- **Consequences**: Repeating the same backup is a truthful no-op, ambiguous books remain visible for manual follow-up, and a persistence failure rolls back the full confirmed batch. The import adds no CSV parser, background job, service-role browser path, or production qualification write.

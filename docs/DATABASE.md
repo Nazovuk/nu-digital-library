@@ -134,6 +134,16 @@ Maps a user to a Work and selected/preferred edition in their personal collectio
 - `delete` removes only owned personal entry rows. Existing foreign-key cascades remove their Category assignments, Notes, and Quotes; canonical Works/editions and other users' entries remain.
 - The RPC is revoked from `PUBLIC`/`anon`, granted only to `authenticated`, uses existing owner RLS/table grants, and returns only action plus truthful affected count.
 
+#### V1.2G safe library import
+
+`preview_library_backup(jsonb)` is a read-only `SECURITY INVOKER` RPC. `import_library_backup(jsonb)` delegates one confirmed batch to a fixed-search-path private implementation and commits or rolls back the full batch atomically. Both derive the owner from `auth.uid()`, accept at most 1,000 application-validated books, reject unauthenticated/anonymous execution, and accept no owner identifier.
+
+- Canonical ISBN-13 is the primary identity. Without ISBN, exactly one normalized Work title plus primary Author match is required; multiple Work or edition candidates return `review_required` and are not written.
+- New canonical records use the existing identified-book ingestion boundary. Existing Works/editions are reused without replacing canonical ISBN, publisher, year, language, description, cover, or Genre assignments.
+- Existing personal entries are never duplicated. Existing status, dates, Rating, and sharing state win; only missing lifecycle/Rating fields plus missing Categories, Notes, and Quotes are merged.
+- Categories are owner-scoped and normalized. Notes and Quotes use normalized content plus original creation time for deterministic deduplication. Imported Genre names are informational only. Imported `isShared` never enables sharing or restores a token.
+- A transaction-scoped advisory identity lock limits concurrent duplicate creation. Any persistence constraint failure aborts the entire RPC rather than reporting partial success.
+
 ### 2.8 `library_notes`
 Zero or more owner-private notes attached to a user's library entry.
 - `id` (UUID, Primary Key, Default: `gen_random_uuid()`)

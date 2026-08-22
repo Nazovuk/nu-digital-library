@@ -1,10 +1,17 @@
 import type { Database } from '@/types/database';
-import { isPrivateOrReservedHost } from '@/lib/services/books/ssrf-guard';
+import {
+  LIBRARY_EXPORT_MARKER,
+  LIBRARY_EXPORT_VERSION,
+  safePortableCoverUrl,
+} from '@/lib/export/library-export-portability';
+
+export {
+  LIBRARY_EXPORT_MARKER,
+  LIBRARY_EXPORT_VERSION,
+  safePortableCoverUrl,
+} from '@/lib/export/library-export-portability';
 
 type BookStatus = Database['public']['Enums']['book_status'];
-
-export const LIBRARY_EXPORT_MARKER = 'nu-digital-library-export' as const;
-export const LIBRARY_EXPORT_VERSION = 1 as const;
 
 export type PortableLibraryNote = {
   body: string;
@@ -61,23 +68,6 @@ export type LibraryExportSourceBook = Omit<PortableLibraryBook, 'edition' | 'cat
   notes: PortableLibraryNote[];
   quotes: PortableLibraryQuote[];
 };
-
-const FORBIDDEN_URL_SECRET = /(?:token|signature|credential|secret|password|session|jwt|api[_-]?key|access[_-]?key|expires|x-amz-|x-goog-)/i;
-
-export function safePortableCoverUrl(value: string | null): string | null {
-  if (!value) return null;
-  try {
-    const url = new URL(value.trim());
-    if (url.protocol !== 'https:' || url.username || url.password || isPrivateOrReservedHost(url.hostname)) return null;
-    if (/\/storage\/v1\/object\/sign\//i.test(url.pathname)) return null;
-    if ([...url.searchParams.keys()].some((key) => FORBIDDEN_URL_SECRET.test(key))) return null;
-    if (FORBIDDEN_URL_SECRET.test(url.hash)) return null;
-    if (/placeholder|no[_-]?cover/i.test(url.href)) return null;
-    return url.href;
-  } catch {
-    return null;
-  }
-}
 
 function sortText(values: string[]): string[] {
   return [...values].sort((a, b) => a.localeCompare(b, 'und', { sensitivity: 'variant', numeric: true }));
