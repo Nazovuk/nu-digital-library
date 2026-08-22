@@ -49,12 +49,12 @@ function CoverScanForm() {
 
   const [detectedTitle, setDetectedTitle] = useState('');
   const [detectedAuthor, setDetectedAuthor] = useState('');
-  const [ocrConfidenceScore, setOcrConfidenceScore] = useState<number | undefined>(undefined);
+  const [, setOcrConfidenceScore] = useState<number | undefined>(undefined);
   const [isReviewingOcr, setIsReviewingOcr] = useState(false);
 
   const [isSearching, setIsSearching] = useState(false);
   const [candidates, setCandidates] = useState<BookCandidate[]>([]);
-  const [fallbackResults, setFallbackResults] = useState<BarcodeWorkFallbackResult[]>([]);
+  const [, setFallbackResults] = useState<BarcodeWorkFallbackResult[]>([]);
   const [selectedCandidate, setSelectedCandidate] = useState<BookCandidate | null>(null);
 
   // Cover Guard Modal state
@@ -219,7 +219,7 @@ function CoverScanForm() {
         setIsSearching(false);
 
         if (!res.success || res.results.length === 0) {
-          setOcrError(`No matching catalog record found for scanned ISBN ${barcodeContext.scannedIsbn13}.`);
+          setOcrError(dict.search.noResultsSubtitle);
           setCandidates([]);
           setFallbackResults([]);
           return;
@@ -236,7 +236,7 @@ function CoverScanForm() {
         setIsSearching(false);
 
         if (!res.success || res.candidates.length === 0) {
-          setOcrError('No reliable match found.');
+          setOcrError(dict.search.noResultsSubtitle);
           setCandidates([]);
           setFallbackResults([]);
           return;
@@ -298,6 +298,15 @@ function CoverScanForm() {
 
   return (
     <div className="space-y-6">
+      <Link href="/library/add" className="inline-flex min-h-11 items-center gap-2 text-sm font-medium text-slate-400 hover:text-white">
+        <ArrowLeft className="h-4 w-4" /><span>{dict.addHub.title}</span>
+      </Link>
+      <header className="space-y-1 border-b border-line pb-4">
+        <h1 className="flex items-center gap-2.5 text-2xl font-bold tracking-tight text-white">
+          <Camera className="h-6 w-6 text-amber-500" /><span>{dict.coverScan.title}</span>
+        </h1>
+        <p className="text-sm text-slate-400">{dict.coverScan.instruction}</p>
+      </header>
       {/* Duplicate Dialog */}
       <DuplicateDialog
         isOpen={duplicateInfo.isOpen}
@@ -313,10 +322,10 @@ function CoverScanForm() {
       {/* Cover Guard Modal */}
       {noCoverModalCandidate && (
         <div className="fixed inset-0 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4 z-50">
-          <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 max-w-sm w-full space-y-4 shadow-2xl text-center">
-            <h3 className="text-base font-bold text-white">No Cover Image Available</h3>
-            <p className="text-xs text-slate-400">
-              Selected candidate &quot;{noCoverModalCandidate.title}&quot; has no usable provider cover. Please choose an option:
+          <div role="dialog" aria-modal="true" aria-labelledby="cover-choice-title" aria-describedby="cover-choice-description" className="bg-slate-900 border border-slate-800 rounded-2xl p-6 max-w-sm w-full space-y-4 text-center">
+            <h3 id="cover-choice-title" className="text-base font-bold text-white">{dict.coverScan.noCoverTitle}</h3>
+            <p id="cover-choice-description" className="text-sm text-slate-400">
+              {dict.coverScan.noCoverMessage}
             </p>
             <div className="space-y-2">
               <button
@@ -326,10 +335,10 @@ function CoverScanForm() {
                 }}
                 className="w-full py-2 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs rounded-xl"
               >
-                1. Find another provider cover
+                {dict.coverScan.findAnotherCover}
               </button>
               <label className="block w-full py-2 bg-slate-800 hover:bg-slate-700 text-white font-semibold text-xs rounded-xl cursor-pointer text-center border border-slate-700">
-                2. Scan front cover
+                {dict.coverScan.scanFrontCover}
                 <input
                   type="file"
                   accept="image/*"
@@ -342,7 +351,7 @@ function CoverScanForm() {
                 />
               </label>
               <label className="block w-full py-2 bg-slate-900 hover:bg-slate-800 text-slate-300 font-semibold text-xs rounded-xl cursor-pointer text-center border border-slate-800">
-                3. Upload front cover
+                {dict.coverScan.uploadFrontCover}
                 <input
                   type="file"
                   accept="image/*"
@@ -363,7 +372,7 @@ function CoverScanForm() {
         <div className="flex items-center justify-between gap-3 p-3 bg-amber-500/10 border border-amber-500/30 rounded-xl text-xs font-semibold text-amber-300">
           <div className="flex items-center gap-2">
             <Barcode className="w-4 h-4 text-amber-400" />
-            <span>Locked Barcode Identity: {barcodeContext.scannedIsbn13}</span>
+            <span className="break-all">{dict.coverScan.barcodeLinked}: {barcodeContext.scannedIsbn13}</span>
           </div>
           <button
             type="button"
@@ -371,7 +380,7 @@ function CoverScanForm() {
             className="inline-flex items-center gap-1 px-2.5 py-1 bg-amber-500/20 hover:bg-amber-500/30 text-amber-200 rounded-lg text-[11px] transition-colors"
           >
             <XCircle className="w-3.5 h-3.5" />
-            <span>Abandon Barcode Context</span>
+            <span>{dict.coverScan.stopUsingBarcode}</span>
           </button>
         </div>
       )}
@@ -395,7 +404,7 @@ function CoverScanForm() {
               </div>
               <div className="space-y-1 max-w-sm mx-auto">
                 <h3 className="text-base font-bold text-white">
-                  {barcodeContext ? 'Attach Cover to Scanned Edition' : dict.coverScan.title}
+                  {dict.coverScan.title}
                 </h3>
                 <p className="text-xs text-slate-400">{dict.coverScan.instruction}</p>
               </div>
@@ -417,7 +426,7 @@ function CoverScanForm() {
                   {isProcessing && (
                     <div className="absolute inset-0 bg-slate-950/80 backdrop-blur-sm flex flex-col items-center justify-center p-4 text-center space-y-3">
                       <Loader2 className="w-8 h-8 text-amber-500 animate-spin" />
-                      <p className="text-xs font-medium text-amber-400">{processingStatus}</p>
+                      <p role="status" aria-live="polite" className="text-xs font-medium text-amber-400">{processingStatus}</p>
                     </div>
                   )}
                 </div>
@@ -442,27 +451,29 @@ function CoverScanForm() {
 
                     <div className="space-y-3">
                       <div>
-                        <label className="block text-xs font-semibold text-slate-300 mb-1">
+                        <label htmlFor="cover-detected-title" className="block text-xs font-semibold text-slate-300 mb-1">
                           {dict.coverScan.editTitleLabel}
                         </label>
                         <input
                           type="text"
+                          id="cover-detected-title"
                           value={detectedTitle}
                           onChange={(e) => setDetectedTitle(e.target.value)}
-                          placeholder="e.g. The Great Gatsby"
+                          placeholder={dict.coverScan.titlePlaceholder}
                           className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-amber-500"
                         />
                       </div>
 
                       <div>
-                        <label className="block text-xs font-semibold text-slate-300 mb-1">
+                        <label htmlFor="cover-detected-author" className="block text-xs font-semibold text-slate-300 mb-1">
                           {dict.coverScan.editAuthorLabel}
                         </label>
                         <input
                           type="text"
+                          id="cover-detected-author"
                           value={detectedAuthor}
                           onChange={(e) => setDetectedAuthor(e.target.value)}
-                          placeholder="e.g. F. Scott Fitzgerald"
+                          placeholder={dict.coverScan.authorPlaceholder}
                           className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-amber-500"
                         />
                       </div>
@@ -489,7 +500,7 @@ function CoverScanForm() {
                 )}
 
                 {ocrError && (
-                  <div className="flex items-center gap-2 p-3 bg-red-500/10 border border-red-500/30 rounded-xl text-xs text-red-400">
+                  <div role="alert" className="flex items-center gap-2 p-3 bg-red-500/10 border border-red-500/30 rounded-xl text-sm text-red-400">
                     <AlertCircle className="w-4 h-4 flex-shrink-0" />
                     <span>{ocrError}</span>
                   </div>
@@ -499,14 +510,15 @@ function CoverScanForm() {
                 {candidates.length > 0 && (
                   <div className="space-y-3">
                     <h4 className="text-xs font-bold uppercase tracking-wider text-slate-400">
-                      Select Matching Edition
+                      {dict.coverScan.selectMatch}
                     </h4>
                     <div className="space-y-2 max-h-96 overflow-y-auto pr-1">
                       {candidates.map((candidate, idx) => (
-                        <div
+                        <button
+                          type="button"
                           key={idx}
                           onClick={() => handleCandidateSelect(candidate)}
-                          className="flex items-center gap-4 bg-slate-900 hover:bg-slate-800/80 border border-slate-800 hover:border-amber-500/50 rounded-xl p-3 cursor-pointer transition-all"
+                          className="flex min-h-16 w-full items-center gap-4 rounded-xl border border-slate-800 bg-slate-900 p-3 text-left transition-colors hover:border-amber-500/50 hover:bg-slate-800/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500"
                         >
                           {candidate.coverUrl ? (
                             <img
@@ -516,22 +528,22 @@ function CoverScanForm() {
                             />
                           ) : (
                             <div className="w-10 h-14 bg-slate-800 rounded-md flex items-center justify-center text-slate-500 text-[10px] flex-shrink-0">
-                              No Cover
+                              {dict.coverScan.noCover}
                             </div>
                           )}
                           <div className="flex-1 min-w-0">
                             <h5 className="text-xs font-bold text-white truncate">{candidate.title}</h5>
                             <p className="text-[11px] text-amber-400 truncate">
-                              {candidate.authors.join(', ') || 'Unknown Author'}
+                              {candidate.authors.join(', ') || dict.coverScan.unknownAuthor}
                             </p>
                             <p className="text-[10px] text-slate-500 mt-0.5">
-                              {candidate.publicationYear} • {candidate.publisher || 'Unknown Publisher'}
+                              {candidate.publicationYear} • {candidate.publisher || dict.coverScan.unknownPublisher}
                             </p>
                           </div>
                           <span className="text-xs font-semibold text-amber-400 flex items-center gap-1">
-                            Select →
+                            {dict.coverScan.selectButton} →
                           </span>
-                        </div>
+                        </button>
                       ))}
                     </div>
                   </div>
@@ -546,30 +558,8 @@ function CoverScanForm() {
 }
 
 export default function CoverScanPage() {
-  const dict = getDictionary('en');
-
   return (
     <AppPageContainer testId="cover-scan-page">
-      {/* Back Link */}
-      <div>
-        <Link
-          href="/library/add"
-          className="inline-flex items-center gap-2 text-sm font-medium text-slate-400 hover:text-white transition-colors"
-        >
-          <ArrowLeft className="h-4 w-4" />
-          <span>{dict.addHub.title}</span>
-        </Link>
-      </div>
-
-      {/* Header */}
-      <div className="space-y-1 border-b border-slate-800/80 pb-4">
-        <h1 className="text-2xl font-bold tracking-tight text-white flex items-center gap-2.5">
-          <Camera className="w-6 h-6 text-amber-500" />
-          <span>{dict.coverScan.title}</span>
-        </h1>
-        <p className="text-xs text-slate-400">{dict.coverScan.instruction}</p>
-      </div>
-
       <Suspense fallback={<div className="animate-pulse h-48 bg-slate-800/40 rounded-xl" />}>
         <CoverScanForm />
       </Suspense>

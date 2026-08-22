@@ -138,9 +138,6 @@ export function AddBookForm({ dict, initialIsbn }: AddBookFormProps) {
         } else if (res.messageKey && res.messageKey.includes('.')) {
           displayError = res.messageKey;
         }
-        if (res.referenceId) {
-          displayError += ` (Ref: ${res.referenceId})`;
-        }
         setError(displayError);
         setLoading(false);
         return;
@@ -157,7 +154,7 @@ export function AddBookForm({ dict, initialIsbn }: AddBookFormProps) {
   return (
     <form onSubmit={handleSubmit} className="space-y-6" data-testid="add-book-form">
       {error && (
-        <div className="rounded-xl bg-red-500/10 border border-red-500/30 p-4 text-sm text-red-400">
+        <div role="alert" className="rounded-xl bg-red-500/10 border border-red-500/30 p-4 text-sm text-red-400">
           {error}
         </div>
       )}
@@ -166,17 +163,19 @@ export function AddBookForm({ dict, initialIsbn }: AddBookFormProps) {
       {isbn && (
         <div className="flex items-center gap-2.5 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-xs font-semibold text-amber-300">
           <Barcode className="w-4 h-4 flex-shrink-0 text-amber-400" />
-          <span>Preserved Scanned ISBN: {isbn}</span>
+          <span className="break-all">{dict.addBook.preservedIsbn}: {isbn}</span>
         </div>
       )}
 
-      {/* Book Title */}
+      <fieldset className="space-y-5">
+        <legend className="mb-3 text-sm font-bold text-content">{dict.addBook.requiredDetailsTitle}</legend>
       <div className="space-y-2">
-        <label className="block text-sm font-semibold text-slate-200">
+        <label htmlFor="manual-book-title" className="block text-sm font-semibold text-slate-200">
           {dict.addBook.titleLabel} <span className="text-amber-500">*</span>
         </label>
         <input
           type="text"
+          id="manual-book-title"
           value={title}
           onChange={(e) => setTitle(e.target.value)}
           placeholder={dict.addBook.titlePlaceholder}
@@ -189,11 +188,12 @@ export function AddBookForm({ dict, initialIsbn }: AddBookFormProps) {
 
       {/* Author Name */}
       <div className="space-y-2">
-        <label className="block text-sm font-semibold text-slate-200">
+        <label htmlFor="manual-book-author" className="block text-sm font-semibold text-slate-200">
           {dict.addBook.authorLabel} <span className="text-amber-500">*</span>
         </label>
         <input
           type="text"
+          id="manual-book-author"
           value={authorName}
           onChange={(e) => setAuthorName(e.target.value)}
           placeholder={dict.addBook.authorPlaceholder}
@@ -203,25 +203,28 @@ export function AddBookForm({ dict, initialIsbn }: AddBookFormProps) {
           data-testid="author-input"
         />
       </div>
+      </fieldset>
 
       {/* Status Selector */}
       <div className="space-y-2">
-        <label className="block text-sm font-semibold text-slate-200">
+        <p className="block text-sm font-semibold text-slate-200">
           {dict.addBook.statusLabel}
-        </label>
+        </p>
         <div>
           <StatusSelector value={status} onChange={setStatus} dict={dict} disabled={loading} />
         </div>
       </div>
 
-      {/* Publication Year & Optional ISBN */}
+      <fieldset className="space-y-5 border-t border-line pt-5">
+        <legend className="pr-3 text-sm font-bold text-content">{dict.addBook.optionalDetailsTitle}</legend>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div className="space-y-2">
-          <label className="block text-sm font-semibold text-slate-200">
+          <label htmlFor="manual-publication-year" className="block text-sm font-semibold text-slate-200">
             {dict.addBook.publicationYearLabel}
           </label>
           <input
             type="number"
+            id="manual-publication-year"
             value={publicationYear}
             onChange={(e) => setPublicationYear(e.target.value)}
             placeholder={dict.addBook.publicationYearPlaceholder}
@@ -234,14 +237,15 @@ export function AddBookForm({ dict, initialIsbn }: AddBookFormProps) {
         </div>
 
         <div className="space-y-2">
-          <label className="block text-sm font-semibold text-slate-200">
-            ISBN (Optional)
+          <label htmlFor="manual-isbn" className="block text-sm font-semibold text-slate-200">
+            {dict.addBook.isbnLabel}
           </label>
           <input
             type="text"
+            id="manual-isbn"
             value={isbn}
             onChange={(e) => setIsbn(e.target.value)}
-            placeholder="e.g. 9786256896246"
+            placeholder={dict.addBook.isbnPlaceholder}
             disabled={loading}
             className="w-full rounded-xl border border-slate-800 bg-slate-900/80 px-4 py-3 text-sm text-white placeholder-slate-500 focus:border-amber-500/40 focus:outline-none focus:ring-2 focus:ring-amber-500/20"
             data-testid="isbn-input"
@@ -251,24 +255,25 @@ export function AddBookForm({ dict, initialIsbn }: AddBookFormProps) {
 
       {/* Cover Image Upload */}
       <div className="space-y-2">
-        <label className="block text-sm font-semibold text-slate-200">
+        <p className="block text-sm font-semibold text-slate-200">
           {dict.addBook.coverLabel}
-        </label>
+        </p>
 
         {coverPreviewUrl ? (
           <div className="relative aspect-[2/3] w-36 overflow-hidden rounded-xl border border-slate-700 bg-slate-900 shadow-md">
-            <img src={coverPreviewUrl} alt="Cover preview" className="h-full w-full object-cover" />
+            <img src={coverPreviewUrl} alt={dict.addBook.coverLabel} className="h-full w-full object-cover" />
             <button
               type="button"
               onClick={handleRemoveCover}
               disabled={loading}
               className="absolute top-2 right-2 rounded-full bg-slate-950/80 p-1.5 text-slate-300 hover:text-white transition-colors"
+              aria-label={dict.addBook.removeCoverLabel}
             >
               <X className="h-4 w-4" />
             </button>
           </div>
         ) : (
-          <div className="flex items-center gap-4">
+          <div className="flex flex-col items-start gap-2 sm:flex-row sm:items-center sm:gap-4">
             <label className="inline-flex items-center gap-2 rounded-xl border border-slate-800 bg-slate-900/80 px-4 py-3 text-sm font-semibold text-slate-300 hover:border-slate-700 hover:text-white transition-colors cursor-pointer">
               <Upload className="h-4 w-4 text-amber-500" />
               <span>{dict.addBook.coverUploadButton}</span>
@@ -285,13 +290,14 @@ export function AddBookForm({ dict, initialIsbn }: AddBookFormProps) {
           </div>
         )}
       </div>
+      </fieldset>
 
       {/* Actions */}
-      <div className="flex items-center gap-4 pt-4 border-t border-slate-800">
+      <div className="flex flex-col gap-3 border-t border-slate-800 pt-4 sm:flex-row sm:items-center">
         <button
           type="submit"
           disabled={loading}
-          className="inline-flex items-center justify-center gap-2 rounded-xl bg-amber-500 px-6 py-3 text-sm font-semibold text-slate-950 hover:bg-amber-400 transition-all duration-150 shadow-md shadow-amber-500/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 disabled:opacity-50 cursor-pointer"
+          className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-amber-500 px-6 py-3 text-sm font-semibold text-slate-950 hover:bg-amber-400 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 disabled:opacity-50 cursor-pointer sm:w-auto"
           data-testid="submit-button"
         >
           {loading && <Loader2 className="h-4 w-4 animate-spin" />}

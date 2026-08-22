@@ -1,10 +1,24 @@
 # CURRENT STATUS — NU Digital Library
 
 **Last Updated**: 2026-08-22
-**Current Phase**: V1.1A Batch 4 — Book Detail Information Architecture
+**Current Phase**: V1.1A Batch 5 — Add Book UX and Bookshelf Review
 **Production Deployment**: Live on Vercel (`https://nu-digital-library.vercel.app`)  
 **Production Includes**: V1.1A baseline and release gates; exact deployed SHA is recorded in each release entry
 **Canonical Local Checkout**: `/Users/nazov1907/Developer/NU Digital Library`
+
+---
+
+## 2026-08-22 V1.1A Batch 5 Add Book UX and Bookshelf Review
+
+- Reorganized Add Book into two clear primary methods (Barcode and Bookshelf) plus Search, Cover, and Manual fallbacks; all five routes and their existing ingestion semantics remain available.
+- Simplified Barcode and Cover capture language, added truthful recovery choices, preserved scanned ISBN context through review, and made loading/errors accessible without exposing resolver, provider, or OCR internals.
+- Made Search results cover-first and removed provider/confidence presentation while retaining existing grouping and result ranking. Candidate confirmation now prioritizes cover, title, author, publisher/year, exact ISBN, reading status, and explicit add action.
+- Replaced technical duplicate wording with user-facing same-book/another-edition choices and migrated the dialog to the shared accessible Dialog primitive. Manual entry now groups required identity and optional bibliographic details with associated labels and mobile-safe actions.
+- Reduced Bookshelf normal presentation to photo, scan choice, review state, issue resolution, and selected-book confirmation. Developer diagnostics remain available only in development; OCR percentages, provenance, model/provider names, payloads, and pipeline summaries are absent from production presentation.
+- Added English and Turkish copy for all new presentation states, practical 44px controls, mobile-first grids/actions, break-safe long titles/ISBNs, named controls, live loading announcements, and accessible dialog focus/Escape behavior.
+- Added 16 real-component UI tests covering all requested Add routes, found/unresolved states, candidate truth, duplicate decisions, Bookshelf review/add controls, loading, accessibility, and narrow-width structure. Focused frozen-scope regression passed 16 files / 114 tests; i18n/foundation passed 9/9; mutation firewall passed 10/10.
+- Final local gate passed: lint 0 errors / 32 warnings; TypeScript passed; 73 Vitest files / 455 tests passed; production build passed. The opt-in live `İnsan Sonrası` fixture was not run because it contains production-write paths; its deterministic candidate regression passed.
+- Database, schema, migrations, RLS, RPC, auth, queries, persistence actions, Work/Edition and ISBN resolution, provider ranking/adapters, OCR/barcode algorithms, bookshelf matching/scoring, duplicate/cover safety, sharing, and production data were not changed.
 
 ---
 

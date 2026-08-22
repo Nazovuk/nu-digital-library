@@ -177,6 +177,12 @@ export interface Dictionary {
     imageTooLarge: string;
     validationTitleRequired: string;
     validationAuthorRequired: string;
+    requiredDetailsTitle: string;
+    optionalDetailsTitle: string;
+    isbnLabel: string;
+    isbnPlaceholder: string;
+    preservedIsbn: string;
+    removeCoverLabel: string;
   };
   addHub: {
     title: string;
@@ -195,6 +201,13 @@ export interface Dictionary {
     manualDesc: string;
     manualBadge: string;
     privacyNotice: string;
+    primaryMethodsTitle: string;
+    otherMethodsTitle: string;
+    scanBarcodeAction: string;
+    scanBookshelfAction: string;
+    searchAction: string;
+    scanCoverAction: string;
+    manualAction: string;
   };
   barcodeScan: {
     title: string;
@@ -220,6 +233,12 @@ export interface Dictionary {
     guidanceHold: string;
     guidanceDistance: string;
     guidanceLighting: string;
+    scannedIsbn: string;
+    unrecognizedTitle: string;
+    unrecognizedInstruction: string;
+    chooseFile: string;
+    searchButtonLabel: string;
+    zoomLabel: string;
   };
   coverScan: {
     title: string;
@@ -235,6 +254,20 @@ export interface Dictionary {
     searchCandidatesButton: string;
     retake: string;
     noTextFound: string;
+    titlePlaceholder: string;
+    authorPlaceholder: string;
+    noCoverTitle: string;
+    noCoverMessage: string;
+    findAnotherCover: string;
+    scanFrontCover: string;
+    uploadFrontCover: string;
+    barcodeLinked: string;
+    stopUsingBarcode: string;
+    selectMatch: string;
+    noCover: string;
+    unknownAuthor: string;
+    unknownPublisher: string;
+    selectButton: string;
   };
   bookshelfScan: {
     title: string;
@@ -277,6 +310,29 @@ export interface Dictionary {
     batchAddSuccess: string;
     batchAddPartial: string;
     noSpinesDetected: string;
+    scanModesTitle: string;
+    enhancedDescription: string;
+    quickDescription: string;
+    recommended: string;
+    reviewSummary: string;
+    readyLabel: string;
+    coverRequiredLabel: string;
+    needsReviewLabel: string;
+    resolveIssues: string;
+    addSelected: string;
+    fallbackTitle: string;
+    fallbackDescription: string;
+    privacyTitle: string;
+    privacyMessage: string;
+    privacyConfirm: string;
+    confirmTitle: string;
+    selectedBooks: string;
+    confirmMessage: string;
+    confirmButton: string;
+    resultsTitle: string;
+    addedLabel: string;
+    existingLabel: string;
+    failedLabel: string;
   };
   providersSettings: {
     title: string;
@@ -317,6 +373,14 @@ export interface Dictionary {
     providerDisabled: string;
     providerError: string;
     retryButton: string;
+    resultsLabel: string;
+    editionsAvailable: string;
+    selectBook: string;
+    viewEditions: string;
+    hideEditions: string;
+    noCover: string;
+    unknownAuthor: string;
+    unknownPublisher: string;
   };
   duplicateModal: {
     title: string;
@@ -324,6 +388,11 @@ export interface Dictionary {
     currentStatusLabel: string;
     viewBookButton: string;
     closeButton: string;
+    possibleTitle: string;
+    possibleMessage: string;
+    sameBookButton: string;
+    differentBookButton: string;
+    noCover: string;
   };
   candidate: {
     confirmTitle: string;
@@ -337,6 +406,10 @@ export interface Dictionary {
     matchReasonsLabel: string;
     tryAnotherScan: string;
     useThisCover: string;
+    noCoverTitle: string;
+    noCoverMessage: string;
+    uploadCoverButton: string;
+    isbnLabel: string;
   };
   status: {
     read: string;
@@ -551,24 +624,37 @@ export const dictionaries: Record<Locale, Dictionary> = {
       imageTooLarge: 'The cover image is too large. Please choose a smaller image.',
       validationTitleRequired: 'Book title is required.',
       validationAuthorRequired: 'Author name is required.',
+      requiredDetailsTitle: 'Book details',
+      optionalDetailsTitle: 'Optional details',
+      isbnLabel: 'ISBN (optional)',
+      isbnPlaceholder: 'e.g. 9786256896246',
+      preservedIsbn: 'Scanned ISBN',
+      removeCoverLabel: 'Remove cover',
     },
     addHub: {
       title: 'Add a Book',
-      description: 'Scan a barcode or cover to identify your book automatically.',
+      description: 'Choose the quickest way to add one book or several books.',
       scanBarcodeTitle: 'Scan Barcode',
       scanBarcodeDesc: 'Point your camera at the ISBN barcode on the back of the book.',
       scanBarcodeBadge: 'Fastest',
       scanCoverTitle: 'Scan Book Cover',
-      scanCoverDesc: 'Take a photo of the front cover to identify the book with OCR.',
+      scanCoverDesc: 'Take or upload a front-cover photo to identify the book.',
       scanBookshelfTitle: 'Scan Bookshelf',
       scanBookshelfDesc: 'Photograph a shelf row of books to identify and add multiple books in one batch.',
       scanBookshelfBadge: 'Batch Add',
       searchTitle: 'Search for a Book',
-      searchDesc: 'Search by title, author, or ISBN in online catalog databases.',
+      searchDesc: 'Find a book by title, author, or ISBN.',
       manualTitle: 'Enter Manually',
       manualDesc: 'Type title and author details manually if automatic lookup is unavailable.',
       manualBadge: 'Fallback',
       privacyNotice: 'Camera feeds and scans are processed locally in your browser. Images are never shared publicly.',
+      primaryMethodsTitle: 'Quick ways to add',
+      otherMethodsTitle: 'Other ways',
+      scanBarcodeAction: 'Scan now',
+      scanBookshelfAction: 'Add several books',
+      searchAction: 'Search',
+      scanCoverAction: 'Choose a photo',
+      manualAction: 'Enter details',
     },
     barcodeScan: {
       title: 'Scan Barcode',
@@ -594,21 +680,41 @@ export const dictionaries: Record<Locale, Dictionary> = {
       guidanceHold: 'Hold steady',
       guidanceDistance: 'Move phone slightly farther away and include white margins',
       guidanceLighting: 'Reduce glare or adjust lighting',
+      scannedIsbn: 'Scanned ISBN',
+      unrecognizedTitle: 'This is not a book ISBN',
+      unrecognizedInstruction: 'Try another barcode, search by title or author, or enter the book manually.',
+      chooseFile: 'Choose barcode image',
+      searchButtonLabel: 'Look up ISBN',
+      zoomLabel: 'Camera zoom',
     },
     coverScan: {
       title: 'Scan Book Cover',
       instruction: 'Take a clear photo or upload an image of the front cover',
       takePhoto: 'Take Photo',
       uploadCover: 'Upload Cover Image',
-      analyzing: 'Preprocessing image...',
-      extractingText: 'Extracting text with local OCR...',
-      ocrReviewTitle: 'Review Detected Text',
-      ocrReviewSubtitle: 'Verify and edit the extracted title and author before searching.',
-      editTitleLabel: 'Detected Title',
-      editAuthorLabel: 'Detected Author',
+      analyzing: 'Reading cover...',
+      extractingText: 'Identifying book...',
+      ocrReviewTitle: 'Check the details',
+      ocrReviewSubtitle: 'Correct the title or author before finding the book.',
+      editTitleLabel: 'Book title',
+      editAuthorLabel: 'Author',
       searchCandidatesButton: 'Find Matching Books',
       retake: 'Retake Photo',
       noTextFound: 'No clear text could be detected from the cover image. Please enter the title to search.',
+      titlePlaceholder: 'Book title',
+      authorPlaceholder: 'Author name',
+      noCoverTitle: 'This result has no cover',
+      noCoverMessage: 'Choose another result or add a front-cover photo.',
+      findAnotherCover: 'Find another result',
+      scanFrontCover: 'Take a cover photo',
+      uploadFrontCover: 'Upload a cover photo',
+      barcodeLinked: 'Using scanned ISBN',
+      stopUsingBarcode: 'Use cover only',
+      selectMatch: 'Choose the matching book',
+      noCover: 'No cover',
+      unknownAuthor: 'Unknown author',
+      unknownPublisher: 'Unknown publisher',
+      selectButton: 'Select',
     },
     bookshelfScan: {
       title: 'Scan Bookshelf',
@@ -641,8 +747,8 @@ export const dictionaries: Record<Locale, Dictionary> = {
       btnDeselectAll: 'Deselect All',
       btnBatchAdd: 'Add Selected Books',
       btnBatchStatus: 'Set Reading Status',
-      btnEnhanceWithAi: 'Analyse Unresolved Spines with Connected AI',
-      enhancingWithAi: 'Analyzing with AI...',
+      btnEnhanceWithAi: 'Use enhanced scan',
+      enhancingWithAi: 'Finding books...',
       btnAdjustSpine: 'Adjust Spine',
       btnSplitSpine: 'Split Region',
       btnMergeSpine: 'Merge Region',
@@ -651,6 +757,29 @@ export const dictionaries: Record<Locale, Dictionary> = {
       batchAddSuccess: 'books added to your library!',
       batchAddPartial: 'books added, duplicates skipped.',
       noSpinesDetected: 'No book spines were detected. Try another photograph.',
+      scanModesTitle: 'Choose how to scan',
+      enhancedDescription: 'Use your connected image service to find more books from the shelf photo.',
+      quickDescription: 'Scan the shelf photo on this device.',
+      recommended: 'Recommended',
+      reviewSummary: 'Review summary',
+      readyLabel: 'Ready',
+      coverRequiredLabel: 'Cover required',
+      needsReviewLabel: 'Needs review',
+      resolveIssues: 'Review issues',
+      addSelected: 'Add selected books',
+      fallbackTitle: 'Could not identify every book?',
+      fallbackDescription: 'Use another add method or remove that book from this batch.',
+      privacyTitle: 'Share photo for enhanced scan?',
+      privacyMessage: 'Your selected shelf photo will be sent to your connected image service for this scan.',
+      privacyConfirm: 'Share photo and scan',
+      confirmTitle: 'Add selected books?',
+      selectedBooks: 'Selected books',
+      confirmMessage: 'Only the selected books shown here will be added. Books already in your library keep their current status.',
+      confirmButton: 'Confirm and add',
+      resultsTitle: 'Bookshelf results',
+      addedLabel: 'Added',
+      existingLabel: 'Already in library',
+      failedLabel: 'Could not add',
     },
     providersSettings: {
       title: 'AI & Data Providers',
@@ -681,16 +810,24 @@ export const dictionaries: Record<Locale, Dictionary> = {
       updateCardButton: 'Update Key & Model',
     },
     search: {
-      title: 'Search Catalog',
-      subtitle: 'Search online book databases by title, author, or ISBN',
+      title: 'Search for a Book',
+      subtitle: 'Search by title, author, or ISBN',
       inputPlaceholder: 'Enter book title, author, or ISBN...',
       minCharNotice: 'Type at least 2 characters to search',
-      searching: 'Searching online catalogs...',
+      searching: 'Finding books...',
       noResultsTitle: 'No books found',
       noResultsSubtitle: 'Check your search spelling or try searching by ISBN.',
       providerDisabled: 'Online provider is currently unavailable',
       providerError: 'Failed to fetch results from catalog',
       retryButton: 'Try Again',
+      resultsLabel: 'Books found',
+      editionsAvailable: 'editions available',
+      selectBook: 'Review book',
+      viewEditions: 'View editions',
+      hideEditions: 'Hide editions',
+      noCover: 'No cover',
+      unknownAuthor: 'Unknown author',
+      unknownPublisher: 'Unknown publisher',
     },
     duplicateModal: {
       title: 'Already in your library',
@@ -698,6 +835,11 @@ export const dictionaries: Record<Locale, Dictionary> = {
       currentStatusLabel: 'Current Status',
       viewBookButton: 'View Book Details',
       closeButton: 'Close',
+      possibleTitle: 'Is this the same book?',
+      possibleMessage: 'Choose whether this is another edition of the same book or a different book.',
+      sameBookButton: 'Same book, another edition',
+      differentBookButton: 'A different book',
+      noCover: 'No cover',
     },
     candidate: {
       confirmTitle: 'We found this book',
@@ -711,6 +853,10 @@ export const dictionaries: Record<Locale, Dictionary> = {
       matchReasonsLabel: 'Match Evidence',
       tryAnotherScan: 'Try Another Scan',
       useThisCover: 'Use Scanned Cover',
+      noCoverTitle: 'No cover is available for this edition.',
+      noCoverMessage: 'Add a cover photo, or continue without one.',
+      uploadCoverButton: 'Add cover photo',
+      isbnLabel: 'ISBN',
     },
     status: {
       read: 'Read',
@@ -923,24 +1069,37 @@ export const dictionaries: Record<Locale, Dictionary> = {
       imageTooLarge: 'Kapak görseli çok büyük. Lütfen daha küçük bir görsel seçin.',
       validationTitleRequired: 'Kitap başlığı zorunludur.',
       validationAuthorRequired: 'Yazar adı zorunludur.',
+      requiredDetailsTitle: 'Kitap bilgileri',
+      optionalDetailsTitle: 'İsteğe bağlı bilgiler',
+      isbnLabel: 'ISBN (isteğe bağlı)',
+      isbnPlaceholder: 'ör. 9786256896246',
+      preservedIsbn: 'Taranan ISBN',
+      removeCoverLabel: 'Kapağı kaldır',
     },
     addHub: {
       title: 'Kitap Ekle',
-      description: 'Kitabınızı otomatik tanımlamak için barkodu veya kapağı tarayın.',
+      description: 'Bir veya birden fazla kitap eklemek için en hızlı yolu seçin.',
       scanBarcodeTitle: 'Barkod Tara',
       scanBarcodeDesc: 'Kameranızı kitabın arkasındaki ISBN barkoduna doğrultun.',
       scanBarcodeBadge: 'En Hızlı',
       scanCoverTitle: 'Kitap Kapağı Tara',
-      scanCoverDesc: 'Ön kapağın fotoğrafını çekerek OCR ile kitabı tanımlayın.',
+      scanCoverDesc: 'Kitabı tanımlamak için ön kapak fotoğrafı çekin veya yükleyin.',
       scanBookshelfTitle: 'Kitaplık Rafı Tara',
       scanBookshelfDesc: 'Bir raf dolusu kitabın fotoğrafını çekerek birden fazla kitabı tek seferde tanımlayın ve ekleyin.',
       scanBookshelfBadge: 'Toplu Ekle',
       searchTitle: 'Kitap Ara',
-      searchDesc: 'Çevrimiçi katalog veritabanlarında başlık, yazar veya ISBN ile arayın.',
+      searchDesc: 'Başlık, yazar veya ISBN ile kitap bulun.',
       manualTitle: 'Manuel Girin',
       manualDesc: 'Otomatik tanımlama yapılamadığında başlık ve yazar bilgilerini elle girin.',
       manualBadge: 'Yedek',
       privacyNotice: 'Kamera akışları ve taramalar tarayıcınızda yerel olarak işlenir. Görseller asla kamuya açık paylaşılmaz.',
+      primaryMethodsTitle: 'Hızlı ekleme yolları',
+      otherMethodsTitle: 'Diğer yollar',
+      scanBarcodeAction: 'Şimdi tara',
+      scanBookshelfAction: 'Birden fazla kitap ekle',
+      searchAction: 'Ara',
+      scanCoverAction: 'Fotoğraf seç',
+      manualAction: 'Bilgileri gir',
     },
     barcodeScan: {
       title: 'Barkod Tara',
@@ -966,21 +1125,41 @@ export const dictionaries: Record<Locale, Dictionary> = {
       guidanceHold: 'Kamerayı sabit tutun',
       guidanceDistance: 'Telefonu biraz uzaklaştırın ve beyaz kenarları dahil edin',
       guidanceLighting: 'Yansımayı azaltın veya ışığı ayarlayın',
+      scannedIsbn: 'Taranan ISBN',
+      unrecognizedTitle: 'Bu bir kitap ISBN’si değil',
+      unrecognizedInstruction: 'Başka bir barkod deneyin, başlık veya yazarla arayın ya da kitabı elle girin.',
+      chooseFile: 'Barkod görseli seç',
+      searchButtonLabel: 'ISBN’yi ara',
+      zoomLabel: 'Kamera yakınlaştırma',
     },
     coverScan: {
       title: 'Kitap Kapağı Tara',
       instruction: 'Ön kapağın net bir fotoğrafını çekin veya bir görsel yükleyin',
       takePhoto: 'Fotoğraf Çek',
       uploadCover: 'Kapak Görseli Yükle',
-      analyzing: 'Görsel ön işleniyor...',
-      extractingText: 'Yerel OCR ile metin çıkarılıyor...',
-      ocrReviewTitle: 'Tespit Edilen Metni İnceleyin',
-      ocrReviewSubtitle: 'Aramadan önce tespit edilen başlık ve yazarı doğrulayın ve düzenleyin.',
-      editTitleLabel: 'Tespit Edilen Başlık',
-      editAuthorLabel: 'Tespit Edilen Yazar',
+      analyzing: 'Kapak okunuyor...',
+      extractingText: 'Kitap tanımlanıyor...',
+      ocrReviewTitle: 'Bilgileri kontrol edin',
+      ocrReviewSubtitle: 'Kitabı bulmadan önce başlık veya yazarı düzeltin.',
+      editTitleLabel: 'Kitap başlığı',
+      editAuthorLabel: 'Yazar',
       searchCandidatesButton: 'Eşleşen Kitapları Bul',
       retake: 'Yeniden Çek',
       noTextFound: 'Kapak görselinden net bir metin okunamadı. Lütfen aramak istediğiniz başlığı girin.',
+      titlePlaceholder: 'Kitap başlığı',
+      authorPlaceholder: 'Yazar adı',
+      noCoverTitle: 'Bu sonuçta kapak yok',
+      noCoverMessage: 'Başka bir sonuç seçin veya ön kapak fotoğrafı ekleyin.',
+      findAnotherCover: 'Başka sonuç bul',
+      scanFrontCover: 'Kapak fotoğrafı çek',
+      uploadFrontCover: 'Kapak fotoğrafı yükle',
+      barcodeLinked: 'Taranan ISBN kullanılıyor',
+      stopUsingBarcode: 'Yalnızca kapağı kullan',
+      selectMatch: 'Eşleşen kitabı seçin',
+      noCover: 'Kapak yok',
+      unknownAuthor: 'Bilinmeyen yazar',
+      unknownPublisher: 'Bilinmeyen yayınevi',
+      selectButton: 'Seç',
     },
     bookshelfScan: {
       title: 'Kitaplık Rafı Tara',
@@ -1013,8 +1192,8 @@ export const dictionaries: Record<Locale, Dictionary> = {
       btnDeselectAll: 'Seçimi Temizle',
       btnBatchAdd: 'Seçili Kitapları Ekle',
       btnBatchStatus: 'Okuma Durumunu Ayarla',
-      btnEnhanceWithAi: 'Tanımlanamayan Kitapları Bağlı Yapay Zekayla Çöz',
-      enhancingWithAi: 'Yapay zekayla analiz ediliyor...',
+      btnEnhanceWithAi: 'Gelişmiş taramayı kullan',
+      enhancingWithAi: 'Kitaplar bulunuyor...',
       btnAdjustSpine: 'Kitap Sırtını Düzenle',
       btnSplitSpine: 'Bölgeyi Böl',
       btnMergeSpine: 'Bölgeyi Birleştir',
@@ -1023,6 +1202,29 @@ export const dictionaries: Record<Locale, Dictionary> = {
       batchAddSuccess: 'kitap kütüphanenize eklendi!',
       batchAddPartial: 'kitap eklendi, mükerrer kitaplar atlandı.',
       noSpinesDetected: 'Fotoğrafta kitap sırtı tespit edilemedi. Başka bir fotoğraf deneyin.',
+      scanModesTitle: 'Tarama yöntemini seçin',
+      enhancedDescription: 'Raf fotoğrafında daha fazla kitap bulmak için bağlı görsel hizmetinizi kullanın.',
+      quickDescription: 'Raf fotoğrafını bu cihazda tarayın.',
+      recommended: 'Önerilen',
+      reviewSummary: 'İnceleme özeti',
+      readyLabel: 'Hazır',
+      coverRequiredLabel: 'Kapak gerekli',
+      needsReviewLabel: 'İnceleme gerekli',
+      resolveIssues: 'Sorunları incele',
+      addSelected: 'Seçili kitapları ekle',
+      fallbackTitle: 'Tüm kitaplar tanımlanamadı mı?',
+      fallbackDescription: 'Başka bir ekleme yöntemi kullanın veya bu kitabı gruptan çıkarın.',
+      privacyTitle: 'Gelişmiş tarama için fotoğraf paylaşılsın mı?',
+      privacyMessage: 'Seçtiğiniz raf fotoğrafı bu tarama için bağlı görsel hizmetinize gönderilecektir.',
+      privacyConfirm: 'Fotoğrafı paylaş ve tara',
+      confirmTitle: 'Seçili kitaplar eklensin mi?',
+      selectedBooks: 'Seçili kitaplar',
+      confirmMessage: 'Yalnızca burada gösterilen seçili kitaplar eklenir. Kütüphanenizde olan kitapların durumu korunur.',
+      confirmButton: 'Onayla ve ekle',
+      resultsTitle: 'Kitaplık sonuçları',
+      addedLabel: 'Eklendi',
+      existingLabel: 'Zaten kütüphanede',
+      failedLabel: 'Eklenemedi',
     },
     providersSettings: {
       title: 'Yapay Zeka ve Veri Sağlayıcıları',
@@ -1053,16 +1255,24 @@ export const dictionaries: Record<Locale, Dictionary> = {
       updateCardButton: 'Anahtar ve Modeli Güncelle',
     },
     search: {
-      title: 'Katalogda Ara',
-      subtitle: 'Çevrimiçi veritabanlarında başlık, yazar veya ISBN ile arayın',
+      title: 'Kitap Ara',
+      subtitle: 'Başlık, yazar veya ISBN ile arayın',
       inputPlaceholder: 'Kitap başlığı, yazar veya ISBN girin...',
       minCharNotice: 'Aramak için en az 2 karakter girin',
-      searching: 'Çevrimiçi kataloglar aranıyor...',
+      searching: 'Kitaplar bulunuyor...',
       noResultsTitle: 'Kitap bulunamadı',
       noResultsSubtitle: 'Arama yazımını kontrol edin veya ISBN ile aramayı deneyin.',
       providerDisabled: 'Çevrimiçi veritabanı şu an kullanılamıyor',
       providerError: 'Katalogdan sonuç alınamadı',
       retryButton: 'Tekrar Dene',
+      resultsLabel: 'Bulunan kitaplar',
+      editionsAvailable: 'baskı mevcut',
+      selectBook: 'Kitabı incele',
+      viewEditions: 'Baskıları göster',
+      hideEditions: 'Baskıları gizle',
+      noCover: 'Kapak yok',
+      unknownAuthor: 'Bilinmeyen yazar',
+      unknownPublisher: 'Bilinmeyen yayınevi',
     },
     duplicateModal: {
       title: 'Zaten kütüphanenizde',
@@ -1070,6 +1280,11 @@ export const dictionaries: Record<Locale, Dictionary> = {
       currentStatusLabel: 'Mevcut Durum',
       viewBookButton: 'Kitap Detaylarını Gör',
       closeButton: 'Kapat',
+      possibleTitle: 'Bu aynı kitap mı?',
+      possibleMessage: 'Bunun aynı kitabın başka bir baskısı mı, yoksa farklı bir kitap mı olduğunu seçin.',
+      sameBookButton: 'Aynı kitap, başka baskı',
+      differentBookButton: 'Farklı bir kitap',
+      noCover: 'Kapak yok',
     },
     candidate: {
       confirmTitle: 'Bu kitabı bulduk',
@@ -1083,6 +1298,10 @@ export const dictionaries: Record<Locale, Dictionary> = {
       matchReasonsLabel: 'Eşleşme Kanıtı',
       tryAnotherScan: 'Başka Bir Tarama Dene',
       useThisCover: 'Taranan Kapağı Kullan',
+      noCoverTitle: 'Bu baskı için kapak bulunamadı.',
+      noCoverMessage: 'Kapak fotoğrafı ekleyin veya kapaksız devam edin.',
+      uploadCoverButton: 'Kapak fotoğrafı ekle',
+      isbnLabel: 'ISBN',
     },
     status: {
       read: 'Okundu',

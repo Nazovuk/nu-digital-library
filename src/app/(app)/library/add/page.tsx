@@ -2,183 +2,89 @@ import React from 'react';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { createServerClient } from '@/lib/supabase/server';
-import { getDictionary } from '@/lib/utils/i18n';
+import { getDictionary, type Dictionary } from '@/lib/utils/i18n';
 import { getAppLocale } from '@/lib/utils/locale-server';
-import { ArrowLeft, Barcode, Camera, Search, PenTool, ShieldCheck, BookPlus, Library } from 'lucide-react';
+import { ArrowLeft, Barcode, Camera, Search, PenTool, BookPlus, Library, ArrowRight } from 'lucide-react';
 import { AppPageContainer } from '@/components/layout/app-page-container';
+
+type Method = {
+  href: string;
+  title: string;
+  description: string;
+  action: string;
+  icon: React.ComponentType<{ className?: string }>;
+  badge?: string;
+  primary?: boolean;
+};
+
+function AddMethodCard({ method }: { method: Method }) {
+  const Icon = method.icon;
+  return (
+    <Link
+      href={method.href}
+      className={`group flex min-h-44 flex-col justify-between rounded-panel border p-5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-action sm:p-6 ${
+        method.primary ? 'border-action/60 bg-surface-elevated hover:border-action' : 'border-line bg-surface hover:border-line-strong'
+      }`}
+    >
+      <div className="space-y-4">
+        <div className="flex items-center justify-between gap-3">
+          <span className={`flex h-11 w-11 items-center justify-center rounded-control ${method.primary ? 'bg-action text-action-foreground' : 'bg-slate-800 text-content-secondary'}`}>
+            <Icon className="h-5 w-5" />
+          </span>
+          {method.badge && <span className="rounded-full border border-action/40 bg-action/10 px-2.5 py-1 text-xs font-semibold text-amber-300">{method.badge}</span>}
+        </div>
+        <div className="space-y-1.5">
+          <h2 className="text-lg font-bold text-content">{method.title}</h2>
+          <p className="text-sm leading-relaxed text-content-secondary">{method.description}</p>
+        </div>
+      </div>
+      <span className={`mt-5 inline-flex min-h-11 items-center gap-2 text-sm font-semibold ${method.primary ? 'text-amber-400' : 'text-content-secondary group-hover:text-content'}`}>
+        {method.action}<ArrowRight className="h-4 w-4" />
+      </span>
+    </Link>
+  );
+}
+
+function buildMethods(dict: Dictionary): Method[] {
+  return [
+    { href: '/library/add/barcode', title: dict.addHub.scanBarcodeTitle, description: dict.addHub.scanBarcodeDesc, action: dict.addHub.scanBarcodeAction, icon: Barcode, badge: dict.addHub.scanBarcodeBadge, primary: true },
+    { href: '/library/add/bookshelf', title: dict.addHub.scanBookshelfTitle, description: dict.addHub.scanBookshelfDesc, action: dict.addHub.scanBookshelfAction, icon: Library, badge: dict.addHub.scanBookshelfBadge, primary: true },
+    { href: '/library/add/search', title: dict.addHub.searchTitle, description: dict.addHub.searchDesc, action: dict.addHub.searchAction, icon: Search },
+    { href: '/library/add/cover', title: dict.addHub.scanCoverTitle, description: dict.addHub.scanCoverDesc, action: dict.addHub.scanCoverAction, icon: Camera },
+    { href: '/library/add/manual', title: dict.addHub.manualTitle, description: dict.addHub.manualDesc, action: dict.addHub.manualAction, icon: PenTool },
+  ];
+}
 
 export default async function AddBookHubPage() {
   const supabase = await createServerClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) redirect('/sign-in');
 
-  if (!user) {
-    redirect('/sign-in');
-  }
-
-  const userLocale = await getAppLocale();
-  const dict = getDictionary(userLocale);
+  const dict = getDictionary(await getAppLocale());
+  const methods = buildMethods(dict);
 
   return (
     <AppPageContainer testId="add-book-hub">
-      {/* Back Link */}
-      <div>
-        <Link
-          href="/library"
-          className="inline-flex items-center gap-2 text-sm font-medium text-slate-400 hover:text-white transition-colors"
-        >
-          <ArrowLeft className="h-4 w-4" />
-          <span>{dict.bookDetail.backToLibrary}</span>
-        </Link>
-      </div>
+      <Link href="/library" className="inline-flex min-h-11 items-center gap-2 text-sm font-medium text-content-secondary hover:text-content">
+        <ArrowLeft className="h-4 w-4" /><span>{dict.bookDetail.backToLibrary}</span>
+      </Link>
 
-      {/* Header */}
-      <div className="space-y-1 border-b border-slate-800/80 pb-6">
-        <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-white flex items-center gap-3">
-          <BookPlus className="w-7 h-7 text-amber-500" />
-          <span>{dict.addHub.title}</span>
+      <header className="space-y-2 border-b border-line pb-5">
+        <h1 className="flex items-center gap-3 text-2xl font-bold tracking-tight text-content sm:text-3xl">
+          <BookPlus className="h-7 w-7 text-amber-500" /><span>{dict.addHub.title}</span>
         </h1>
-        <p className="text-sm text-slate-400">{dict.addHub.description}</p>
-      </div>
+        <p className="max-w-2xl text-sm text-content-secondary">{dict.addHub.description}</p>
+      </header>
 
-      {/* 5 Ingestion Cards Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6">
-        {/* 1. BARCODE SCAN (Primary / Highlighted) */}
-        <Link
-          href="/library/add/barcode"
-          className="group relative flex flex-col justify-between p-6 rounded-2xl border-2 border-amber-500/40 bg-gradient-to-br from-slate-900 via-slate-900 to-amber-950/20 hover:border-amber-400 transition-all duration-200 shadow-xl hover:shadow-amber-500/10"
-        >
-          <div className="space-y-4">
-            <div className="flex items-center justify-between">
-              <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-400 group-hover:scale-110 transition-transform">
-                <Barcode className="w-7 h-7" />
-              </div>
-              <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wider bg-amber-500 text-slate-950 shadow-sm">
-                {dict.addHub.scanBarcodeBadge}
-              </span>
-            </div>
-            <div>
-              <h2 className="text-lg font-bold text-white group-hover:text-amber-400 transition-colors">
-                {dict.addHub.scanBarcodeTitle}
-              </h2>
-              <p className="text-xs text-slate-400 leading-relaxed mt-1">{dict.addHub.scanBarcodeDesc}</p>
-            </div>
-          </div>
-          <div className="mt-6 pt-4 border-t border-slate-800/80 flex items-center justify-between text-xs font-semibold text-amber-400">
-            <span>Scan Now</span>
-            <span className="group-hover:translate-x-1 transition-transform">→</span>
-          </div>
-        </Link>
+      <section aria-labelledby="primary-methods-title" className="space-y-3">
+        <h2 id="primary-methods-title" className="text-sm font-semibold text-content">{dict.addHub.primaryMethodsTitle}</h2>
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">{methods.slice(0, 2).map((method) => <AddMethodCard key={method.href} method={method} />)}</div>
+      </section>
 
-        {/* 2. SCAN BOOKSHELF (Batch Ingestion) */}
-        <Link
-          href="/library/add/bookshelf"
-          className="group relative flex flex-col justify-between p-6 rounded-2xl border border-amber-500/30 bg-slate-900/80 hover:bg-slate-900 hover:border-amber-400 transition-all duration-200 shadow-lg"
-        >
-          <div className="space-y-4">
-            <div className="flex items-center justify-between">
-              <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-400 group-hover:scale-110 transition-transform">
-                <Library className="w-7 h-7" />
-              </div>
-              <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-amber-500/20 text-amber-300 border border-amber-500/30">
-                {dict.addHub.scanBookshelfBadge}
-              </span>
-            </div>
-            <div>
-              <h2 className="text-lg font-bold text-white group-hover:text-amber-400 transition-colors">
-                {dict.addHub.scanBookshelfTitle}
-              </h2>
-              <p className="text-xs text-slate-400 leading-relaxed mt-1">{dict.addHub.scanBookshelfDesc}</p>
-            </div>
-          </div>
-          <div className="mt-6 pt-4 border-t border-slate-800/80 flex items-center justify-between text-xs font-semibold text-amber-400">
-            <span>Scan Shelf Row</span>
-            <span className="group-hover:translate-x-1 transition-transform">→</span>
-          </div>
-        </Link>
-
-        {/* 3. COVER SCAN */}
-        <Link
-          href="/library/add/cover"
-          className="group relative flex flex-col justify-between p-6 rounded-2xl border border-slate-800 bg-slate-900/60 hover:bg-slate-900 hover:border-slate-700 transition-all duration-200 shadow-lg"
-        >
-          <div className="space-y-4">
-            <div className="flex items-center justify-between">
-              <div className="p-3 rounded-xl bg-slate-800 border border-slate-700 text-slate-300 group-hover:scale-110 transition-transform">
-                <Camera className="w-7 h-7" />
-              </div>
-            </div>
-            <div>
-              <h2 className="text-lg font-bold text-white group-hover:text-amber-400 transition-colors">
-                {dict.addHub.scanCoverTitle}
-              </h2>
-              <p className="text-xs text-slate-400 leading-relaxed mt-1">{dict.addHub.scanCoverDesc}</p>
-            </div>
-          </div>
-          <div className="mt-6 pt-4 border-t border-slate-800/80 flex items-center justify-between text-xs font-semibold text-slate-400 group-hover:text-white">
-            <span>Snap Photo</span>
-            <span className="group-hover:translate-x-1 transition-transform">→</span>
-          </div>
-        </Link>
-
-        {/* 4. SEARCH CATALOG */}
-        <Link
-          href="/library/add/search"
-          className="group relative flex flex-col justify-between p-6 rounded-2xl border border-slate-800 bg-slate-900/60 hover:bg-slate-900 hover:border-slate-700 transition-all duration-200 shadow-lg"
-        >
-          <div className="space-y-4">
-            <div className="flex items-center justify-between">
-              <div className="p-3 rounded-xl bg-slate-800 border border-slate-700 text-slate-300 group-hover:scale-110 transition-transform">
-                <Search className="w-7 h-7" />
-              </div>
-            </div>
-            <div>
-              <h2 className="text-lg font-bold text-white group-hover:text-amber-400 transition-colors">
-                {dict.addHub.searchTitle}
-              </h2>
-              <p className="text-xs text-slate-400 leading-relaxed mt-1">{dict.addHub.searchDesc}</p>
-            </div>
-          </div>
-          <div className="mt-6 pt-4 border-t border-slate-800/80 flex items-center justify-between text-xs font-semibold text-slate-400 group-hover:text-white">
-            <span>Search Catalog</span>
-            <span className="group-hover:translate-x-1 transition-transform">→</span>
-          </div>
-        </Link>
-
-        {/* 5. MANUAL FALLBACK (Visually Secondary) */}
-        <Link
-          href="/library/add/manual"
-          className="group relative flex flex-col justify-between p-6 rounded-2xl border border-slate-800/60 bg-slate-950/40 hover:bg-slate-900/60 hover:border-slate-800 transition-all duration-200 md:col-span-2"
-        >
-          <div className="space-y-4">
-            <div className="flex items-center justify-between">
-              <div className="p-3 rounded-xl bg-slate-900 border border-slate-800 text-slate-400 group-hover:scale-110 transition-transform">
-                <PenTool className="w-6 h-6" />
-              </div>
-              <span className="px-2 py-0.5 rounded-md text-[10px] font-medium bg-slate-800/60 text-slate-400 border border-slate-700/50">
-                {dict.addHub.manualBadge}
-              </span>
-            </div>
-            <div>
-              <h2 className="text-base font-semibold text-slate-300 group-hover:text-white transition-colors">
-                {dict.addHub.manualTitle}
-              </h2>
-              <p className="text-xs text-slate-500 leading-relaxed mt-1">{dict.addHub.manualDesc}</p>
-            </div>
-          </div>
-          <div className="mt-6 pt-4 border-t border-slate-800/40 flex items-center justify-between text-xs font-medium text-slate-500 group-hover:text-slate-400">
-            <span>Manual Form</span>
-            <span className="group-hover:translate-x-1 transition-transform">→</span>
-          </div>
-        </Link>
-      </div>
-
-      {/* Privacy Banner */}
-      <div className="flex items-center gap-3 p-4 bg-slate-900/40 border border-slate-800/60 rounded-xl text-xs text-slate-400">
-        <ShieldCheck className="w-5 h-5 text-emerald-400 flex-shrink-0" />
-        <p>{dict.addHub.privacyNotice}</p>
-      </div>
+      <section aria-labelledby="other-methods-title" className="space-y-3">
+        <h2 id="other-methods-title" className="text-sm font-semibold text-content">{dict.addHub.otherMethodsTitle}</h2>
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-3">{methods.slice(2).map((method) => <AddMethodCard key={method.href} method={method} />)}</div>
+      </section>
     </AppPageContainer>
   );
 }

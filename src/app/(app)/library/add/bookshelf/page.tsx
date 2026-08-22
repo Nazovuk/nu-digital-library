@@ -27,10 +27,8 @@ import {
   SlidersHorizontal,
   Zap,
   ShieldCheck,
-  Cpu,
   Eye,
   Search,
-  Image as ImageIcon,
 } from 'lucide-react';
 import { CoverResolutionModal } from '@/components/library/cover-resolution-modal';
 import { getDictionary, type Locale } from '@/lib/utils/i18n';
@@ -93,6 +91,58 @@ interface ErrorBoundaryState {
   error: Error | null;
 }
 
+interface BookshelfReviewSummaryProps {
+  ready: number;
+  alreadyInLibrary: number;
+  coverRequired: number;
+  needsReview: number;
+  dict: ReturnType<typeof getDictionary>;
+  onResolve?: () => void;
+}
+
+export function BookshelfReviewSummary({
+  ready,
+  alreadyInLibrary,
+  coverRequired,
+  needsReview,
+  dict,
+  onResolve,
+}: BookshelfReviewSummaryProps) {
+  return (
+    <section aria-labelledby="bookshelf-review-summary-title" className="flex flex-col gap-4 rounded-panel border border-line bg-surface p-4 md:flex-row md:items-center md:justify-between" data-testid="bookshelf-review-summary">
+      <div className="flex flex-wrap items-center gap-2 text-xs">
+        <h2 id="bookshelf-review-summary-title" className="font-bold text-slate-200">{dict.bookshelfScan.reviewSummary}:</h2>
+        <span className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 font-semibold text-emerald-400">{dict.bookshelfScan.readyLabel}: {ready}</span>
+        <span className="rounded-lg border border-sky-500/30 bg-sky-500/10 px-2.5 py-1 font-semibold text-sky-400">{dict.bookshelfScan.statusAlreadyInLibrary}: {alreadyInLibrary}</span>
+        <span className="rounded-lg border border-rose-500/30 bg-rose-500/10 px-2.5 py-1 font-semibold text-rose-400">{dict.bookshelfScan.coverRequiredLabel}: {coverRequired}</span>
+        <span className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-2.5 py-1 font-semibold text-amber-400">{dict.bookshelfScan.needsReviewLabel}: {needsReview}</span>
+      </div>
+      {coverRequired > 0 && onResolve && (
+        <button type="button" onClick={onResolve} className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl bg-amber-500 px-3.5 py-2 text-xs font-bold text-slate-950 transition-colors hover:bg-amber-400">
+          <AlertCircle className="h-4 w-4" /><span>{dict.bookshelfScan.resolveIssues}</span>
+        </button>
+      )}
+    </section>
+  );
+}
+
+interface BookshelfAddSelectionButtonProps {
+  count: number;
+  disabled: boolean;
+  isLoading: boolean;
+  dict: ReturnType<typeof getDictionary>;
+  onClick: () => void;
+}
+
+export function BookshelfAddSelectionButton({ count, disabled, isLoading, dict, onClick }: BookshelfAddSelectionButtonProps) {
+  return (
+    <button type="button" onClick={onClick} disabled={disabled} className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-amber-500 px-5 py-2.5 text-xs font-bold text-slate-950 transition-colors hover:bg-amber-400 disabled:opacity-50 sm:w-auto" data-testid="bookshelf-add-selected">
+      {isLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}
+      <span>{dict.bookshelfScan.addSelected} ({count})</span>
+    </button>
+  );
+}
+
 class BookshelfScanErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundaryState> {
   public state: ErrorBoundaryState = {
     hasError: false,
@@ -109,6 +159,7 @@ class BookshelfScanErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoun
 
   public render() {
     if (this.state.hasError) {
+      const isTurkish = typeof document !== 'undefined' && document.cookie.includes('NEXT_LOCALE=tr');
       return (
         <AppPageContainer>
           <div className="bg-slate-900/90 border border-rose-500/30 rounded-2xl p-8 max-w-lg mx-auto text-center space-y-6 shadow-2xl">
@@ -116,9 +167,9 @@ class BookshelfScanErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoun
               <AlertCircle className="w-8 h-8" />
             </div>
             <div className="space-y-2">
-              <h2 className="text-lg font-bold text-slate-100">Scan Pipeline Diagnostics Recovery</h2>
+              <h2 className="text-lg font-bold text-slate-100">{isTurkish ? 'Tarama tamamlanamadı' : 'We could not finish this scan'}</h2>
               <p className="text-xs text-slate-400 leading-relaxed">
-                An unexpected image processing error occurred ({this.state.error?.message || 'Index range boundary'}). You can safely restart the scan or use alternative tools.
+                {isTurkish ? 'Taramayı yeniden başlatın veya kitabı elle ekleyin.' : 'Restart the scan or add the book manually.'}
               </p>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
@@ -130,13 +181,13 @@ class BookshelfScanErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoun
                 }}
                 className="px-4 py-2.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs rounded-xl shadow-lg transition-all"
               >
-                Restart Scan
+                {isTurkish ? 'Taramayı Yeniden Başlat' : 'Restart Scan'}
               </button>
               <Link
                 href="/library/add/manual"
                 className="px-4 py-2.5 bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold text-xs rounded-xl border border-slate-700 transition-all flex items-center justify-center"
               >
-                Add Book Manually
+                {isTurkish ? 'Kitabı Elle Ekle' : 'Add Book Manually'}
               </Link>
             </div>
           </div>
@@ -281,7 +332,7 @@ function BookshelfScanPageContent() {
   >([]);
 
   const [isProcessing, setIsProcessing] = useState(false);
-  const [processingProgressText, setProcessingProgressText] = useState('');
+  const [, setProcessingProgressText] = useState('');
   const [isBatchAdding, setIsBatchAdding] = useState(false);
   const [batchNotice, setBatchNotice] = useState<string | null>(null);
   const [showBatchConfirmModal, setShowBatchConfirmModal] = useState(false);
@@ -533,9 +584,8 @@ function BookshelfScanPageContent() {
 
       setSession(newSession);
       saveBookshelfSession(newSession);
-    } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : dict.addBook.errorMessage;
-      setBatchNotice(msg);
+    } catch {
+      setBatchNotice(dict.addBook.errorMessage);
     } finally {
       setIsProcessing(false);
     }
@@ -777,7 +827,7 @@ function BookshelfScanPageContent() {
 
       // REQUEST-SIZE GUARD: Prevent silent browser submissions of payloads > 900 KB
       if (optimizedPayload.optimizedBytes > 900 * 1024) {
-        setBatchNotice(`Image payload size (${Math.round(optimizedPayload.optimizedBytes / 1024)} KB) exceeds the 900 KB transport safety limit. Please select a tighter shelf row crop.`);
+        setBatchNotice(dict.bookshelfScan.noSpinesDetected);
         setIsProcessing(false);
         return;
       }
@@ -787,15 +837,8 @@ function BookshelfScanPageContent() {
       let aiResult: EnhanceSpinesResult;
       try {
         aiResult = await analyzeBookshelfVisionAction(optimizedPayload.optimizedDataUrl, scanRequestId);
-      } catch (err: unknown) {
-        const msg = err instanceof Error ? err.message : String(err);
-        let userError = `Server transport error: ${msg}`;
-        if (msg.includes('413') || msg.includes('body size limit') || msg.includes('Too Large')) {
-          userError = `Payload Too Large (413). Image payload (${Math.round(optimizedPayload.optimizedBytes / 1024)} KB) exceeded server transport limits. Please select a tighter shelf crop.`;
-        } else if (msg.includes('Failed to fetch') || msg.includes('NetworkError')) {
-          userError = `Network connection failure. Please check your internet connection and try again.`;
-        }
-        setBatchNotice(userError);
+      } catch {
+        setBatchNotice(dict.addBook.errorMessage);
         setIsProcessing(false);
         return;
       }
@@ -812,13 +855,13 @@ function BookshelfScanPageContent() {
       }
 
       if (!aiResult.success) {
-        setBatchNotice(`Vision AI error (${aiResult.errorCategory || 'api_error'}): ${aiResult.error}`);
+        setBatchNotice(dict.addBook.errorMessage);
         setIsProcessing(false);
         return;
       }
 
       if (!aiResult.enhancedSpines || aiResult.enhancedSpines.length === 0) {
-        setBatchNotice(aiResult.error || `Gemini completed the scan but did not return any usable books. (scanRequestId: ${scanRequestId})`);
+        setBatchNotice(dict.bookshelfScan.noSpinesDetected);
         setIsProcessing(false);
         return;
       }
@@ -928,9 +971,8 @@ function BookshelfScanPageContent() {
 
       setSession(updatedSession);
       saveBookshelfSession(updatedSession);
-    } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : String(err);
-      setBatchNotice(`Vision AI Scan Exception: ${msg}`);
+    } catch {
+      setBatchNotice(dict.addBook.errorMessage);
     } finally {
       setIsProcessing(false);
     }
@@ -969,9 +1011,8 @@ function BookshelfScanPageContent() {
 
         await runOcrOnSpines(detectedBoxes);
       }
-    } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : String(err);
-      setBatchNotice(`Quick Scan error: ${msg}`);
+    } catch {
+      setBatchNotice(dict.bookshelfScan.noSpinesDetected);
       setIsProcessing(false);
     }
   };
@@ -1159,9 +1200,8 @@ function BookshelfScanPageContent() {
 
       setSession(updatedSession);
       saveBookshelfSession(updatedSession);
-    } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : dict.addBook.errorMessage;
-      setBatchNotice(msg);
+    } catch {
+      setBatchNotice(dict.addBook.errorMessage);
     } finally {
       await terminateReusableWorker(ocrWorker);
       setIsProcessing(false);
@@ -1235,7 +1275,7 @@ function BookshelfScanPageContent() {
     const summary = buildBatchPayloadAndSummary(session.spines, session.defaultStatus || 'want_to_read');
 
     if (!summary.isValidForSubmission) {
-      setBatchNotice(summary.submissionError || 'Cannot submit batch');
+      setBatchNotice(summary.submissionError || dict.addBook.errorMessage);
       setIsBatchAdding(false);
       return;
     }
@@ -1244,8 +1284,8 @@ function BookshelfScanPageContent() {
       const res = await batchAddBookshelfBooksAction(summary.confirmedBooks);
       setBatchOutcomeResult(res);
       clearBookshelfSession();
-    } catch (err: unknown) {
-      setBatchNotice(err instanceof Error ? err.message : 'Batch add failed');
+    } catch {
+      setBatchNotice(dict.addBook.errorMessage);
     } finally {
       setIsBatchAdding(false);
     }
@@ -1299,8 +1339,9 @@ function BookshelfScanPageContent() {
       <div className="flex items-center justify-between gap-4 mb-6">
         <div className="flex items-center gap-3">
           <Link
-            href="/library"
-            className="p-2 rounded-xl bg-slate-900 border border-slate-800 text-slate-400 hover:text-slate-200 transition-colors"
+            href="/library/add"
+            aria-label={dict.addHub.title}
+            className="flex h-11 w-11 items-center justify-center rounded-xl bg-slate-900 border border-slate-800 text-slate-400 hover:text-slate-200 transition-colors"
           >
             <ArrowLeft className="w-5 h-5" />
           </Link>
@@ -1321,7 +1362,7 @@ function BookshelfScanPageContent() {
             </button>
           )}
 
-          <button
+          {process.env.NODE_ENV === 'development' && <button
             onClick={() => setDebugMode(!debugMode)}
             className={`px-3 py-1.5 rounded-xl border text-xs font-mono transition-colors flex items-center gap-1.5 ${
               debugMode
@@ -1331,12 +1372,12 @@ function BookshelfScanPageContent() {
           >
             <Bug className="w-3.5 h-3.5" />
             <span>Debug View</span>
-          </button>
+          </button>}
         </div>
       </div>
 
       {/* Dev / Debug Panel View */}
-      {debugMode && (
+      {process.env.NODE_ENV === 'development' && debugMode && (
         <div className="mb-6 p-4 bg-slate-950/90 border border-amber-500/30 rounded-2xl text-xs font-mono text-slate-300 space-y-3 shadow-xl">
           <div className="flex items-center justify-between border-b border-slate-800 pb-2">
             <span className="font-bold text-amber-400 flex items-center gap-1.5">
@@ -1413,9 +1454,9 @@ function BookshelfScanPageContent() {
           </div>
 
           <div className="max-w-md mx-auto space-y-2">
-            <h2 className="text-lg font-bold text-slate-100">Scan Bookshelf Photograph</h2>
+            <h2 className="text-lg font-bold text-slate-100">{dict.bookshelfScan.title}</h2>
             <p className="text-xs text-slate-400 leading-relaxed">
-              Take or upload a clear photo of upright book spines. Supports Vision AI analysis with your connected provider key or free Quick Scan.
+              {dict.bookshelfScan.guidanceRow}. {dict.bookshelfScan.guidanceLighting}.
             </p>
           </div>
 
@@ -1426,7 +1467,7 @@ function BookshelfScanPageContent() {
               className="w-full px-5 py-3 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs rounded-xl shadow-lg transition-all flex items-center justify-center gap-2"
             >
               <Upload className="w-4 h-4" />
-              <span>Select Photograph</span>
+              <span>{dict.bookshelfScan.btnUploadGallery}</span>
             </button>
             <input
               ref={fileInputRef}
@@ -1450,7 +1491,7 @@ function BookshelfScanPageContent() {
                 <span>Crop to Bookshelf Row</span>
               </h2>
               <p className="text-xs text-slate-400">
-                Frame your row of upright books, then choose <span className="font-bold text-amber-400">Vision AI Scan</span> or <span className="font-bold text-slate-300">Quick Scan</span> below.
+                {dict.bookshelfScan.guidanceHeight}. {dict.bookshelfScan.guidanceParallel}.
               </p>
             </div>
 
@@ -1597,44 +1638,36 @@ function BookshelfScanPageContent() {
 
           {/* EXPLICIT MODE CHOICE SELECTION ACTIONS */}
           <div className="space-y-4 pt-2">
-            <div className="text-xs font-bold text-slate-300 uppercase tracking-wider">Choose Scan Mode</div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="text-xs font-bold text-slate-300 uppercase tracking-wider">{dict.bookshelfScan.scanModesTitle}</div>
+            <div className={`grid grid-cols-1 gap-4 ${activeVisionProvider ? 'sm:grid-cols-2' : ''}`}>
               {/* Mode 1: Vision AI Scan (Recommended) */}
+              {activeVisionProvider && (
               <div className="p-4 bg-slate-950/80 border border-amber-500/30 rounded-2xl space-y-3 shadow-lg flex flex-col justify-between">
                 <div className="space-y-1.5">
                   <div className="flex items-center justify-between">
                     <span className="font-bold text-sm text-slate-100 flex items-center gap-1.5">
                       <Sparkles className="w-4 h-4 text-amber-400" />
-                      <span>Vision AI Scan</span>
+                      <span>{dict.bookshelfScan.btnEnhanceWithAi}</span>
                     </span>
                     <span className="px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 text-[10px] font-bold border border-amber-500/30">
-                      Recommended
+                      {dict.bookshelfScan.recommended}
                     </span>
                   </div>
                   <p className="text-xs text-slate-400 leading-relaxed">
-                    Analyses the entire bookshelf row in one multimodal request using your connected AI key ({activeVisionProvider ? activeVisionProvider.preferredModel || activeVisionProvider.providerId : 'None'}).
+                    {dict.bookshelfScan.enhancedDescription}
                   </p>
                 </div>
 
-                {activeVisionProvider ? (
                   <button
                     type="button"
                     onClick={handleInitiateVisionAIScan}
                     className="w-full py-3 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs rounded-xl shadow-lg transition-all flex items-center justify-center gap-2"
                   >
                     <Sparkles className="w-4 h-4" />
-                    <span>Run Vision AI Scan</span>
+                    <span>{dict.bookshelfScan.btnEnhanceWithAi}</span>
                   </button>
-                ) : (
-                  <Link
-                    href="/profile/providers"
-                    className="w-full py-2.5 bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold rounded-xl border border-slate-700 transition-colors flex items-center justify-center gap-1.5"
-                  >
-                    <Cpu className="w-3.5 h-3.5 text-amber-400" />
-                    <span>Connect a Vision Provider</span>
-                  </Link>
-                )}
               </div>
+              )}
 
               {/* Mode 2: Quick Scan (Free, Best Effort) */}
               <div className="p-4 bg-slate-950/80 border border-slate-800 rounded-2xl space-y-3 shadow-lg flex flex-col justify-between">
@@ -1642,14 +1675,14 @@ function BookshelfScanPageContent() {
                   <div className="flex items-center justify-between">
                     <span className="font-bold text-sm text-slate-100 flex items-center gap-1.5">
                       <Zap className="w-4 h-4 text-blue-400" />
-                      <span>Quick Scan</span>
+                      <span>{dict.providersSettings.modeQuick}</span>
                     </span>
                     <span className="px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 text-[10px] font-semibold border border-slate-700">
-                      Free · Best Effort
+                      {dict.providersSettings.statusFree}
                     </span>
                   </div>
                   <p className="text-xs text-slate-400 leading-relaxed">
-                    Lightweight local on-device Tesseract OCR. Free baseline scanning with zero third-party API calls.
+                    {dict.bookshelfScan.quickDescription}
                   </p>
                 </div>
 
@@ -1659,7 +1692,7 @@ function BookshelfScanPageContent() {
                   className="w-full py-3 bg-slate-800 hover:bg-slate-700 text-slate-100 font-bold text-xs rounded-xl border border-slate-700 transition-all flex items-center justify-center gap-2"
                 >
                   <Zap className="w-4 h-4 text-blue-400" />
-                  <span>Run Quick Scan (Free)</span>
+                  <span>{dict.bookshelfScan.btnStartScan}</span>
                 </button>
               </div>
             </div>
@@ -1670,7 +1703,7 @@ function BookshelfScanPageContent() {
                 onClick={handleStartNewSession}
                 className="w-full sm:w-auto px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold rounded-xl border border-slate-700 transition-colors"
               >
-                Retake Photo
+                {dict.bookshelfScan.btnRetake}
               </button>
 
               <button
@@ -1679,7 +1712,7 @@ function BookshelfScanPageContent() {
                 className="w-full sm:w-auto px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold rounded-xl border border-slate-700 transition-colors flex items-center justify-center gap-1.5"
               >
                 <SlidersHorizontal className="w-3.5 h-3.5 text-slate-400" />
-                <span>Advanced: Adjust Regions Manually</span>
+                <span>{dict.bookshelfScan.btnAdjustSpine}</span>
               </button>
             </div>
           </div>
@@ -1930,9 +1963,9 @@ function BookshelfScanPageContent() {
         <div className="bg-slate-900/80 border border-slate-800 rounded-2xl p-12 text-center space-y-6 shadow-2xl">
           <Loader2 className="w-12 h-12 text-amber-500 animate-spin mx-auto" />
           <div className="space-y-2">
-            <h3 className="text-base font-bold text-slate-100">{processingProgressText}</h3>
+            <h3 role="status" aria-live="polite" className="text-base font-bold text-slate-100">{dict.bookshelfScan.stageMatching}</h3>
             <p className="text-xs text-slate-400">
-              Processing whole-image crop and evaluating book candidate matches...
+              {dict.bookshelfScan.reviewSubtitle}
             </p>
           </div>
         </div>
@@ -1977,81 +2010,35 @@ function BookshelfScanPageContent() {
 
           {/* Review Header Toolbar & Status Summary */}
           {session && (
-            <div className="bg-slate-900/80 border border-slate-800 rounded-2xl p-4 flex flex-col md:flex-row items-start md:items-center justify-between gap-4 shadow-xl">
-              <div className="flex items-center gap-2 flex-wrap text-xs">
-                <span className="font-bold text-slate-200">Review Summary:</span>
-                <span className="px-2.5 py-1 rounded-lg bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 font-semibold">
-                  Ready: {session.spines.filter((s) => (s.libraryPreflight?.classification === 'new_work' || (!s.alreadyInLibraryEntryId && s.reviewStatus !== 'already_in_library')) && (isValidLibraryCoverUrl(s.selectedCandidate?.coverUrl) || isValidLibraryCoverUrl(s.userCorrections.userCoverPath))).length}
-                </span>
-                <span className="px-2.5 py-1 rounded-lg bg-sky-500/10 border border-sky-500/30 text-sky-400 font-semibold">
-                  Already in library: {session.spines.filter((s) => s.alreadyInLibraryEntryId || s.reviewStatus === 'already_in_library' || s.libraryPreflight?.classification === 'already_in_library').length}
-                </span>
-                <span className="px-2.5 py-1 rounded-lg bg-rose-500/10 border border-rose-500/30 text-rose-400 font-semibold">
-                  Cover required: {session.spines.filter((s) => !s.alreadyInLibraryEntryId && s.reviewStatus !== 'already_in_library' && !isValidLibraryCoverUrl(s.selectedCandidate?.coverUrl) && !isValidLibraryCoverUrl(s.userCorrections.userCoverPath)).length}
-                </span>
-                <span className="px-2.5 py-1 rounded-lg bg-amber-500/10 border border-amber-500/30 text-amber-400 font-semibold">
-                  Needs review: {session.spines.filter((s) => s.libraryPreflight?.classification === 'invalid' || s.catalogueResolution?.resolutionStatus === 'unresolved').length}
-                </span>
-              </div>
-
-              {session.spines.some((s) => !s.alreadyInLibraryEntryId && s.reviewStatus !== 'already_in_library' && !isValidLibraryCoverUrl(s.selectedCandidate?.coverUrl) && !isValidLibraryCoverUrl(s.userCorrections.userCoverPath)) && (
-                <button
-                  type="button"
-                  onClick={handleResolveNextIssue}
-                  className="px-3.5 py-1.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs rounded-xl flex items-center gap-1.5 shadow"
-                >
-                  <AlertCircle className="w-4 h-4" />
-                  <span>Resolve Issues</span>
-                </button>
-              )}
-            </div>
+            <BookshelfReviewSummary
+              ready={session.spines.filter((s) => (s.libraryPreflight?.classification === 'new_work' || (!s.alreadyInLibraryEntryId && s.reviewStatus !== 'already_in_library')) && (isValidLibraryCoverUrl(s.selectedCandidate?.coverUrl) || isValidLibraryCoverUrl(s.userCorrections.userCoverPath))).length}
+              alreadyInLibrary={session.spines.filter((s) => s.alreadyInLibraryEntryId || s.reviewStatus === 'already_in_library' || s.libraryPreflight?.classification === 'already_in_library').length}
+              coverRequired={session.spines.filter((s) => !s.alreadyInLibraryEntryId && s.reviewStatus !== 'already_in_library' && !isValidLibraryCoverUrl(s.selectedCandidate?.coverUrl) && !isValidLibraryCoverUrl(s.userCorrections.userCoverPath)).length}
+              needsReview={session.spines.filter((s) => s.libraryPreflight?.classification === 'invalid' || s.catalogueResolution?.resolutionStatus === 'unresolved').length}
+              dict={dict}
+              onResolve={handleResolveNextIssue}
+            />
           )}
 
           <div className="bg-slate-900/80 border border-slate-800 rounded-2xl p-6 shadow-2xl flex flex-col md:flex-row md:items-center justify-between gap-4">
             <div>
               <h2 className="text-base font-bold text-slate-100 flex items-center gap-2">
                 <Sparkles className="w-5 h-5 text-amber-400" />
-                <span>Review Detected Books ({session.spines.length})</span>
+                <span>{dict.bookshelfScan.reviewTitle} ({session.spines.length})</span>
               </h2>
               <p className="text-xs text-slate-400">
-                Confirm matches, edit title or author fields, or remove unneeded candidates.
-                {aiDiagnosticSummary && (
-                  <span className="ml-2 text-[10px] px-2 py-0.5 rounded bg-slate-950 text-amber-300 font-mono border border-amber-500/30">
-                    {aiDiagnosticSummary}
-                  </span>
-                )}
+                {dict.bookshelfScan.reviewSubtitle}
               </p>
             </div>
 
             <div className="flex items-center gap-2">
-              <button
-                type="button"
+              <BookshelfAddSelectionButton
+                count={session.spines.filter((s) => s.isSelectedForBatch && s.reviewStatus !== 'already_in_library' && (isValidLibraryCoverUrl(s.selectedCandidate?.coverUrl) || isValidLibraryCoverUrl(s.userCorrections.userCoverPath))).length}
+                disabled={isBatchAdding || session.spines.filter((s) => s.isSelectedForBatch && s.reviewStatus !== 'already_in_library' && (isValidLibraryCoverUrl(s.selectedCandidate?.coverUrl) || isValidLibraryCoverUrl(s.userCorrections.userCoverPath))).length === 0}
+                isLoading={isBatchAdding}
+                dict={dict}
                 onClick={() => setShowBatchConfirmModal(true)}
-                disabled={
-                  isBatchAdding ||
-                  session.spines.filter(
-                    (s) =>
-                      s.isSelectedForBatch &&
-                      s.reviewStatus !== 'already_in_library' &&
-                      (isValidLibraryCoverUrl(s.selectedCandidate?.coverUrl) || isValidLibraryCoverUrl(s.userCorrections.userCoverPath))
-                  ).length === 0
-                }
-                className="px-5 py-2.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs rounded-xl shadow-lg transition-all flex items-center justify-center gap-2 disabled:opacity-50"
-              >
-                {isBatchAdding ? <Loader2 className="w-4 h-4 animate-spin" /> : <Plus className="w-4 h-4" />}
-                <span>
-                  Process Selected Books (
-                  {
-                    session.spines.filter(
-                      (s) =>
-                        s.isSelectedForBatch &&
-                        s.reviewStatus !== 'already_in_library' &&
-                        (isValidLibraryCoverUrl(s.selectedCandidate?.coverUrl) || isValidLibraryCoverUrl(s.userCorrections.userCoverPath))
-                    ).length
-                  }
-                  )
-                </span>
-              </button>
+              />
             </div>
           </div>
 
@@ -2069,18 +2056,20 @@ function BookshelfScanPageContent() {
               const hasValidTitle = Boolean(spine.detectedTitle && isSearchableBookText(spine.detectedTitle) && spine.ocrConfidence >= 25);
 
               const matchStatusLabel =
-                spine.ocrConfidence >= 75
-                  ? 'Confident match'
-                  : spine.ocrConfidence >= 40
-                  ? 'Possible match'
-                  : 'Needs review';
+                spine.reviewStatus === 'already_in_library'
+                  ? dict.bookshelfScan.statusAlreadyInLibrary
+                  : spine.reviewStatus === 'unresolved'
+                  ? dict.bookshelfScan.statusUnresolved
+                  : spine.reviewStatus === 'multiple_matches' || spine.duplicateWarning
+                  ? dict.bookshelfScan.statusNeedsReview
+                  : dict.bookshelfScan.statusReadyToAdd;
 
               const matchStatusClass =
-                spine.ocrConfidence >= 75
-                  ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-400'
-                  : spine.ocrConfidence >= 40
+                spine.reviewStatus === 'already_in_library'
+                  ? 'bg-sky-500/10 border-sky-500/30 text-sky-400'
+                  : spine.reviewStatus === 'unresolved' || spine.reviewStatus === 'multiple_matches' || spine.duplicateWarning
                   ? 'bg-amber-500/10 border-amber-500/30 text-amber-400'
-                  : 'bg-slate-800 border-slate-700 text-slate-400';
+                  : 'bg-emerald-500/10 border-emerald-500/30 text-emerald-400';
 
               return (
                 <div
@@ -2101,38 +2090,18 @@ function BookshelfScanPageContent() {
                       <div className="space-y-1 w-full">
                         {/* Badges: Match Quality + Preflight Classification + Cover Gate */}
                         <div className="flex items-center gap-2 flex-wrap">
-                          <span className="text-xs font-bold text-amber-400">Book #{idx + 1}</span>
+                          <span className="text-xs font-bold text-amber-400">{dict.addBook.titleLabel} #{idx + 1}</span>
                           <span className={`text-[10px] px-2 py-0.5 rounded-full border font-semibold ${matchStatusClass}`}>
-                            {matchStatusLabel} ({spine.ocrConfidence}%)
-                          </span>
-                          <span
-                            className={`text-[10px] px-2 py-0.5 rounded-full border font-semibold ${
-                              spine.reviewStatus === 'already_in_library'
-                                ? 'bg-sky-500/10 border-sky-500/30 text-sky-400'
-                                : spine.duplicateWarning && !spine.alreadyInLibraryEntryId
-                                ? 'bg-orange-500/10 border-orange-500/30 text-orange-400'
-                                : spine.selectedCandidate?.provider === 'internal_catalog'
-                                ? 'bg-amber-500/10 border-amber-500/30 text-amber-400'
-                                : 'bg-emerald-500/10 border-emerald-500/30 text-emerald-400'
-                            }`}
-                          >
-                            {spine.reviewStatus === 'already_in_library'
-                              ? 'Already in library'
-                              : spine.duplicateWarning && !spine.alreadyInLibraryEntryId
-                              ? 'Needs same-work decision'
-                              : spine.selectedCandidate?.provider === 'internal_catalog'
-                              ? 'New edition of existing work'
-                              : 'New work'}
+                            {matchStatusLabel}
                           </span>
                           {spine.reviewStatus !== 'already_in_library' &&
                             !isValidLibraryCoverUrl(spine.selectedCandidate?.coverUrl) &&
                             !isValidLibraryCoverUrl(spine.userCorrections.userCoverPath) && (
                               <span className="text-[10px] px-2 py-0.5 rounded-full border font-bold bg-rose-500/10 border-rose-500/30 text-rose-400 flex items-center gap-1">
                                 <AlertCircle className="w-3 h-3 text-rose-400" />
-                                <span>Cover Required</span>
+                                <span>{dict.addBook.coverLabel}</span>
                               </span>
                             )}
-                          <span className="text-[10px] text-slate-500 font-mono">{spine.provenance}</span>
                         </div>
 
                         {isEditing ? (
@@ -2140,7 +2109,7 @@ function BookshelfScanPageContent() {
                             <input
                               type="text"
                               defaultValue={spine.userCorrections.title || spine.detectedTitle}
-                              placeholder="Book Title"
+                              placeholder={dict.addBook.titleLabel}
                               className="w-full px-3 py-1.5 bg-slate-950 border border-slate-700 rounded-lg text-xs text-slate-100 focus:outline-none focus:border-amber-400"
                               onBlur={(e) =>
                                 handleUpdateSpineText(
@@ -2153,7 +2122,7 @@ function BookshelfScanPageContent() {
                             <input
                               type="text"
                               defaultValue={spine.userCorrections.author || spine.detectedAuthor}
-                              placeholder="Author Name"
+                              placeholder={dict.addBook.authorLabel}
                               className="w-full px-3 py-1.5 bg-slate-950 border border-slate-700 rounded-lg text-xs text-slate-100 focus:outline-none focus:border-amber-400"
                               onBlur={(e) =>
                                 handleUpdateSpineText(
@@ -2168,7 +2137,7 @@ function BookshelfScanPageContent() {
                               onClick={() => setEditingSpineId(null)}
                               className="px-2.5 py-1 bg-amber-500 text-slate-950 text-[11px] font-bold rounded-md"
                             >
-                              Done Editing
+                              {dict.bookDetail.readDateSave}
                             </button>
                           </div>
                         ) : (
@@ -2179,21 +2148,21 @@ function BookshelfScanPageContent() {
                               </h3>
                             ) : (
                               <h3 className="text-sm font-semibold text-slate-400 italic">
-                                No reliable text detected
+                                {dict.bookshelfScan.statusUnresolved}
                               </h3>
                             )}
                             <p className="text-xs text-slate-400">
-                              {spine.userCorrections.author || spine.detectedAuthor || 'Unknown Author'}
+                              {spine.userCorrections.author || spine.detectedAuthor || dict.bookDetail.unknownAuthorLabel}
                             </p>
 
                             {/* Direct Card-Level Reading Status Selector */}
                             <div className="flex items-center gap-2 mt-2 pt-2 border-t border-slate-800/80">
                               <label htmlFor={`card-status-select-${spine.id}`} className="text-xs font-semibold text-slate-300">
-                                Add as:
+                                {dict.addBook.statusLabel}:
                               </label>
                               {spine.reviewStatus === 'already_in_library' ? (
                                 <span className="px-2.5 py-1 bg-slate-950 border border-slate-800 rounded-lg text-xs font-semibold text-sky-400 cursor-not-allowed">
-                                  Preserved from library
+                                  {dict.bookshelfScan.statusAlreadyInLibrary}
                                 </span>
                               ) : (
                                 <select
@@ -2204,10 +2173,10 @@ function BookshelfScanPageContent() {
                                   }
                                   className="px-2.5 py-1 bg-slate-950 border border-slate-700 rounded-lg text-xs font-semibold text-amber-400 focus:outline-none focus:border-amber-400 shadow-sm"
                                 >
-                                  <option value="want_to_read">Want to Read</option>
-                                  <option value="reading">Reading</option>
-                                  <option value="read">Read</option>
-                                  <option value="to_buy">To Buy</option>
+                                  <option value="want_to_read">{dict.status.wantToRead}</option>
+                                  <option value="reading">{dict.status.reading}</option>
+                                  <option value="read">{dict.status.read}</option>
+                                  <option value="to_buy">{dict.status.toBuy}</option>
                                 </select>
                               )}
                             </div>
@@ -2225,7 +2194,7 @@ function BookshelfScanPageContent() {
                               className="px-3 py-1.5 bg-sky-500/10 hover:bg-sky-500/20 text-xs font-semibold text-sky-400 rounded-xl border border-sky-500/30 transition-colors flex items-center gap-1"
                             >
                               <Eye className="w-3.5 h-3.5" />
-                              <span>View Book</span>
+                              <span>{dict.duplicateModal.viewBookButton}</span>
                             </Link>
                           )}
                           <button
@@ -2234,7 +2203,7 @@ function BookshelfScanPageContent() {
                             className="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-rose-400 rounded-xl border border-slate-700 transition-colors flex items-center gap-1"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
-                            <span>Remove</span>
+                            <span>{dict.bookDetail.removeButton}</span>
                           </button>
                         </>
                       ) : !isValidLibraryCoverUrl(spine.selectedCandidate?.coverUrl) && !isValidLibraryCoverUrl(spine.userCorrections.userCoverPath) ? (
@@ -2245,14 +2214,14 @@ function BookshelfScanPageContent() {
                             className="px-3 py-1.5 bg-amber-500/10 hover:bg-amber-500/20 text-xs font-semibold text-amber-400 rounded-xl border border-amber-500/30 transition-colors flex items-center gap-1"
                           >
                             <Search className="w-3.5 h-3.5" />
-                            <span>Find Cover</span>
+                            <span>{dict.bookDetail.findMetadataButton}</span>
                           </button>
                           <Link
                             href="/library/add/cover"
                             className="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-300 rounded-xl border border-slate-700 transition-colors flex items-center gap-1"
                           >
                             <Camera className="w-3.5 h-3.5 text-amber-400" />
-                            <span>Scan Cover</span>
+                            <span>{dict.addHub.scanCoverTitle}</span>
                           </Link>
                           <button
                             type="button"
@@ -2260,7 +2229,7 @@ function BookshelfScanPageContent() {
                             className="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-300 rounded-xl border border-slate-700 transition-colors flex items-center gap-1"
                           >
                             <Upload className="w-3.5 h-3.5 text-amber-400" />
-                            <span>Upload Cover</span>
+                            <span>{dict.addBook.coverUploadButton}</span>
                           </button>
                           <button
                             type="button"
@@ -2268,7 +2237,7 @@ function BookshelfScanPageContent() {
                             className="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-rose-400 rounded-xl border border-slate-700 transition-colors flex items-center gap-1"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
-                            <span>Remove</span>
+                            <span>{dict.bookDetail.removeButton}</span>
                           </button>
                         </>
                       ) : (
@@ -2279,7 +2248,7 @@ function BookshelfScanPageContent() {
                             className="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-300 rounded-xl border border-slate-700 transition-colors flex items-center gap-1"
                           >
                             <Edit3 className="w-3.5 h-3.5 text-slate-400" />
-                            <span>Edit</span>
+                            <span>{dict.bookDetail.improveMetadataButton}</span>
                           </button>
                           <button
                             type="button"
@@ -2287,7 +2256,7 @@ function BookshelfScanPageContent() {
                             className="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-rose-400 rounded-xl border border-slate-700 transition-colors flex items-center gap-1"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
-                            <span>Remove</span>
+                            <span>{dict.bookDetail.removeButton}</span>
                           </button>
                           <button
                             type="button"
@@ -2299,7 +2268,7 @@ function BookshelfScanPageContent() {
                             }`}
                           >
                             <CheckCircle2 className="w-3.5 h-3.5" />
-                            <span>{spine.isSelectedForBatch ? 'Confirmed' : 'Select'}</span>
+                            <span>{spine.isSelectedForBatch ? dict.bookshelfScan.statusReadyToAdd : dict.coverScan.selectButton}</span>
                           </button>
                         </>
                       )}
@@ -2314,9 +2283,9 @@ function BookshelfScanPageContent() {
           <div className="p-5 bg-slate-950/80 border border-slate-800 rounded-2xl space-y-4 shadow-lg">
             <div className="flex items-center justify-between">
               <h3 className="text-xs font-bold text-slate-200 uppercase tracking-wider">
-                Unresolved Books or Missing Spines?
+                {dict.bookshelfScan.fallbackTitle}
               </h3>
-              <span className="text-[11px] text-slate-400">Choose an alternative scanner or manual tool</span>
+              <span className="text-[11px] text-slate-400">{dict.bookshelfScan.fallbackDescription}</span>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-2.5">
@@ -2384,7 +2353,7 @@ function BookshelfScanPageContent() {
             <div className="flex items-center justify-between border-b border-slate-800 pb-3">
               <h3 className="text-base font-bold text-slate-100 flex items-center gap-2">
                 <ShieldCheck className="w-5 h-5 text-amber-400" />
-                <span>Vision AI Scan Consent</span>
+                <span>{dict.bookshelfScan.privacyTitle}</span>
               </h3>
               <button
                 type="button"
@@ -2395,19 +2364,8 @@ function BookshelfScanPageContent() {
               </button>
             </div>
 
-            <div className="space-y-3 text-xs text-slate-300 leading-relaxed">
-              <p>
-                Your confirmed bookshelf row photograph will be transmitted to your connected provider:{' '}
-                <span className="font-bold text-amber-400">{activeVisionProvider.preferredModel || activeVisionProvider.providerId}</span>.
-              </p>
-              <div className="p-3 bg-slate-950/80 border border-slate-800 rounded-xl space-y-1 text-[11px] text-slate-400">
-                <div className="font-semibold text-slate-200">Privacy & Credential Safeguards:</div>
-                <ul className="list-disc list-inside space-y-0.5">
-                  <li>API call uses your personal connected API key.</li>
-                  <li>No raw image bytes or prompts are logged by NU Digital Library.</li>
-                  <li>Only non-sensitive usage metrics (latency, token count) are recorded.</li>
-                </ul>
-              </div>
+            <div className="space-y-3 text-sm text-slate-300 leading-relaxed">
+              <p>{dict.bookshelfScan.privacyMessage}</p>
             </div>
 
             <div className="flex items-center justify-end gap-3 pt-2">
@@ -2424,7 +2382,7 @@ function BookshelfScanPageContent() {
                 className="px-5 py-2.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs rounded-xl shadow-lg transition-all flex items-center justify-center gap-1.5"
               >
                 <Sparkles className="w-4 h-4" />
-                <span>Confirm & Scan with AI</span>
+                <span>{dict.bookshelfScan.privacyConfirm}</span>
               </button>
             </div>
           </div>
@@ -2471,7 +2429,7 @@ function BookshelfScanPageContent() {
             <div className="flex items-center justify-between border-b border-slate-800 pb-3">
               <h3 className="text-base font-bold text-slate-100 flex items-center gap-2">
                 <Sparkles className="w-5 h-5 text-amber-400" />
-                <span>Confirm Bookshelf Ingestion</span>
+                <span>{dict.bookshelfScan.confirmTitle}</span>
               </h3>
               <button
                 type="button"
@@ -2489,12 +2447,12 @@ function BookshelfScanPageContent() {
                   <div className="p-4 bg-slate-950 rounded-xl border border-slate-800 space-y-2.5">
                     <p className="font-bold text-slate-100 flex items-center gap-1.5">
                       <CheckCircle2 className="w-4 h-4 text-amber-400" />
-                      <span>Selected Candidates: {summary.totalSelected}</span>
+                      <span>{dict.bookshelfScan.selectedBooks}: {summary.totalSelected}</span>
                     </p>
 
                     {summary.newWorksCount > 0 && (
                       <div className="space-y-1 pt-1 border-t border-slate-800/80">
-                        <p className="text-emerald-400 font-semibold">• {summary.newWorksCount} new work(s) will be created as:</p>
+                        <p className="text-emerald-400 font-semibold">• {summary.newWorksCount} {dict.bookshelfScan.addedLabel}</p>
                         <div className="flex flex-wrap gap-1.5 pt-0.5">
                           {Object.entries(summary.statusGroupedCounts).map(([st, count]) =>
                             count > 0 ? (
@@ -2509,13 +2467,13 @@ function BookshelfScanPageContent() {
 
                     {summary.existingWorksCount > 0 && (
                       <p className="text-sky-400 font-semibold pt-1 border-t border-slate-800/80">
-                        • {summary.existingWorksCount} candidate(s) already in your library will preserve existing status.
+                        • {summary.existingWorksCount} {dict.bookshelfScan.existingLabel}
                       </p>
                     )}
 
                     {summary.rejectedMissingCoverCount > 0 && (
                       <p className="text-rose-400 font-semibold pt-1 border-t border-slate-800/80">
-                        • {summary.rejectedMissingCoverCount} new work(s) lack a validated cover and will be blocked.
+                        • {summary.rejectedMissingCoverCount} {dict.bookshelfScan.coverRequiredLabel}
                       </p>
                     )}
                   </div>
@@ -2528,7 +2486,7 @@ function BookshelfScanPageContent() {
                   )}
 
                   <p className="text-[11px] text-slate-400">
-                    Clicking &quot;Confirm & Process&quot; will transactionally persist the selected candidates. No duplicate work entries will be created.
+                    {dict.bookshelfScan.confirmMessage}
                   </p>
                 </div>
               );
@@ -2552,7 +2510,7 @@ function BookshelfScanPageContent() {
                 className="px-5 py-2 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs rounded-xl shadow-lg flex items-center gap-2 disabled:opacity-50"
               >
                 {isBatchAdding ? <Loader2 className="w-4 h-4 animate-spin" /> : <Plus className="w-4 h-4" />}
-                <span>Confirm & Process ({session?.spines.filter((s) => s.isSelectedForBatch).length || 0})</span>
+                <span>{dict.bookshelfScan.confirmButton} ({session?.spines.filter((s) => s.isSelectedForBatch).length || 0})</span>
               </button>
             </div>
           </div>
@@ -2569,8 +2527,8 @@ function BookshelfScanPageContent() {
                   <CheckCircle2 className="w-5 h-5" />
                 </div>
                 <div>
-                  <h3 className="text-base font-bold text-slate-100">Batch Processing Results</h3>
-                  <p className="text-[11px] text-slate-400">Evaluated {batchOutcomeResult.totalProcessed} candidate(s)</p>
+                  <h3 className="text-base font-bold text-slate-100">{dict.bookshelfScan.resultsTitle}</h3>
+                  <p className="text-[11px] text-slate-400">{batchOutcomeResult.totalProcessed} {dict.bookshelfScan.selectedBooks}</p>
                 </div>
               </div>
             </div>
@@ -2580,30 +2538,30 @@ function BookshelfScanPageContent() {
                 <div className="text-base font-black text-emerald-400">
                   {batchOutcomeResult.itemOutcomes.filter((i) => i.outcome === 'added_new_work').length}
                 </div>
-                <div className="text-[10px] text-slate-400 font-medium">Added New Works</div>
+                <div className="text-[10px] text-slate-400 font-medium">{dict.bookshelfScan.addedLabel}</div>
               </div>
               <div className="bg-slate-950 border border-slate-800 p-2.5 rounded-xl">
                 <div className="text-base font-black text-sky-400">
                   {batchOutcomeResult.itemOutcomes.filter((i) => i.outcome === 'already_in_library' || i.outcome === 'linked_new_edition').length}
                 </div>
-                <div className="text-[10px] text-slate-400 font-medium">Existing / Linked</div>
+                <div className="text-[10px] text-slate-400 font-medium">{dict.bookshelfScan.existingLabel}</div>
               </div>
               <div className="bg-slate-950 border border-slate-800 p-2.5 rounded-xl">
                 <div className="text-base font-black text-rose-400">
                   {batchOutcomeResult.itemOutcomes.filter((i) => i.outcome === 'rejected_missing_cover').length}
                 </div>
-                <div className="text-[10px] text-slate-400 font-medium">Cover Required</div>
+                <div className="text-[10px] text-slate-400 font-medium">{dict.bookshelfScan.coverRequiredLabel}</div>
               </div>
               <div className="bg-slate-950 border border-slate-800 p-2.5 rounded-xl">
                 <div className="text-base font-black text-amber-400">
                   {batchOutcomeResult.itemOutcomes.filter((i) => i.outcome === 'failed').length}
                 </div>
-                <div className="text-[10px] text-slate-400 font-medium">Failed</div>
+                <div className="text-[10px] text-slate-400 font-medium">{dict.bookshelfScan.failedLabel}</div>
               </div>
             </div>
 
             <div className="space-y-2 max-h-52 overflow-y-auto pr-1">
-              <h4 className="text-[11px] font-bold text-slate-300 uppercase tracking-wider">Outcome Breakdown</h4>
+              <h4 className="text-[11px] font-bold text-slate-300 uppercase tracking-wider">{dict.bookshelfScan.resultsTitle}</h4>
               {batchOutcomeResult.itemOutcomes.map((item, i) => (
                 <div key={i} className="flex items-center justify-between p-2.5 bg-slate-950 border border-slate-800/80 rounded-xl text-xs">
                   <span className="font-semibold text-slate-200 truncate max-w-[200px]">{item.title}</span>
@@ -2617,14 +2575,14 @@ function BookshelfScanPageContent() {
                       : 'bg-amber-500/10 border-amber-500/30 text-amber-400'
                   }`}>
                     {item.outcome === 'added_new_work'
-                      ? 'Added New'
+                      ? dict.bookshelfScan.addedLabel
                       : item.outcome === 'already_in_library'
-                      ? 'In Library'
+                      ? dict.bookshelfScan.existingLabel
                       : item.outcome === 'linked_new_edition'
-                      ? 'Linked Edition'
+                      ? dict.bookshelfScan.existingLabel
                       : item.outcome === 'rejected_missing_cover'
-                      ? 'Missing Cover'
-                      : 'Failed'}
+                      ? dict.bookshelfScan.coverRequiredLabel
+                      : dict.bookshelfScan.failedLabel}
                   </span>
                 </div>
               ))}
@@ -2636,7 +2594,7 @@ function BookshelfScanPageContent() {
                 onClick={() => router.push('/library')}
                 className="w-full sm:w-auto px-6 py-2.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs rounded-xl shadow-lg transition-all"
               >
-                Go to My Library
+                {dict.bookDetail.backToLibrary}
               </button>
             </div>
           </div>

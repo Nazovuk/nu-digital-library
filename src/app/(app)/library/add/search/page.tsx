@@ -9,7 +9,6 @@ import { createBrowserClient } from '@/lib/supabase/client';
 import { searchBookCandidatesAction } from '@/lib/actions/library';
 import type { BookCandidate } from '@/lib/services/books/types';
 import { resolveCurrentBarcodeContext } from '@/lib/services/books/barcode-context';
-import { MatchConfidenceBadge } from '@/components/library/confidence-badge';
 import { BookCandidateConfirmation } from '@/components/library/book-confirmation';
 import { getCanonicalWorkTitle, normalizeTurkishText } from '@/lib/services/books/normalization';
 import { DuplicateDialog } from '@/components/library/duplicate-dialog';
@@ -189,6 +188,7 @@ export default function CatalogSearchPage() {
           dict={dict}
           onSuccess={handleConfirmationSuccess}
           onCancel={() => setSelectedCandidate(null)}
+          scannedIsbn={barcodeContext?.scannedIsbn13}
         />
       ) : (
         <div className="space-y-6">
@@ -202,11 +202,12 @@ export default function CatalogSearchPage() {
               value={query}
               onChange={handleQueryChange}
               placeholder={dict.search.inputPlaceholder}
-              className="w-full bg-slate-900 border border-slate-800 rounded-2xl pl-11 pr-10 py-3.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-amber-500 focus:border-transparent transition-all shadow-xl"
+              className="w-full rounded-control border border-line bg-surface pl-11 pr-10 py-3.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-amber-500"
               autoFocus
+              aria-label={dict.search.inputPlaceholder}
             />
             {isSearching && (
-              <div className="absolute inset-y-0 right-0 pr-3.5 flex items-center">
+              <div className="absolute inset-y-0 right-0 pr-3.5 flex items-center" role="status" aria-label={dict.search.searching}>
                 <Loader2 className="w-5 h-5 text-amber-500 animate-spin" />
               </div>
             )}
@@ -219,7 +220,7 @@ export default function CatalogSearchPage() {
 
           {/* Error / No Results */}
           {searchError && (
-            <div className="flex items-center gap-2 p-4 bg-red-500/10 border border-red-500/30 rounded-xl text-xs text-red-400">
+            <div role="alert" className="flex items-center gap-2 p-4 bg-red-500/10 border border-red-500/30 rounded-xl text-sm text-red-400">
               <AlertCircle className="w-4 h-4 flex-shrink-0" />
               <span>{searchError}</span>
             </div>
@@ -230,7 +231,7 @@ export default function CatalogSearchPage() {
             <div className="space-y-4">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-bold uppercase tracking-wider text-slate-400">
-                  {workGroups.length} Works Found ({candidates.length} Editions)
+                  {workGroups.length} {dict.search.resultsLabel}
                 </span>
               </div>
 
@@ -242,13 +243,10 @@ export default function CatalogSearchPage() {
                   return (
                     <div
                       key={group.workKey}
-                      className="bg-slate-900/80 border border-slate-800 rounded-2xl p-4 space-y-3 shadow-md"
+                      className="space-y-3 rounded-panel border border-line bg-surface p-4"
                     >
                       <div className="flex items-start justify-between gap-4">
-                        <div
-                          onClick={() => setSelectedCandidate(group.primaryCandidate)}
-                          className="flex items-start gap-4 flex-1 cursor-pointer group"
-                        >
+                        <button type="button" onClick={() => setSelectedCandidate(group.primaryCandidate)} className="group flex flex-1 items-start gap-4 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-action rounded-control">
                           {group.primaryCandidate.coverUrl ? (
                             <img
                               src={group.primaryCandidate.coverUrl}
@@ -258,7 +256,7 @@ export default function CatalogSearchPage() {
                           ) : (
                             <div className="w-14 h-20 bg-slate-800 rounded-lg border border-slate-700/60 flex flex-col items-center justify-center text-slate-500 text-xs flex-shrink-0">
                               <BookOpen className="w-5 h-5 mb-1" />
-                              <span>No Cover</span>
+                              <span>{dict.search.noCover}</span>
                             </div>
                           )}
 
@@ -268,34 +266,26 @@ export default function CatalogSearchPage() {
                             </h3>
                             <p className="text-xs font-medium text-slate-300 truncate">{group.author}</p>
                             <div className="flex items-center gap-2 text-[11px] text-slate-400 pt-0.5">
-                              <span>Work Record</span>
-                              <span>• {group.editions.length} edition{hasMultipleEditions ? 's' : ''} available</span>
-                            </div>
-                            <div className="pt-1">
-                              <MatchConfidenceBadge
-                                confidence={group.primaryCandidate.confidence}
-                                matchReasons={group.primaryCandidate.matchReasons}
-                                dict={dict}
-                              />
+                              <span>{group.editions.length} {dict.search.editionsAvailable}</span>
                             </div>
                           </div>
-                        </div>
+                        </button>
 
                         <div className="flex flex-col items-end gap-2">
                           <button
                             type="button"
                             onClick={() => setSelectedCandidate(group.primaryCandidate)}
-                            className="px-3 py-1.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs rounded-xl shadow transition-all"
+                            className="min-h-11 px-3 py-2 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs rounded-xl transition-colors"
                           >
-                            Select Work
+                            {dict.search.selectBook}
                           </button>
                           {hasMultipleEditions && (
                             <button
                               type="button"
                               onClick={() => setExpandedWorkKey(isExpanded ? null : group.workKey)}
-                              className="text-xs text-amber-400 hover:underline flex items-center gap-1"
+                              className="flex min-h-11 items-center gap-1 text-xs text-amber-400 hover:underline"
                             >
-                              <span>{isExpanded ? 'Hide Editions' : `View ${group.editions.length} Editions`}</span>
+                              <span>{isExpanded ? dict.search.hideEditions : dict.search.viewEditions}</span>
                               <ChevronRight className={`w-3.5 h-3.5 transition-transform ${isExpanded ? 'rotate-90' : ''}`} />
                             </button>
                           )}
@@ -306,14 +296,15 @@ export default function CatalogSearchPage() {
                       {isExpanded && (
                         <div className="pt-3 border-t border-slate-800/80 space-y-2">
                           <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 block px-1">
-                            Available Physical Editions
+                            {dict.search.viewEditions}
                           </span>
                           <div className="grid grid-cols-1 gap-2">
                             {group.editions.map((ed, edIdx) => (
-                              <div
+                              <button
+                                type="button"
                                 key={edIdx}
                                 onClick={() => setSelectedCandidate(ed)}
-                                className="flex items-center justify-between p-2.5 bg-slate-950 hover:bg-slate-800/60 border border-slate-800/60 rounded-xl cursor-pointer transition-all"
+                                className="flex min-h-16 w-full items-center justify-between gap-3 rounded-xl border border-slate-800/60 bg-slate-950 p-2.5 text-left transition-colors hover:bg-slate-800/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-action"
                               >
                                 <div className="flex items-center gap-3 min-w-0">
                                   {ed.coverUrl ? (
@@ -325,20 +316,15 @@ export default function CatalogSearchPage() {
                                   )}
                                   <div className="text-xs truncate">
                                     <span className="font-semibold text-slate-200 block truncate">
-                                      {ed.publisher || 'Unknown Publisher'} {ed.publicationYear ? `(${ed.publicationYear})` : ''}
+                                      {ed.publisher || dict.search.unknownPublisher} {ed.publicationYear ? `(${ed.publicationYear})` : ''}
                                     </span>
-                                    <span className="text-slate-400 text-[11px] truncate block">
-                                      ISBN: {ed.isbn13 || ed.isbn10 || 'N/A'} • Provider: {ed.provider}
+                                    <span className="block break-all text-[11px] text-slate-400">
+                                      ISBN: {ed.isbn13 || ed.isbn10 || '—'}
                                     </span>
                                   </div>
                                 </div>
-                                <button
-                                  type="button"
-                                  className="px-2.5 py-1 bg-slate-800 text-slate-200 text-xs font-semibold rounded-lg hover:bg-amber-500 hover:text-slate-950 transition-colors"
-                                >
-                                  Select Edition
-                                </button>
-                              </div>
+                                <span className="rounded-lg bg-slate-800 px-2.5 py-2 text-xs font-semibold text-slate-200">{dict.coverScan.selectButton}</span>
+                              </button>
                             ))}
                           </div>
                         </div>
