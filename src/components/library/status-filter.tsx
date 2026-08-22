@@ -50,6 +50,10 @@ export function StatusFilter({ currentStatus, dict, counts }: StatusFilterProps)
             key={dictKey}
             type="button"
             onClick={() => handleStatusChange(key)}
+            data-testid={`status-filter-${key ?? 'all'}`}
+            data-status={key ?? 'all'}
+            data-count={count}
+            aria-pressed={isActive}
             className={`px-4 py-2 rounded-xl font-semibold transition-all duration-150 whitespace-nowrap cursor-pointer ${
               isActive
                 ? 'bg-amber-500 text-slate-950 shadow-md shadow-amber-500/10'

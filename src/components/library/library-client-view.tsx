@@ -286,9 +286,13 @@ export function LibraryClientView({
 
       {/* Main Content Area */}
       {!hasAnyBooks ? (
-        <EmptyState variant="empty" dict={dict} />
+        <EmptyState variant="empty" reason="library-empty" dict={dict} />
       ) : displayedEntries.length === 0 ? (
-        <EmptyState variant="no-results" dict={dict} />
+        <EmptyState
+          variant="no-results"
+          reason={currentQuery ? 'search-empty' : currentStatus ? 'status-empty' : 'search-empty'}
+          dict={dict}
+        />
       ) : (
         <div
           className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4 sm:gap-5 lg:gap-6"
@@ -300,6 +304,9 @@ export function LibraryClientView({
               entryId={entry.id}
               title={entry.book.title}
               authors={entry.authors.map((a) => a.name)}
+              publisher={entry.book.publisher}
+              publicationYear={entry.book.publication_year}
+              addedAt={entry.added_at}
               coverUrl={entry.book.cover_url}
               status={entry.status}
               readAt={entry.read_at}

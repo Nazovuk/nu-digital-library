@@ -40,6 +40,8 @@ export function SortSelect({ currentSort, dict }: SortSelectProps) {
     <div className="relative inline-flex items-center" data-testid="sort-select">
       <ArrowDownUp className="absolute left-3 h-3.5 w-3.5 text-slate-500 pointer-events-none" />
       <select
+        data-testid="sort-select-input"
+        aria-label={dict.library.sortLabel}
         value={currentSort}
         onChange={handleChange}
         className="appearance-none rounded-xl border border-slate-800 bg-slate-900/80 py-2.5 pl-9 pr-8 text-xs sm:text-sm font-medium text-slate-300 transition-colors focus:border-amber-500/40 focus:outline-none focus:ring-2 focus:ring-amber-500/20 cursor-pointer"

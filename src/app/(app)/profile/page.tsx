@@ -294,6 +294,8 @@ export default function ProfilePage() {
             <button
               type="button"
               onClick={() => setIsPublic(false)}
+              data-testid="profile-visibility-private"
+              aria-pressed={!isPublic}
               className={`p-4 rounded-xl border text-left transition-all cursor-pointer ${
                 !isPublic
                   ? 'bg-amber-500/10 border-amber-500/50 text-amber-400'
@@ -310,6 +312,8 @@ export default function ProfilePage() {
             <button
               type="button"
               onClick={() => setIsPublic(true)}
+              data-testid="profile-visibility-public"
+              aria-pressed={isPublic}
               className={`p-4 rounded-xl border text-left transition-all cursor-pointer ${
                 isPublic
                   ? 'bg-amber-500/10 border-amber-500/50 text-amber-400'

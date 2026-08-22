@@ -1,10 +1,29 @@
 # CURRENT STATUS — NU Digital Library
 
-**Last Updated**: 2026-08-21
-**Current Phase**: Phase 4 (P0 Library Listing Restored in Production)
+**Last Updated**: 2026-08-22
+**Current Phase**: V1.1A Production Baseline Lock + UX Audit
 **Production Deployment**: Live on Vercel (`https://nu-digital-library.vercel.app`)  
-**Production Includes**: Library recovery commit `807655e2bbf53fe966ede47b167bfd4d131f80db`
+**Production Includes**: Baseline `ae7e02a04e3c755ad42393648d6df0d9f2478e3e`
 **Canonical Local Checkout**: `/Users/nazov1907/Developer/NU Digital Library`
+
+---
+
+## 2026-08-22 V1.1A Baseline Lock and UX Audit
+
+- `main`, local `HEAD`, `origin/main`, and GitHub `main` all resolve to `ae7e02a04e3c755ad42393648d6df0d9f2478e3e`.
+- Production behavior is frozen in `docs/BASELINE_REGRESSION_MATRIX.md`, including boundaries where tests simulate behavior or require opt-in live credentials.
+- No visual implementation, schema/RPC/query change, production write, deployment, commit, or push was performed.
+- Default verification: 68 test files / 398 tests passed; TypeScript passed; lint passed with 36 warnings; production build passed with the Next.js middleware deprecation warning.
+- Interactive production viewport inspection was blocked by the browser's admin-enforced security check. Desktop findings additionally use the supplied production screenshot; responsive findings are code/test-backed and require a later authenticated visual pass.
+
+## 2026-08-22 V1.1A Batch 1 Read-Only Production Harness
+
+- Added a dedicated Playwright configuration and manual GitHub Actions workflow locked to `https://nu-digital-library.vercel.app`.
+- Authentication uses only `PROD_READONLY_EMAIL` and `PROD_READONLY_PASSWORD`; absent secrets return non-zero `SKIPPED — required secret unavailable` and cannot be reported as PASS.
+- Added a mutation firewall, runtime failure monitor, before/after relational count snapshot, ephemeral gitignored storage state, and production UI coverage for library counts/cards, filters, search, sort, detail, add entry points, sharing/privacy, responsive layouts and keyboard access.
+- Added nonvisual DOM observability attributes/test IDs only; no product behavior, query, schema, RLS, RPC, ingestion or visual design change was made.
+- Local verification: focused mutation-firewall unit suite 10/10 passed; full default Vitest 69 files / 408 tests passed; TypeScript passed; lint passed with 0 errors and 36 pre-existing warnings; production build passed; 18 Playwright tests were discovered; `git diff --check` passed.
+- Authenticated production execution remains pending until the dedicated secrets are securely configured. The runner was verified to exit `2` with `SKIPPED — required secret unavailable`; no production mutation test was run.
 
 ---
 

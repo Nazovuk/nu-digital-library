@@ -13,6 +13,9 @@ interface BookCardProps {
   entryId: string;
   title: string;
   authors: string[];
+  publisher?: string | null;
+  publicationYear?: number | null;
+  addedAt?: string;
   coverUrl: string | null;
   status: BookStatus;
   readAt: string | null;
@@ -48,6 +51,9 @@ export function BookCard({
   entryId,
   title,
   authors,
+  publisher,
+  publicationYear,
+  addedAt,
   coverUrl,
   status,
   readAt,
@@ -98,9 +104,18 @@ export function BookCard({
           : 'bg-slate-900/60 border-slate-800/60 hover:scale-[1.03] hover:shadow-xl hover:shadow-slate-950/50 hover:border-slate-700/60'
       }`}
       data-testid={`book-card-${entryId}`}
+      data-book-title={displayTitle}
+      data-book-author={authors.join(', ')}
+      data-sort-author={authors[0] ?? ''}
+      data-book-publisher={publisher ?? ''}
+      data-publication-year={publicationYear ?? ''}
+      data-added-at={addedAt ?? ''}
+      data-search-text={[displayTitle, ...authors, publisher ?? ''].join(' ').toLocaleLowerCase()}
+      data-book-status={status}
+      data-has-cover={coverUrl ? 'true' : 'false'}
     >
       {/* Cover Image */}
-      <div className="relative aspect-[2/3] w-full overflow-hidden bg-gradient-to-br from-slate-800 to-slate-900">
+      <div className="relative aspect-[2/3] w-full overflow-hidden bg-gradient-to-br from-slate-800 to-slate-900" data-testid="book-card-cover">
         {coverUrl ? (
           <img
             src={coverUrl}
@@ -137,6 +152,7 @@ export function BookCard({
         <div className="absolute top-2 right-2">
           <span
             className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider backdrop-blur-sm ${STATUS_STYLES[status]}`}
+            data-testid="book-card-status"
           >
             {statusLabel}
           </span>
@@ -145,10 +161,10 @@ export function BookCard({
 
       {/* Card Body */}
       <div className="flex flex-1 flex-col gap-1 p-3">
-        <h3 className="text-sm font-semibold text-white line-clamp-2 leading-snug">
+        <h3 className="text-sm font-semibold text-white line-clamp-2 leading-snug" data-testid="book-card-title">
           {displayTitle}
         </h3>
-        <p className="text-xs text-slate-400 line-clamp-1">
+        <p className="text-xs text-slate-400 line-clamp-1" data-testid="book-card-author">
           {authors.length > 0 ? authors.join(', ') : '\u00A0'}
         </p>
         {status === 'read' && readAt && (

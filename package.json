@@ -11,6 +11,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:e2e": "playwright test",
+    "test:prod:readonly": "node tests/e2e-prod/run-readonly.mjs",
     "db:types": "SUPABASE_TELEMETRY_DISABLED=1 npx supabase gen types typescript --linked > src/types/database.ts",
     "verify": "npm run lint && npm run typecheck && npm run test"
   },

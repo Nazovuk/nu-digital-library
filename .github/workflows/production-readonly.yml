@@ -1,0 +1,34 @@
+name: Production Read-Only Regression
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: production-readonly-regression
+  cancel-in-progress: false
+
+jobs:
+  authenticated-production-regression:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: production-readonly
+    env:
+      PROD_READONLY_EMAIL: ${{ secrets.PROD_READONLY_EMAIL }}
+      PROD_READONLY_PASSWORD: ${{ secrets.PROD_READONLY_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Run authenticated read-only production regression
+        run: npm run test:prod:readonly
+      - name: Remove ephemeral authentication state
+        if: always()
+        run: rm -rf playwright/.auth test-results/production-readonly-safety.json

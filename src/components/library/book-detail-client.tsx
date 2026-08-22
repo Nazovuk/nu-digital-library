@@ -175,7 +175,7 @@ export function BookDetailClient({ entry, dict, ownerDisplayName }: BookDetailCl
   const hasAnyCoreField = !!(book.publisher || book.publication_year || formattedLang || book.primary_isbn);
 
   return (
-    <div className="space-y-8" data-testid="book-detail-page">
+    <div className="space-y-8" data-testid="book-detail-page" data-status={status}>
       {/* Top Header: Back Link & Share Action */}
       <div className="flex items-center justify-between">
         <Link
@@ -213,7 +213,7 @@ export function BookDetailClient({ entry, dict, ownerDisplayName }: BookDetailCl
       {/* Hero Section: Cover & Primary Details */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-8 items-start">
         {/* Cover Image */}
-        <div className="relative aspect-[2/3] w-full max-w-xs mx-auto md:max-w-none rounded-2xl overflow-hidden bg-slate-900 border border-slate-800 shadow-2xl">
+        <div className="relative aspect-[2/3] w-full max-w-xs mx-auto md:max-w-none rounded-2xl overflow-hidden bg-slate-900 border border-slate-800 shadow-2xl" data-testid="book-detail-cover">
           {book.cover_url ? (
             <img src={book.cover_url} alt={displayTitle} className="h-full w-full object-cover" />
           ) : (
@@ -229,9 +229,9 @@ export function BookDetailClient({ entry, dict, ownerDisplayName }: BookDetailCl
         {/* Book Info & Controls */}
         <div className="md:col-span-2 space-y-6">
           <div className="space-y-2 border-b border-slate-800 pb-6">
-            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-white">{displayTitle}</h1>
+            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-white" data-testid="book-detail-title">{displayTitle}</h1>
             {book.subtitle && <p className="text-lg text-slate-400">{book.subtitle}</p>}
-            <p className="text-base font-semibold text-amber-500">
+            <p className="text-base font-semibold text-amber-500" data-testid="book-detail-author">
               {authors.length > 0 ? authors.map((a) => a.name).join(', ') : 'Unknown Author'}
             </p>
           </div>
@@ -250,7 +250,11 @@ export function BookDetailClient({ entry, dict, ownerDisplayName }: BookDetailCl
           </div>
 
           {/* Status-specific Lifecycle Information Card */}
-          <div className="space-y-2 bg-slate-900/60 border border-slate-800 rounded-xl p-4" data-testid="status-lifecycle-card">
+          <div
+            className="space-y-2 bg-slate-900/60 border border-slate-800 rounded-xl p-4"
+            data-testid="status-lifecycle-card"
+            data-lifecycle-field={status === 'reading' ? 'started_at' : status === 'read' ? 'read_at' : 'added_at'}
+          >
             {status === 'want_to_read' && (
               <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-purple-400">
                 <Calendar className="h-4 w-4 text-purple-400" />

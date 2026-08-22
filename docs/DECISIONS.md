@@ -197,3 +197,18 @@
   3. Live reads require `RUN_LIVE_DB_READ_TESTS=true`; live writes require `RUN_LIVE_DB_WRITE_TESTS=true`; browser parity and external integration suites use their own explicit opt-in flags.
   4. Production-write tests must never clean up by canonical title, ISBN, or shared Work identity.
 - **Consequences**: `npx vitest run` is deterministic and cannot mutate production by inheriting a service-role credential. Live integration evidence remains available only through intentional, separately authorized commands.
+
+---
+
+## ADR-023: Authenticated Production Read-Only Browser Gate
+
+- **Status**: Decided & Implemented during V1.1A Batch 1
+- **Context**: Existing browser specs could silently return when credentials or authenticated controls were absent, and some exercised write paths. Component fixtures could not prove the deployed browser → Next route → server query → `LibraryClientView` → `BookCard` boundary or distinguish a genuine empty library from a query failure.
+- **Decision**:
+  1. Keep production browser regression in a separate Playwright configuration and manual/protected workflow, outside default CI and destructive integration suites.
+  2. Require a dedicated secret-injected account. Missing secrets terminate with an explicit non-zero SKIPPED result.
+  3. Block and fail on same-origin or Supabase write requests, except authentication token refresh; compare relational status counts before and after every complete run.
+  4. Derive expected card/filter/search behavior from the live DOM and relational counts, never from historical fixed book totals.
+  5. Treat application error boundaries and relevant runtime/network failures as failures, never truthful empty states.
+  6. Store authentication and safety artifacts only in gitignored paths and delete them after execution.
+- **Consequences**: Production UI regressions can be checked through the real authenticated read path without changing owner data. The suite intentionally cannot validate ingestion writes, share toggles, status/date updates, deletion, OCR/provider side effects or canonical persistence mutations.
