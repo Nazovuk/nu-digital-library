@@ -1244,6 +1244,15 @@ export type Database = {
         }
         Returns: Json
       }
+      bulk_organize_library_entries: {
+        Args: {
+          p_action: string
+          p_category_id?: string
+          p_entry_ids: string[]
+          p_status?: Database["public"]["Enums"]["book_status"]
+        }
+        Returns: Json
+      }
       classify_library_candidate: { Args: { p_candidate: Json }; Returns: Json }
       clean_isbn: { Args: { p_isbn: string }; Returns: string }
       get_public_library_entries: {

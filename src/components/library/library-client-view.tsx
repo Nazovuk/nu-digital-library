@@ -14,6 +14,7 @@ import {
   AlertCircle,
   CheckCircle2,
   Share2,
+  SlidersHorizontal,
 } from 'lucide-react';
 import type { Genre, LibraryCategoryWithCount, LibraryEntryWithBook, LibraryQueryParams } from '@/lib/queries/library';
 import type { Dictionary, Locale } from '@/lib/utils/i18n';
@@ -25,10 +26,12 @@ import { StatusFilter } from './status-filter';
 import { SearchBar } from './search-bar';
 import { SortSelect } from './sort-select';
 import { EmptyState } from './empty-state';
-import { bulkRemoveLibraryEntriesAction } from '@/lib/actions/library';
+import { bulkOrganizeLibraryEntriesAction } from '@/lib/actions/library';
 import { ShareModal } from '@/components/library/share-modal';
 import { LibraryOrganizationFilters } from './library-organization-filters';
 import { CategoryManagerDialog } from './category-manager-dialog';
+import { BulkOrganizeDialog, type BulkOrganizeSelection } from './bulk-organize-dialog';
+import { Dialog } from '@/components/ui/dialog';
 
 type BookStatus = Database['public']['Enums']['book_status'];
 
@@ -87,12 +90,34 @@ export function LibraryClientView({
 
   const [isSelectionMode, setIsSelectionMode] = useState(false);
   const [selectedEntryIds, setSelectedEntryIds] = useState<string[]>([]);
+  const [showBulkOrganize, setShowBulkOrganize] = useState(false);
   const [isConfirmingDelete, setIsConfirmingDelete] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
   const [toastMessage, setToastMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
   const displayedEntries = entries;
+  const selectedEntryIdSet = React.useMemo(() => new Set(selectedEntryIds), [selectedEntryIds]);
   const suggestion = initialSuggestion;
+  const discoveryStateKey = [
+    currentStatus ?? '',
+    currentQuery,
+    currentSort ?? 'added_at',
+    currentCategoryId ?? '',
+    currentGenreId ?? '',
+    currentRating ?? '',
+    currentHasNotes ? 'notes' : '',
+    currentHasQuotes ? 'quotes' : '',
+  ].join('|');
+  const previousDiscoveryStateKey = React.useRef(discoveryStateKey);
+
+  React.useEffect(() => {
+    if (previousDiscoveryStateKey.current !== discoveryStateKey) {
+      previousDiscoveryStateKey.current = discoveryStateKey;
+      setSelectedEntryIds([]);
+      setShowBulkOrganize(false);
+      setIsConfirmingDelete(false);
+    }
+  }, [discoveryStateKey]);
 
   const clearAllDiscovery = () => {
     const next = clearLibraryDiscoveryParams(new URLSearchParams(searchParams.toString()));
@@ -107,7 +132,9 @@ export function LibraryClientView({
   };
 
   const hasAnyBooks = counts.all > 0;
-  const isAllSelected = displayedEntries.length > 0 && selectedEntryIds.length === displayedEntries.length;
+  const isAllSelected = displayedEntries.length > 0
+    && selectedEntryIds.length === displayedEntries.length
+    && displayedEntries.every((entry) => selectedEntryIdSet.has(entry.id));
 
   const toggleSelectionMode = () => {
     if (isSelectionMode) {
@@ -136,24 +163,89 @@ export function LibraryClientView({
     setSelectedEntryIds([]);
   };
 
+  const categoryName = (categoryId?: string) => categories.find((category) => category.id === categoryId)?.name || '';
+  const statusName = (status?: BookStatus) => status ? {
+    read: dict.status.read,
+    reading: dict.status.reading,
+    want_to_read: dict.status.wantToRead,
+    to_buy: dict.status.toBuy,
+  }[status] : '';
+
+  const handleBulkOrganize = async (selection: BulkOrganizeSelection) => {
+    if (selectedEntryIds.length === 0) return false;
+    setToastMessage(null);
+    let result: Awaited<ReturnType<typeof bulkOrganizeLibraryEntriesAction>>;
+    try {
+      result = await bulkOrganizeLibraryEntriesAction({
+        entryIds: selectedEntryIds,
+        action: selection.action,
+        categoryId: selection.categoryId,
+        status: selection.status,
+      });
+    } catch {
+      setToastMessage({ type: 'error', text: dict.organization.bulkMutationError });
+      return false;
+    }
+
+    if (!result.success) {
+      setToastMessage({
+        type: 'error',
+        text: result.error === 'invalid_selection'
+          ? dict.organization.bulkSelectionInvalid
+          : dict.organization.bulkMutationError,
+      });
+      return false;
+    }
+
+    const selectedCategoryName = categoryName(selection.categoryId);
+    const selectedStatusName = statusName(selection.status);
+    const message = selection.action === 'add_category'
+      ? (result.affectedCount > 0 ? dict.organization.bulkCategoryAdded : dict.organization.bulkCategoryAlreadyAdded)
+        .replace('{count}', String(result.affectedCount)).replace('{name}', selectedCategoryName)
+      : selection.action === 'remove_category'
+        ? (result.affectedCount > 0 ? dict.organization.bulkCategoryRemoved : dict.organization.bulkCategoryAlreadyRemoved)
+          .replace('{count}', String(result.affectedCount)).replace('{name}', selectedCategoryName)
+        : (result.affectedCount > 0 ? dict.organization.bulkStatusChanged : dict.organization.bulkStatusAlreadySet)
+          .replace('{count}', String(result.affectedCount)).replace('{status}', selectedStatusName);
+
+    setToastMessage({ type: 'success', text: message });
+    setSelectedEntryIds([]);
+    setIsSelectionMode(false);
+    router.refresh();
+    return true;
+  };
+
   const handleExecuteBulkDelete = async () => {
     if (selectedEntryIds.length === 0 || isDeleting) return;
 
     setIsDeleting(true);
     setToastMessage(null);
 
-    const res = await bulkRemoveLibraryEntriesAction(selectedEntryIds);
+    let res: Awaited<ReturnType<typeof bulkOrganizeLibraryEntriesAction>>;
+    try {
+      res = await bulkOrganizeLibraryEntriesAction({ entryIds: selectedEntryIds, action: 'delete' });
+    } catch {
+      setIsDeleting(false);
+      setIsConfirmingDelete(false);
+      setToastMessage({ type: 'error', text: dict.library.bulkDeleteError });
+      return;
+    }
     setIsDeleting(false);
 
     if (res.success) {
-      const removedCount = res.removedCount || selectedEntryIds.length;
+      const removedCount = res.affectedCount;
       const removedSet = new Set(selectedEntryIds);
+      const removedEntries = entries.filter((entry) => removedSet.has(entry.id));
       const remainingEntries = entries.filter((e) => !removedSet.has(e.id));
 
       setEntries(remainingEntries);
       setCounts((prev) => ({
         ...prev,
         all: Math.max(0, prev.all - removedCount),
+        read: Math.max(0, prev.read - removedEntries.filter((entry) => entry.status === 'read').length),
+        reading: Math.max(0, prev.reading - removedEntries.filter((entry) => entry.status === 'reading').length),
+        want_to_read: Math.max(0, prev.want_to_read - removedEntries.filter((entry) => entry.status === 'want_to_read').length),
+        to_buy: Math.max(0, prev.to_buy - removedEntries.filter((entry) => entry.status === 'to_buy').length),
       }));
 
       setSelectedEntryIds([]);
@@ -169,7 +261,7 @@ export function LibraryClientView({
     } else {
       setToastMessage({
         type: 'error',
-        text: res.error || dict.library.bulkDeleteError,
+        text: res.error === 'invalid_selection' ? dict.organization.bulkSelectionInvalid : dict.library.bulkDeleteError,
       });
       setIsConfirmingDelete(false);
     }
@@ -335,7 +427,7 @@ export function LibraryClientView({
               readAt={entry.read_at}
               dict={dict}
               isSelectionMode={isSelectionMode}
-              isSelected={selectedEntryIds.includes(entry.id)}
+              isSelected={selectedEntryIdSet.has(entry.id)}
               onToggleSelect={toggleSelectEntry}
             />
           ))}
@@ -348,91 +440,104 @@ export function LibraryClientView({
           className="fixed inset-x-0 bottom-0 z-40 border-x border-t border-line bg-surface-elevated px-3 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-panel sm:sticky sm:bottom-4 sm:mx-auto sm:max-w-3xl sm:rounded-panel sm:border sm:p-3"
           data-testid="selection-toolbar"
         >
-          <div className="mx-auto flex min-w-0 max-w-3xl items-center justify-between gap-2">
-            <span
-              className="min-w-0 flex-1 truncate text-sm font-semibold text-content"
-              data-testid="selected-count-badge"
-              role="status"
-              aria-live="polite"
-            >
-              {selectedEntryIds.length} {dict.library.selectedCount}
-            </span>
+          <div className="mx-auto flex min-w-0 max-w-3xl flex-col gap-2 sm:flex-row sm:items-center">
+            <div className="flex min-w-0 items-center gap-2 sm:flex-1">
+              <span
+                className="min-w-0 flex-1 truncate text-sm font-semibold text-content"
+                data-testid="selected-count-badge"
+                role="status"
+                aria-live="polite"
+              >
+                {selectedEntryIds.length} {dict.library.selectedCount}
+              </span>
 
-            <button
-              type="button"
-              onClick={handleSelectAll}
-              className="inline-flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-control border border-line bg-surface text-content-secondary transition-colors hover:bg-surface hover:text-content sm:w-auto sm:gap-2 sm:px-3"
-              data-testid="select-all-button"
-              aria-label={dict.library.selectAllButton}
-            >
-              {isAllSelected ? <Square className="h-4 w-4 text-action" aria-hidden="true" /> : <CheckSquare className="h-4 w-4 text-action" aria-hidden="true" />}
-              <span className="hidden text-xs font-semibold sm:inline">{dict.library.selectAllButton}</span>
-            </button>
-            {selectedEntryIds.length > 0 && (
               <button
                 type="button"
-                onClick={handleClearSelection}
-                className="inline-flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-control text-content-muted transition-colors hover:bg-surface hover:text-content sm:w-auto sm:px-3"
-                data-testid="clear-selection-button"
-                aria-label={dict.library.clearSelectionButton}
+                onClick={handleSelectAll}
+                className="inline-flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-control border border-line bg-surface text-content-secondary transition-colors hover:bg-surface hover:text-content sm:w-auto sm:gap-2 sm:px-3"
+                data-testid="select-all-button"
+                aria-label={dict.library.selectAllButton}
               >
-                <X className="h-4 w-4 sm:hidden" aria-hidden="true" />
-                <span className="hidden text-xs font-semibold sm:inline">{dict.library.clearSelectionButton}</span>
+                {isAllSelected ? <Square className="h-4 w-4 text-action" aria-hidden="true" /> : <CheckSquare className="h-4 w-4 text-action" aria-hidden="true" />}
+                <span className="hidden text-xs font-semibold sm:inline">{dict.library.selectAllButton}</span>
               </button>
-            )}
+              {selectedEntryIds.length > 0 && (
+                <button
+                  type="button"
+                  onClick={handleClearSelection}
+                  className="inline-flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-control text-content-muted transition-colors hover:bg-surface hover:text-content sm:w-auto sm:px-3"
+                  data-testid="clear-selection-button"
+                  aria-label={dict.library.clearSelectionButton}
+                >
+                  <X className="h-4 w-4 sm:hidden" aria-hidden="true" />
+                  <span className="hidden text-xs font-semibold sm:inline">{dict.library.clearSelectionButton}</span>
+                </button>
+              )}
+            </div>
 
-            <button
-              type="button"
-              onClick={toggleSelectionMode}
-              className="inline-flex h-11 flex-shrink-0 items-center justify-center rounded-control px-2.5 text-xs font-semibold text-content-secondary transition-colors hover:bg-surface hover:text-content sm:px-3"
-              aria-label={dict.library.cancelSelectionButton}
-              data-testid="cancel-selection-mode-button"
-            >
-              {dict.library.cancelSelectionButton}
-            </button>
-
-            {selectedEntryIds.length > 0 && (
+            <div className="grid min-w-0 grid-cols-3 gap-2 sm:flex sm:flex-shrink-0">
+              {selectedEntryIds.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setShowBulkOrganize(true)}
+                  className="inline-flex h-11 min-w-0 items-center justify-center gap-1.5 rounded-control bg-action px-2 text-xs font-bold text-action-foreground transition-colors hover:bg-action-hover sm:px-3"
+                  data-testid="bulk-organize-button"
+                >
+                  <SlidersHorizontal className="h-4 w-4 flex-shrink-0" aria-hidden="true" />
+                  <span className="truncate">{dict.library.organizeSelectedButton}</span>
+                </button>
+              )}
+              {selectedEntryIds.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setIsConfirmingDelete(true)}
+                  className="inline-flex h-11 min-w-0 items-center justify-center gap-1.5 rounded-control bg-danger px-2 text-xs font-bold text-white transition-colors hover:bg-danger-hover sm:px-3"
+                  data-testid="bulk-delete-button"
+                >
+                  <Trash2 className="h-4 w-4 flex-shrink-0" aria-hidden="true" />
+                  <span className="truncate">{dict.library.bulkDeleteButton}</span>
+                </button>
+              )}
               <button
                 type="button"
-                onClick={() => setIsConfirmingDelete(true)}
-                className="inline-flex h-11 flex-shrink-0 items-center gap-1.5 rounded-control bg-danger px-3 text-xs font-bold text-white transition-colors hover:bg-danger-hover"
-                data-testid="bulk-delete-button"
+                onClick={toggleSelectionMode}
+                className="inline-flex h-11 min-w-0 items-center justify-center rounded-control px-2 text-xs font-semibold text-content-secondary transition-colors hover:bg-surface hover:text-content sm:px-3"
+                aria-label={dict.library.cancelSelectionButton}
+                data-testid="cancel-selection-mode-button"
               >
-                <Trash2 className="h-4 w-4" aria-hidden="true" />
-                <span>{dict.library.bulkDeleteButton}</span>
+                {dict.library.cancelSelectionButton}
               </button>
-            )}
+            </div>
           </div>
         </div>
       )}
 
-      {/* Single Bulk Delete Confirmation Modal */}
-      {isConfirmingDelete && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm animate-in fade-in duration-150">
-          <div
-            className="w-full max-w-md bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-2xl space-y-5"
-            role="dialog"
-            aria-modal="true"
-            data-testid="bulk-delete-confirm-dialog"
-          >
+      <Dialog
+        open={isConfirmingDelete}
+        onClose={() => {
+          if (!isDeleting) setIsConfirmingDelete(false);
+        }}
+        titleId="bulk-delete-title"
+        descriptionId="bulk-delete-description"
+        panelClassName="max-w-md p-5 sm:p-6"
+        testId="bulk-delete-confirm-dialog"
+      >
+          <div className="space-y-5">
             <div className="flex items-center gap-3 text-red-400">
               <div className="w-10 h-10 rounded-xl bg-red-500/10 border border-red-500/30 flex items-center justify-center flex-shrink-0">
-                <Trash2 className="w-5 h-5 text-red-400" />
+                <Trash2 className="w-5 h-5 text-red-400" aria-hidden="true" />
               </div>
-              <h3 className="text-lg font-bold text-white tracking-tight">
+              <h3 id="bulk-delete-title" className="text-lg font-bold text-white tracking-tight">
                 {dict.library.bulkDeleteConfirmTitle}
               </h3>
             </div>
 
-            <p className="text-xs text-slate-300 leading-relaxed">
+            <p id="bulk-delete-description" className="text-xs text-slate-300 leading-relaxed">
               {dict.library.bulkDeleteConfirmMessage}
             </p>
 
-            <div className="p-3 rounded-xl bg-slate-950/60 border border-slate-800 text-xs font-semibold text-amber-300 flex items-center justify-between">
-              <span>Selected Books to Remove:</span>
-              <span className="bg-amber-500/20 text-amber-300 border border-amber-500/40 px-2.5 py-0.5 rounded-full font-bold">
-                {selectedEntryIds.length}
-              </span>
+            <div className="rounded-xl border border-slate-800 bg-slate-950/60 p-3 text-xs font-semibold text-amber-300">
+              {dict.library.bulkDeleteConfirmCount.replace('{count}', String(selectedEntryIds.length))}
             </div>
 
             <div className="flex items-center justify-end gap-3 pt-2">
@@ -459,8 +564,18 @@ export function LibraryClientView({
               </button>
             </div>
           </div>
-        </div>
-      )}
+      </Dialog>
+
+      {showBulkOrganize ? (
+        <BulkOrganizeDialog
+          open
+          onClose={() => setShowBulkOrganize(false)}
+          selectedCount={selectedEntryIds.length}
+          categories={categories}
+          dict={dict}
+          onApply={handleBulkOrganize}
+        />
+      ) : null}
 
       {/* Share Library Modal */}
       <ShareModal

@@ -1,10 +1,22 @@
 # CURRENT STATUS — NU Digital Library
 
 **Last Updated**: 2026-08-22
-**Current Phase**: V1.2D — Canonical Metadata Enrichment release qualification
+**Current Phase**: V1.2E — Bulk Library Organization release qualification
 **Production Deployment**: Live on Vercel (`https://nu-digital-library.vercel.app`)  
-**Production Includes**: V1.2A, V1.2B and V1.2C; V1.2D remains local until CI and deployment gates complete
+**Production Includes**: V1.2A, V1.2B, V1.2C and V1.2D; V1.2E remains local until CI and deployment gates complete
 **Canonical Local Checkout**: `/Users/nazov1907/Developer/NU Digital Library`
+
+---
+
+## 2026-08-22 V1.2E Bulk Library Organization & Collection Management
+
+- Selection remains client-local and uses personal `user_library_entries.id` values. Select All selects exactly the current server-owned Smart Discovery result; changing status, search, sort, Category, Genre, Rating, Has Notes, or Has Quotes clears the selection so invisible entries cannot receive an action.
+- Added a progressive Organize dialog for existing personal Categories and all four statuses. The mobile fixed action surface uses a readable count/control row plus Organize, Delete, and Cancel actions without a single overflowing toolbar; the shared Dialog supplies naming, focus trap, Escape, scroll lock, and focus restoration.
+- Added one `SECURITY INVOKER` RPC for Category add/remove, status change, and confirmed personal-entry deletion. It atomically locks and validates every distinct owner entry plus Category, rejects batches outside 1–100 or any mixed/missing ownership, preserves idempotency, and returns the actual affected row count. The former direct bulk-delete path now uses the same exact-count boundary.
+- Status writes touch only `status`. `started_at` is never fabricated and all historical lifecycle values are preserved. The pre-existing canonical trigger remains unchanged: moving a null-`read_at` entry to Read defaults it to the current date, matching the already-qualified single-entry status contract.
+- Category/status operations are orthogonal. Rating, Notes, Quotes, Genres, enrichment evidence, ISBN/preferred-edition identity, sharing, providers, ingestion, and all canonical Work/edition rows remain outside the mutation payload. Confirmed deletion keeps the existing personal assignment/annotation cascades while preserving catalogue rows.
+- Local qualification passes 24 focused application files / 259 tests; the final `verify:local` passes 84 files / 576 tests plus typecheck and production build, with lint at 0 errors / 24 retained warnings. A clean full migration reset passes, the V1.2A/B/D/E combined database package passes 114/114, V1.2E passes 38/38, and database lint has no V1.2E finding (only retained older ISBN/ingestion warnings). Migration release, commit/push, exact-SHA CI, and production deployment evidence are recorded only after those gates complete.
+- No production bulk action or synthetic production row was used for qualification.
 
 ---
 

@@ -77,3 +77,11 @@ NU Digital Library requires empirical runtime verification before any phase or f
 - Component tests prove placement in the existing disclosure, 44px action target, disabled/`aria-busy` loading, duplicate-submit prevention, EN/TR updated/no-improvement/unavailable/error messages, live-region announcements, mobile-safe structure, and recovery from a thrown transport failure.
 - `supabase/tests/database/v12d_metadata_enrichment.test.sql` proves RLS/grants, real atomic persistence, Work/preferred-edition/ISBN/personal/lifecycle/sharing preservation, Work-level Genre attachment, Category/Note/Quote preservation, append-only private evidence, duplicate/no-op idempotence, and sanitized public RPC shapes.
 - The release gate retains deterministic ingestion, ISBN provenance, canonical persistence, Categories/Genres, personal layer, Smart Discovery, lifecycle, sharing, `İnsan Sonrası`, and mutation-firewall suites. Provider tests mock network outcomes and never hammer live APIs; no production data write is required.
+
+### 3.8 V1.2E Bulk Library Organization regression
+
+- Real-component tests cover selection-off/default navigation, individual/multiple selection, truthful live count, visible-result Select All, Clear/Cancel, discovery-state reset, Category add/remove/no-op messages, all four status actions, destructive confirmation, Escape/focus restoration, EN/TR parity, and 320px-safe stacked controls.
+- Server-action tests call the production action and prove authentication, UUID/duplicate/100-entry validation, one RPC invocation, safe errors, actual affected counts, idempotent no-op state, and legacy bulk-delete routing through the same boundary.
+- `supabase/tests/database/v12e_bulk_library_organization.test.sql` proves invoker permissions, whole-batch owner/Category validation, atomicity, exact counts, Category orthogonality, all statuses, canonical lifecycle behavior, private-field/Genre/evidence/sharing preservation, deletion cascades, and Work/edition survival.
+- Smart Discovery qualification retains the active URL, selects only the server result, refreshes after mutation, and treats zero remaining filtered matches as no-results rather than a true empty library.
+- Production qualification is read-only. It must not create Categories, change real statuses, delete entries, create annotations/Genres, or invoke metadata enrichment.

@@ -49,6 +49,7 @@ Optional supporting attribution: *by Nazov Ventures* (kept subtle and secondary 
 12. **Responsive Web & PWA**: Seamless operation across desktop and mobile devices with PWA installation support.
 13. **Internationalization**: System localization for English (`en`) and Turkish (`tr`).
 14. **Explicit Canonical Metadata Enrichment**: From an owned Book Detail, the user may request a safe metadata check that fills only reliable missing/weak bibliographic fields and deterministically supported canonical Genres. It preserves the physical edition, never fabricates a description or Genre, performs no background crawl, and truthfully distinguishes an update, no reliable improvement, and provider unavailability.
+15. **Bulk Library Organization**: From the owner Library, selection operates on visible `user_library_entries` results. The owner may idempotently add/remove a personal Category, change reading status, or confirm removal from My Library for up to 100 selected entries in one atomic action. Search/filter/sort changes clear selection; canonical Works/editions, Genres, metadata evidence, sharing, Rating, Notes, and Quotes are not bulk-editable.
 
 ---
 
@@ -85,6 +86,7 @@ Optional supporting attribution: *by Nazov Ventures* (kept subtle and secondary 
 | FR-14 | PWA | Support offline shell, install prompt, and responsive viewport sizing | MVP |
 | FR-15 | i18n | System localization for English and Turkish | MVP |
 | FR-16 | Metadata Quality | Explicit owner-triggered, provenance-aware enrichment that preserves Work/Edition identity and maps trusted provider subjects to controlled canonical Genres without AI | V1.2D |
+| FR-17 | Library Organization | Select up to 100 visible personal Library Entries and atomically add/remove a Category, change status, or confirm personal-entry removal without canonical metadata mutation | V1.2E |
 
 ---
 

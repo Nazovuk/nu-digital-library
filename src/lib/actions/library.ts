@@ -497,6 +497,80 @@ const updateStatusSchema = z.object({
   status: z.enum(['read', 'reading', 'want_to_read', 'to_buy']),
 });
 
+export type BulkLibraryAction = 'add_category' | 'remove_category' | 'change_status' | 'delete';
+
+export type BulkLibraryMutationResult = {
+  success: boolean;
+  status: 'success' | 'no_change' | 'error';
+  action?: BulkLibraryAction;
+  affectedCount: number;
+  error?: 'authentication' | 'invalid_selection' | 'invalid_category' | 'invalid_status' | 'database';
+};
+
+const bulkLibraryMutationSchema = z.object({
+  entryIds: z.array(z.string().uuid()).min(1).max(100),
+  action: z.enum(['add_category', 'remove_category', 'change_status', 'delete']),
+  categoryId: z.string().uuid().nullable().optional(),
+  status: z.enum(['read', 'reading', 'want_to_read', 'to_buy']).nullable().optional(),
+}).superRefine((value, context) => {
+  if (new Set(value.entryIds).size !== value.entryIds.length) {
+    context.addIssue({ code: 'custom', path: ['entryIds'], message: 'Duplicate entry IDs are not allowed.' });
+  }
+  if ((value.action === 'add_category' || value.action === 'remove_category') && !value.categoryId) {
+    context.addIssue({ code: 'custom', path: ['categoryId'], message: 'Category is required.' });
+  }
+  if (value.action === 'change_status' && !value.status) {
+    context.addIssue({ code: 'custom', path: ['status'], message: 'Status is required.' });
+  }
+});
+
+export async function bulkOrganizeLibraryEntriesAction(input: {
+  entryIds: string[];
+  action: BulkLibraryAction;
+  categoryId?: string | null;
+  status?: BookStatus | null;
+}): Promise<BulkLibraryMutationResult> {
+  const supabase = await createServerClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) {
+    return { success: false, status: 'error', affectedCount: 0, error: 'authentication' };
+  }
+
+  const parsed = bulkLibraryMutationSchema.safeParse(input);
+  if (!parsed.success) {
+    return { success: false, status: 'error', affectedCount: 0, error: 'invalid_selection' };
+  }
+
+  const { data, error } = await supabase.rpc('bulk_organize_library_entries', {
+    p_entry_ids: parsed.data.entryIds,
+    p_action: parsed.data.action,
+    p_category_id: parsed.data.categoryId ?? undefined,
+    p_status: parsed.data.status ?? undefined,
+  });
+
+  if (error) {
+    const safeError = error.message.includes('invalid_category')
+      ? 'invalid_category'
+      : error.message.includes('invalid_status')
+        ? 'invalid_status'
+        : error.message.includes('invalid_selection') || error.code === '42501'
+          ? 'invalid_selection'
+          : 'database';
+    return { success: false, status: 'error', affectedCount: 0, error: safeError };
+  }
+
+  const payload = (data || {}) as { action?: BulkLibraryAction; affectedCount?: number };
+  const affectedCount = Number(payload.affectedCount || 0);
+  revalidatePath('/library');
+
+  return {
+    success: true,
+    status: affectedCount > 0 ? 'success' : 'no_change',
+    action: parsed.data.action,
+    affectedCount,
+  };
+}
+
 export async function updateEntryStatus(entryId: string, newStatus: BookStatus): Promise<{ success: boolean; error?: string }> {
   const supabase = await createServerClient();
   const { data: { user } } = await supabase.auth.getUser();
@@ -589,22 +663,16 @@ export async function removeLibraryEntry(entryId: string): Promise<{ success: bo
 }
 
 export async function bulkRemoveLibraryEntriesAction(entryIds: string[]): Promise<{ success: boolean; removedCount: number; error?: string }> {
-  const supabase = await createServerClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) return { success: false, removedCount: 0, error: 'Authentication required' };
-
-  if (!entryIds || entryIds.length === 0) return { success: true, removedCount: 0 };
-
-  const { error, count } = await supabase
-    .from('user_library_entries')
-    .delete({ count: 'exact' })
-    .in('id', entryIds)
-    .eq('user_id', user.id);
-
-  if (error) return { success: false, removedCount: 0, error: error.message };
-
-  revalidatePath('/library');
-  return { success: true, removedCount: count || entryIds.length };
+  const result = await bulkOrganizeLibraryEntriesAction({ entryIds, action: 'delete' });
+  return {
+    success: result.success,
+    removedCount: result.affectedCount,
+    error: result.success
+      ? undefined
+      : result.error === 'authentication'
+        ? 'Authentication required'
+        : result.error,
+  };
 }
 
 // ============================================================

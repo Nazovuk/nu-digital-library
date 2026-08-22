@@ -125,6 +125,15 @@ Maps a user to a Work and selected/preferred edition in their personal collectio
 4. If a book status changes away from `READ`, `read_at` is preserved (not deleted) to retain historical data.
 5. If the book status later returns to `READ`, the existing `read_at` is reused unless manually updated by the user.
 
+#### V1.2E bulk organization mutation
+
+`bulk_organize_library_entries(uuid[], text, uuid, book_status)` is a `SECURITY INVOKER` authenticated RPC for one atomic owner action over 1–100 distinct Library Entry IDs. It locks and validates every requested `user_library_entries.id` before mutation and rejects empty, duplicate, oversized, missing, or mixed-owner selections without partial success.
+
+- `add_category` and `remove_category` validate that the Category belongs to the same owner, preserve all other Category assignments, and return the actual inserted/deleted junction-row count. Repeating the same action is a truthful zero-row no-op.
+- `change_status` updates only rows whose status differs. It sends no lifecycle, Category, Rating, annotation, Genre, metadata, or sharing fields. `started_at` is never fabricated. The existing canonical `handle_library_entry_read_at` trigger remains authoritative: moving a null-`read_at` entry to `read` sets `CURRENT_DATE`, while historical dates are preserved.
+- `delete` removes only owned personal entry rows. Existing foreign-key cascades remove their Category assignments, Notes, and Quotes; canonical Works/editions and other users' entries remain.
+- The RPC is revoked from `PUBLIC`/`anon`, granted only to `authenticated`, uses existing owner RLS/table grants, and returns only action plus truthful affected count.
+
 ### 2.8 `library_notes`
 Zero or more owner-private notes attached to a user's library entry.
 - `id` (UUID, Primary Key, Default: `gen_random_uuid()`)

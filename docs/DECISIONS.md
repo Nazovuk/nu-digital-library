@@ -284,3 +284,17 @@
   5. Map provider subjects deterministically into a small controlled Genre vocabulary. Attach Genres to Work, never create Categories, ignore noisy subjects, and use no AI.
   6. Persist accepted field/Genre evidence in private append-only `metadata_enrichment_evidence`. Keep it outside all public RPC payloads; expose only concise user-facing outcomes.
 - **Consequences**: Enrichment can genuinely improve missing metadata without re-resolving the book. Exact ISBN and preferred edition remain immutable in this path, Genre discovery improves automatically through existing Work mappings, provider failures cannot masquerade as success, and audit provenance stays service-private.
+
+---
+
+## ADR-029: Visible-Result Bulk Organization with One Invoker Transaction
+
+- **Status**: Decided & Implemented in V1.2E
+- **Context**: The Library already selected personal entry IDs but retained selections across changed discovery results, and its direct bulk delete could silently ignore non-owned/missing IDs while reporting an inferred count. Category loops would also risk partial success and N+1 mutations.
+- **Decision**:
+  1. Keep selection client-local and keyed only by `user_library_entries.id`. Select All is exactly the authoritative entries rendered for the current server-owned Smart Discovery result.
+  2. Clear selection whenever status, search, sort, Category, Genre, Rating, Has Notes, or Has Quotes URL state changes, and after every successful/no-op bulk mutation.
+  3. Route Category add/remove, status change, and confirmed personal-entry deletion through one `SECURITY INVOKER` PostgreSQL function. Validate and lock all 1–100 distinct IDs plus any Category before mutating; reject the full action on any ownership/validation mismatch.
+  4. Return actual affected rows. Category operations are idempotent. Status mutation writes only `status`, preserving every orthogonal field and the existing read-date trigger contract.
+  5. Keep bulk organization private and personal: no Work/edition, ISBN, preferred edition, Genre, enrichment evidence, sharing, Rating, Note, Quote, provider, AI, or reading-process expansion.
+- **Consequences**: One user action produces one coherent database mutation and one Library revalidation. Filtered rows may correctly disappear after organization without becoming a query-error or true-empty state. Confirmed removal retains existing personal cascade semantics while canonical catalogue identity survives.

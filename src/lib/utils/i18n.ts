@@ -119,9 +119,11 @@ export interface Dictionary {
     selectAllButton: string;
     clearSelectionButton: string;
     selectedCount: string;
+    organizeSelectedButton: string;
     bulkDeleteButton: string;
     bulkDeleteConfirmTitle: string;
     bulkDeleteConfirmMessage: string;
+    bulkDeleteConfirmCount: string;
     bulkDeleteSuccess: string;
     bulkDeleteError: string;
     noCoverFoundWarning: string;
@@ -162,6 +164,21 @@ export interface Dictionary {
     activeCategory: string;
     activeGenre: string;
     clearFilter: string;
+    bulkOrganizeTitle: string;
+    bulkOrganizeDescription: string;
+    chooseCategory: string;
+    addCategoryToSelected: string;
+    removeCategoryFromSelected: string;
+    changeSelectedStatus: string;
+    noCategoriesForBulk: string;
+    bulkCategoryAdded: string;
+    bulkCategoryRemoved: string;
+    bulkCategoryAlreadyAdded: string;
+    bulkCategoryAlreadyRemoved: string;
+    bulkStatusChanged: string;
+    bulkStatusAlreadySet: string;
+    bulkSelectionInvalid: string;
+    bulkMutationError: string;
   };
   discovery: {
     filtersButton: string;
@@ -709,9 +726,11 @@ export const dictionaries: Record<Locale, Dictionary> = {
       selectAllButton: 'Select All',
       clearSelectionButton: 'Clear',
       selectedCount: 'selected',
+      organizeSelectedButton: 'Organize',
       bulkDeleteButton: 'Delete',
       bulkDeleteConfirmTitle: 'Remove Selected Books?',
       bulkDeleteConfirmMessage: 'This will remove the selected books from your library. Book details remain in the global catalog.',
+      bulkDeleteConfirmCount: '{count} books selected',
       bulkDeleteSuccess: 'books removed from your library.',
       bulkDeleteError: 'Failed to remove selected books.',
       noCoverFoundWarning: 'No provider cover found for this edition.',
@@ -752,6 +771,21 @@ export const dictionaries: Record<Locale, Dictionary> = {
       activeCategory: 'Category: {name}',
       activeGenre: 'Genre: {name}',
       clearFilter: 'Clear {name} filter',
+      bulkOrganizeTitle: 'Organize selected books',
+      bulkOrganizeDescription: 'Apply one personal Category or reading status change to {count} selected books.',
+      chooseCategory: 'Choose a Category',
+      addCategoryToSelected: 'Add Category',
+      removeCategoryFromSelected: 'Remove Category',
+      changeSelectedStatus: 'Change Status',
+      noCategoriesForBulk: 'Create a Category from Manage Categories before assigning one here.',
+      bulkCategoryAdded: '{count} books added to {name}.',
+      bulkCategoryRemoved: '{count} books removed from {name}.',
+      bulkCategoryAlreadyAdded: 'These books are already in {name}.',
+      bulkCategoryAlreadyRemoved: 'These books are not in {name}.',
+      bulkStatusChanged: '{count} books moved to {status}.',
+      bulkStatusAlreadySet: 'These books are already set to {status}.',
+      bulkSelectionInvalid: 'Some selected books are no longer available. Select the visible books again.',
+      bulkMutationError: 'The selected books could not be updated. Try again.',
     },
     discovery: {
       filtersButton: 'Filters',
@@ -1297,9 +1331,11 @@ export const dictionaries: Record<Locale, Dictionary> = {
       selectAllButton: 'Tümünü Seç',
       clearSelectionButton: 'Temizle',
       selectedCount: 'seçildi',
+      organizeSelectedButton: 'Düzenle',
       bulkDeleteButton: 'Sil',
       bulkDeleteConfirmTitle: 'Seçilen Kitaplar Kaldırılsın mı?',
       bulkDeleteConfirmMessage: 'Seçilen kitaplar kişisel kütüphanenizden kaldırılacaktır. Kitap detayları genel katalogda korunur.',
+      bulkDeleteConfirmCount: '{count} kitap seçildi',
       bulkDeleteSuccess: 'kitap kütüphanenizden kaldırıldı.',
       bulkDeleteError: 'Seçilen kitaplar kaldırılamadı.',
       noCoverFoundWarning: 'Bu baskı için sağlayıcı kapağı bulunamadı.',
@@ -1340,6 +1376,21 @@ export const dictionaries: Record<Locale, Dictionary> = {
       activeCategory: 'Kategori: {name}',
       activeGenre: 'Tür: {name}',
       clearFilter: '{name} filtresini temizle',
+      bulkOrganizeTitle: 'Seçilen kitapları düzenle',
+      bulkOrganizeDescription: 'Seçilen {count} kitaba tek bir kişisel Kategori veya okuma durumu değişikliği uygulayın.',
+      chooseCategory: 'Kategori seçin',
+      addCategoryToSelected: 'Kategori Ekle',
+      removeCategoryFromSelected: 'Kategoriyi Kaldır',
+      changeSelectedStatus: 'Durumu Değiştir',
+      noCategoriesForBulk: 'Burada atama yapmadan önce Kategorileri Yönet bölümünden bir Kategori oluşturun.',
+      bulkCategoryAdded: '{count} kitap {name} kategorisine eklendi.',
+      bulkCategoryRemoved: '{count} kitap {name} kategorisinden kaldırıldı.',
+      bulkCategoryAlreadyAdded: 'Bu kitaplar zaten {name} kategorisinde.',
+      bulkCategoryAlreadyRemoved: 'Bu kitaplar {name} kategorisinde değil.',
+      bulkStatusChanged: '{count} kitap {status} durumuna taşındı.',
+      bulkStatusAlreadySet: 'Bu kitaplar zaten {status} durumunda.',
+      bulkSelectionInvalid: 'Seçilen kitaplardan bazıları artık kullanılamıyor. Görünen kitapları yeniden seçin.',
+      bulkMutationError: 'Seçilen kitaplar güncellenemedi. Tekrar deneyin.',
     },
     discovery: {
       filtersButton: 'Filtreler',
