@@ -32,7 +32,7 @@ export default async function RootLayout({
 
   return (
     <html lang={locale} className="dark scroll-smooth">
-      <body className="flex min-h-screen flex-col bg-slate-950 text-slate-100 antialiased selection:bg-amber-500/30 selection:text-amber-200">
+      <body className="flex min-h-screen flex-col bg-app text-content antialiased selection:bg-action/30 selection:text-amber-200">
         <div className="flex min-h-screen flex-col">{children}</div>
       </body>
     </html>

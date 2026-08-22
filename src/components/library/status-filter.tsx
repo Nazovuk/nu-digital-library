@@ -3,9 +3,7 @@
 import * as React from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import type { Dictionary } from '@/lib/utils/i18n';
-import type { Database } from '@/types/database';
-
-type BookStatus = Database['public']['Enums']['book_status'];
+import { bookStatusToneClass, type BookStatus } from '@/lib/ui/book-status';
 
 interface StatusFilterProps {
   currentStatus: BookStatus | null;
@@ -54,15 +52,21 @@ export function StatusFilter({ currentStatus, dict, counts }: StatusFilterProps)
             data-status={key ?? 'all'}
             data-count={count}
             aria-pressed={isActive}
-            className={`px-4 py-2 rounded-xl font-semibold transition-all duration-150 whitespace-nowrap cursor-pointer ${
+            className={`min-h-11 px-4 py-2 rounded-control border font-semibold transition-colors whitespace-nowrap cursor-pointer ${
               isActive
-                ? 'bg-amber-500 text-slate-950 shadow-md shadow-amber-500/10'
+                ? key === null
+                  ? 'border-action bg-action text-action-foreground'
+                  : bookStatusToneClass(key)
                 : 'bg-slate-900 border border-slate-800 text-slate-400 hover:text-slate-200 hover:border-slate-700'
             }`}
           >
             {dict.library[dictKey]}
             {count !== undefined && (
-              <span className={`ml-1.5 text-[10px] ${isActive ? 'text-slate-950/60' : 'text-slate-600'}`}>
+              <span
+                className={`ml-1.5 text-[10px] ${
+                  isActive && key === null ? 'text-slate-950/60' : 'opacity-70'
+                }`}
+              >
                 {count}
               </span>
             )}

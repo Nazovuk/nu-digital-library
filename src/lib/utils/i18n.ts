@@ -15,6 +15,7 @@ export interface Dictionary {
     signIn: string;
     signUp: string;
     signOut: string;
+    toggleLanguage: string;
     status: string;
   };
   auth: {
@@ -369,6 +370,7 @@ export const dictionaries: Record<Locale, Dictionary> = {
       signIn: 'Sign In',
       signUp: 'Sign Up',
       signOut: 'Sign Out',
+      toggleLanguage: 'Toggle language',
       status: 'Active',
     },
     auth: {
@@ -722,6 +724,7 @@ export const dictionaries: Record<Locale, Dictionary> = {
       signIn: 'Giriş Yap',
       signUp: 'Kayıt Ol',
       signOut: 'Çıkış Yap',
+      toggleLanguage: 'Dili değiştir',
       status: 'Aktif',
     },
     auth: {

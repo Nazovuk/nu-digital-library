@@ -28,10 +28,10 @@ export default async function AuthenticatedAppLayout({
   const userLocale = await getAppLocale();
 
   return (
-    <div className="flex min-h-screen flex-col justify-between selection:bg-amber-500/30">
+    <div className="flex min-h-screen flex-col justify-between bg-app selection:bg-action/30">
       <RouteTransitionReset />
       <Header currentLocale={userLocale} userEmail={user?.email} avatarUrl={avatarUrl} />
-      <main className="flex-1 w-full max-w-full overflow-x-clip">{children}</main>
+      <main className="w-full max-w-full flex-1">{children}</main>
       <Footer locale={userLocale} />
     </div>
   );

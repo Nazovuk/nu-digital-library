@@ -1,7 +1,88 @@
 @import "tailwindcss";
 
+@theme inline {
+  --color-app: var(--ui-color-app);
+  --color-surface: var(--ui-color-surface);
+  --color-surface-subtle: var(--ui-color-surface-subtle);
+  --color-surface-elevated: var(--ui-color-surface-elevated);
+  --color-content: var(--ui-color-text-primary);
+  --color-content-secondary: var(--ui-color-text-secondary);
+  --color-content-muted: var(--ui-color-text-muted);
+  --color-line: var(--ui-color-border);
+  --color-line-strong: var(--ui-color-border-strong);
+  --color-action: var(--ui-color-action);
+  --color-action-hover: var(--ui-color-action-hover);
+  --color-action-foreground: var(--ui-color-action-foreground);
+  --color-focus: var(--ui-color-focus);
+  --color-danger: var(--ui-color-danger);
+  --color-danger-hover: var(--ui-color-danger-hover);
+  --radius-control: var(--ui-radius-control);
+  --radius-card: var(--ui-radius-card);
+  --radius-panel: var(--ui-radius-panel);
+  --shadow-card: var(--ui-shadow-card);
+  --shadow-panel: var(--ui-shadow-panel);
+}
+
 *, ::before, ::after {
   box-sizing: border-box;
+}
+
+:root {
+  color-scheme: dark;
+  --ui-color-app: #020617;
+  --ui-color-surface: #0f172a;
+  --ui-color-surface-subtle: #111827;
+  --ui-color-surface-elevated: #172033;
+  --ui-color-text-primary: #f8fafc;
+  --ui-color-text-secondary: #cbd5e1;
+  --ui-color-text-muted: #94a3b8;
+  --ui-color-border: rgb(51 65 85 / 0.72);
+  --ui-color-border-strong: #475569;
+  --ui-color-action: #f59e0b;
+  --ui-color-action-hover: #fbbf24;
+  --ui-color-action-foreground: #020617;
+  --ui-color-focus: #fbbf24;
+  --ui-color-danger: #e11d48;
+  --ui-color-danger-hover: #f43f5e;
+  --ui-status-read-surface: rgb(16 185 129 / 0.14);
+  --ui-status-read-text: #6ee7b7;
+  --ui-status-read-border: rgb(16 185 129 / 0.38);
+  --ui-status-reading-surface: rgb(14 165 233 / 0.14);
+  --ui-status-reading-text: #7dd3fc;
+  --ui-status-reading-border: rgb(14 165 233 / 0.38);
+  --ui-status-want-surface: rgb(139 92 246 / 0.14);
+  --ui-status-want-text: #c4b5fd;
+  --ui-status-want-border: rgb(139 92 246 / 0.38);
+  --ui-status-buy-surface: rgb(244 63 94 / 0.14);
+  --ui-status-buy-text: #fda4af;
+  --ui-status-buy-border: rgb(244 63 94 / 0.38);
+  --ui-page-max-width: 80rem;
+  --ui-page-gutter: 1rem;
+  --ui-page-block-start: 1.5rem;
+  --ui-page-block-end: 2rem;
+  --ui-page-gap: 1.5rem;
+  --ui-section-gap: 2rem;
+  --ui-control-gap: 0.5rem;
+  --ui-card-padding: 1.5rem;
+  --ui-radius-control: 0.75rem;
+  --ui-radius-card: 1rem;
+  --ui-radius-panel: 1.25rem;
+  --ui-shadow-card: 0 1px 2px rgb(0 0 0 / 0.24);
+  --ui-shadow-panel: 0 20px 50px rgb(0 0 0 / 0.34);
+}
+
+@media (min-width: 40rem) {
+  :root {
+    --ui-page-gutter: 1.5rem;
+    --ui-page-block-start: 2rem;
+    --ui-page-gap: 2rem;
+  }
+}
+
+@media (min-width: 64rem) {
+  :root {
+    --ui-page-gutter: 2rem;
+  }
 }
 
 html, body {
@@ -11,36 +92,99 @@ html, body {
   overflow-wrap: anywhere;
 }
 
-@layer base {
-  :root {
-    --background: 222 47% 11%;
-    --foreground: 210 40% 98%;
-    --primary: 160 84% 39%;
-    --primary-foreground: 210 40% 98%;
-  }
+:where(a, button, input, select, textarea, summary, [tabindex]:not([tabindex="-1"])):focus-visible {
+  outline: 2px solid var(--ui-color-focus);
+  outline-offset: 3px;
+}
 
+@layer base {
   body {
-    background-color: #030712;
-    color: #f3f4f6;
-    font-family: var(--font-sans, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif);
     min-height: 100vh;
     display: flex;
     flex-direction: column;
+    background-color: var(--ui-color-app);
+    color: var(--ui-color-text-primary);
+    font-family: var(--font-sans, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif);
     -webkit-font-smoothing: antialiased;
   }
 }
 
-/* Custom Scrollbar */
+@layer components {
+  .app-page-container {
+    width: 100%;
+    max-width: var(--ui-page-max-width);
+    margin-inline: auto;
+    padding-inline-start: max(var(--ui-page-gutter), env(safe-area-inset-left));
+    padding-inline-end: max(var(--ui-page-gutter), env(safe-area-inset-right));
+    padding-block-start: max(var(--ui-page-block-start), env(safe-area-inset-top));
+    padding-block-end: max(var(--ui-page-block-end), env(safe-area-inset-bottom));
+  }
+
+  .auth-shell {
+    min-height: 100vh;
+    padding-inline-start: max(var(--ui-page-gutter), env(safe-area-inset-left));
+    padding-inline-end: max(var(--ui-page-gutter), env(safe-area-inset-right));
+    padding-block-start: max(1rem, env(safe-area-inset-top));
+    padding-block-end: max(1rem, env(safe-area-inset-bottom));
+  }
+
+  .touch-target {
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+  }
+
+  .status-tone {
+    border-width: 1px;
+    border-style: solid;
+  }
+
+  .status-tone-read {
+    color: var(--ui-status-read-text);
+    border-color: var(--ui-status-read-border);
+    background-color: var(--ui-status-read-surface);
+  }
+
+  .status-tone-reading {
+    color: var(--ui-status-reading-text);
+    border-color: var(--ui-status-reading-border);
+    background-color: var(--ui-status-reading-surface);
+  }
+
+  .status-tone-want-to-read {
+    color: var(--ui-status-want-text);
+    border-color: var(--ui-status-want-border);
+    background-color: var(--ui-status-want-surface);
+  }
+
+  .status-tone-to-buy {
+    color: var(--ui-status-buy-text);
+    border-color: var(--ui-status-buy-border);
+    background-color: var(--ui-status-buy-surface);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
 ::-webkit-scrollbar {
   width: 8px;
 }
+
 ::-webkit-scrollbar-track {
-  background: #030712;
+  background: var(--ui-color-app);
 }
+
 ::-webkit-scrollbar-thumb {
-  background: #1f2937;
-  border-radius: 4px;
+  background: var(--ui-color-border-strong);
+  border-radius: 999px;
 }
+
 ::-webkit-scrollbar-thumb:hover {
-  background: #374151;
+  background: #64748b;
 }

@@ -1,8 +1,10 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useId, useRef, useState } from 'react';
 import { X, Copy, Check, Share2, MessageCircle, Globe } from 'lucide-react';
 import type { Dictionary } from '@/lib/utils/i18n';
+import { Button } from '@/components/ui/button';
+import { Dialog } from '@/components/ui/dialog';
 
 interface ShareModalProps {
   isOpen: boolean;
@@ -15,20 +17,8 @@ interface ShareModalProps {
 
 export function ShareModal({ isOpen, onClose, title, text, url, dict }: ShareModalProps) {
   const [copied, setCopied] = useState(false);
-
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        onClose();
-      }
-    };
-    if (isOpen) {
-      window.addEventListener('keydown', handleKeyDown);
-    }
-    return () => {
-      window.removeEventListener('keydown', handleKeyDown);
-    };
-  }, [isOpen, onClose]);
+  const titleId = useId();
+  const closeButtonRef = useRef<HTMLButtonElement>(null);
 
   if (!isOpen) return null;
 
@@ -82,27 +72,30 @@ export function ShareModal({ isOpen, onClose, title, text, url, dict }: ShareMod
   ];
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm animate-fade-in"
-      onClick={onClose}
-      data-testid="share-modal"
+    <Dialog
+      open={isOpen}
+      onClose={onClose}
+      titleId={titleId}
+      initialFocusRef={closeButtonRef}
+      testId="share-modal"
+      panelClassName="max-w-md space-y-6 p-6"
     >
-      <div
-        className="w-full max-w-md bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-6 shadow-2xl relative"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <button
+        <Button
+          ref={closeButtonRef}
+          type="button"
+          variant="ghost"
+          size="icon"
           onClick={onClose}
-          className="absolute top-4 right-4 p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors cursor-pointer"
-          aria-label="Close"
+          className="absolute right-3 top-3 text-content-muted"
+          aria-label={dict.duplicateModal.closeButton}
           data-testid="close-share-modal-button"
         >
-          <X className="w-5 h-5" />
-        </button>
+          <X className="h-5 w-5" aria-hidden="true" />
+        </Button>
 
         <div className="space-y-1">
-          <h3 className="text-lg font-bold text-white flex items-center gap-2">
-            <Share2 className="w-5 h-5 text-amber-500" />
+          <h3 id={titleId} className="flex items-center gap-2 pr-10 text-lg font-bold text-content">
+            <Share2 className="h-5 w-5 text-action" aria-hidden="true" />
             <span>{dict.share.shareMenuTitle}</span>
           </h3>
           <p className="text-xs text-slate-400 truncate" data-testid="share-modal-title">{title}</p>
@@ -113,19 +106,21 @@ export function ShareModal({ isOpen, onClose, title, text, url, dict }: ShareMod
           <label className="block text-xs font-semibold text-slate-400 uppercase tracking-wider">
             {dict.share.copyLinkButton}
           </label>
-          <div className="flex items-center gap-2 bg-slate-950 border border-slate-800 rounded-xl p-1.5">
+          <div className="flex items-center gap-2 rounded-control border border-line bg-app p-1.5">
             <div className="flex-1 px-2 text-xs font-mono text-slate-300 truncate" title={url} data-testid="masked-share-url">
               {domainAndPath}
             </div>
-            <button
+            <Button
+              type="button"
+              size="sm"
               onClick={handleCopyLink}
-              className="px-3.5 py-1.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs rounded-lg transition-all flex items-center gap-1.5 flex-shrink-0 cursor-pointer"
+              className="flex-shrink-0"
               data-testid="copy-share-link-button"
             >
               {copied ? (
                 <>
                   <Check className="w-3.5 h-3.5" />
-                  <span>Copied!</span>
+                  <span>{dict.share.linkCopiedToast}</span>
                 </>
               ) : (
                 <>
@@ -133,7 +128,7 @@ export function ShareModal({ isOpen, onClose, title, text, url, dict }: ShareMod
                   <span>{dict.share.copyLinkButton}</span>
                 </>
               )}
-            </button>
+            </Button>
           </div>
           {copied && (
             <p className="text-xs text-emerald-400 font-medium" data-testid="copied-toast">
@@ -153,7 +148,7 @@ export function ShareModal({ isOpen, onClose, title, text, url, dict }: ShareMod
                 target="_blank"
                 rel="noopener noreferrer"
                 data-testid={item.testId}
-                className={`flex items-center justify-center gap-2 p-3 rounded-xl border text-xs font-semibold transition-all ${item.bgColor}`}
+                className={`flex min-h-11 items-center justify-center gap-2 rounded-control border p-3 text-xs font-semibold transition-colors ${item.bgColor}`}
               >
                 <Icon className="w-4 h-4" />
                 <span>{item.name}</span>
@@ -161,7 +156,6 @@ export function ShareModal({ isOpen, onClose, title, text, url, dict }: ShareMod
             );
           })}
         </div>
-      </div>
-    </div>
+    </Dialog>
   );
 }

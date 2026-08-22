@@ -1,10 +1,24 @@
 # CURRENT STATUS — NU Digital Library
 
 **Last Updated**: 2026-08-22
-**Current Phase**: V1.1A Production Baseline Lock + UX Audit
+**Current Phase**: V1.1A Batch 2 — Design Foundation
 **Production Deployment**: Live on Vercel (`https://nu-digital-library.vercel.app`)  
-**Production Includes**: Baseline `ae7e02a04e3c755ad42393648d6df0d9f2478e3e`
+**Production Includes**: V1.1A baseline and release gates; exact deployed SHA is recorded in each release entry
 **Canonical Local Checkout**: `/Users/nazov1907/Developer/NU Digital Library`
+
+---
+
+## 2026-08-22 V1.1A Batch 2 Design Tokens, Shell and Accessibility
+
+- Added a semantic dark slate/amber token layer for surfaces, text, borders, actions, focus, spacing, radii, shadows and the four reading-status tones.
+- Standardized Button, Card and Badge primitives; primary actions now use the product amber identity and default controls meet a 44px touch target.
+- Hardened the authenticated header for 320px layouts, added nested-route `aria-current` semantics and accessible names for icon/compact controls.
+- Added a reusable accessible Dialog primitive and migrated Share Library to it without changing sharing behavior.
+- Centralized status presentation across BookCard, StatusSelector, StatusFilter and candidate confirmation while preserving visible text labels.
+- Product behavior, routing, persistence, Supabase, queries, migrations, RLS, RPCs and ingestion contracts are unchanged.
+- Local gate: 70 Vitest files / 413 tests passed; TypeScript passed; lint passed with 0 errors and 36 pre-existing warnings; clean production build passed; `git diff --check` passed; Batch 1 mutation firewall passed 10/10.
+- Production read-only credentials were not configured. The harness returned exit `2` with `SKIPPED — required secret unavailable`; no production mutation test ran and no PASS is claimed.
+- Exact-SHA deployment, authenticated viewport and production health evidence are reported by the release run after the commit rather than hard-coded into this living status file.
 
 ---
 

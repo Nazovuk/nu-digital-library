@@ -212,3 +212,18 @@
   5. Treat application error boundaries and relevant runtime/network failures as failures, never truthful empty states.
   6. Store authentication and safety artifacts only in gitignored paths and delete them after execution.
 - **Consequences**: Production UI regressions can be checked through the real authenticated read path without changing owner data. The suite intentionally cannot validate ingestion writes, share toggles, status/date updates, deletion, OCR/provider side effects or canonical persistence mutations.
+
+---
+
+## ADR-024: Semantic UI Tokens and Accessible Shell Primitives
+
+- **Status**: Decided & Implemented during V1.1A Batch 2
+- **Context**: Shared controls and reading-status surfaces used inconsistent raw Tailwind colors, spacing and focus behavior. The application shell also lacked a reusable accessible dialog contract and nested-route active navigation semantics.
+- **Decision**:
+  1. Define the dark slate/amber foundation as semantic CSS variables in `src/app/globals.css`, exposed to Tailwind through `@theme inline` aliases.
+  2. Keep reading statuses visually distinct through a single typed status-to-token mapping: Read (emerald), Reading (sky), Want to Read (violet), and To Buy (rose). Status text remains present so color is never the only signal.
+  3. Standardize shared Button, Card and Badge primitives around semantic action, surface, border, radius, shadow and minimum touch-target tokens.
+  4. Treat 44px as the default interactive target. Compact controls may use 36px only where dense layout is intentional and an accessible name remains available.
+  5. Use the shared Dialog primitive for common modal behavior: dialog naming, modal semantics, initial focus, focus trapping, Escape/overlay dismissal, body scroll locking and focus restoration.
+  6. Keep the existing route structure and business behavior unchanged; specialized workflow modals can migrate incrementally when their behavior receives equivalent regression coverage.
+- **Consequences**: New shared UI can use stable semantic primitives without duplicating raw palette choices. Header and Share dialog behavior now have direct component-level accessibility coverage; no query, schema, ingestion, sharing or mutation contract changes.

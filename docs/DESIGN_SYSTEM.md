@@ -1,86 +1,84 @@
 # Design System Specification — NU Digital Library
 
-## 1. Brand Identity & Visual Philosophy
-**NU Digital Library** is designed as a calm, editorial, cover-first digital sanctuary for books.
-Supporting Attribution: *by Nazov Ventures* (rendered in small, subtle muted caption typography).
+## 1. Product Identity
 
-### Core Principles
-- **Book Cover as Hero**: Visual hierarchy prioritizes high-resolution book cover artwork over dense data tables.
-- **Editorial Restraint**: Generous whitespace, refined typography, and subtle micro-interactions replace busy dashboard widgets and aggressive color fills.
-- **Fluid Light & Dark Harmony**: Seamless adaptation between light and dark modes without harsh contrast or muted illegibility.
-- **Zero Clutter**: Avoid unnecessary metrics cards, chart widgets, or dense tabular administrative layouts.
+NU Digital Library is a calm, cover-first personal library. The implemented UI is dark-only: deep slate surfaces, high-contrast neutral text and amber product actions. Book covers and titles remain the primary visual content; interface decoration stays restrained.
 
----
+## 2. Semantic Tokens
 
-## 2. Color System Principles
-*(Exact hex values deferred to client-side implementation testing; semantic design tokens defined below)*.
+Tokens live in `src/app/globals.css`. Components should use their semantic aliases instead of repeating raw palette values when a shared role exists.
 
-- **Surface Tokens**:
-  - `bg-background`: Deep obsidian/slate in dark mode; crisp warm off-white paper in light mode.
-  - `bg-surface`: Subtle translucent glass/paper surface for elevated cards and modals.
-  - `bg-surface-hover`: Micro-highlight on hover.
-- **Text Tokens**:
-  - `text-primary`: High contrast serif/sans for book titles and page headers.
-  - `text-secondary`: Muted neutral for authors, publishers, and metadata labels.
-  - `text-tertiary`: Soft caption text for subtle attributions.
-- **Status Tokens (Subtle Pill Badges)**:
-  - `status-read`: Soft sage green background token.
-  - `status-reading`: Warm amber/terracotta background token.
-  - `status-want`: Muted indigo/slate background token.
+| Role | Tailwind alias | CSS source |
+| --- | --- | --- |
+| App background | `bg-app` | `--ui-color-app` |
+| Standard surface | `bg-surface` | `--ui-color-surface` |
+| Raised surface | `bg-surface-elevated` | `--ui-color-surface-elevated` |
+| Primary text | `text-content` | `--ui-color-text-primary` |
+| Secondary text | `text-content-secondary` | `--ui-color-text-secondary` |
+| Muted text | `text-content-muted` | `--ui-color-text-muted` |
+| Border | `border-line` | `--ui-color-border` |
+| Primary action | `bg-action` | `--ui-color-action` |
+| Keyboard focus | `outline-focus` / global focus rule | `--ui-color-focus` |
+| Destructive action | `bg-danger` | `--ui-color-danger` |
 
----
+The action foreground is slate, not white, to retain contrast on amber. Destructive actions use rose and must not reuse the primary amber treatment.
 
-## 3. Typography Hierarchy
-Typography uses a sophisticated pairing of a modern serif display font (for book titles and section headers) with a clean, highly legible sans-serif UI font (for controls, metadata, and body text).
+## 3. Reading Status Palette
 
-- **Display H1**: `font-serif`, `text-3xl` (mobile) / `text-4xl` (desktop), `tracking-tight`.
-- **Section H2**: `font-serif`, `text-xl` (mobile) / `text-2xl` (desktop), `font-medium`.
-- **Card Title**: `font-sans`, `text-base`, `font-semibold`, `line-clamp-2`.
-- **Author / Subhead**: `font-sans`, `text-sm`, `text-secondary`.
-- **UI Label / Pill**: `font-sans`, `text-xs`, `font-medium`, `uppercase`, `tracking-wider`.
-- **Body / Notes**: `font-sans`, `text-sm` / `text-base`, `leading-relaxed`.
+Status styling is defined once by `bookStatusToneClass` in `src/lib/ui/book-status.ts` and rendered by semantic classes from `globals.css`.
 
----
+| Status | Tone | Class |
+| --- | --- | --- |
+| Read | Emerald | `status-tone-read` |
+| Reading | Sky | `status-tone-reading` |
+| Want to Read | Violet | `status-tone-want-to-read` |
+| To Buy | Rose | `status-tone-to-buy` |
 
-## 4. Layout & Spacing Principles
-- **Grid Layout**: Responsive CSS Grid utilizing container queries:
-  - Mobile (<640px): 2 or 3 column cover grid (`gap-4`).
-  - Tablet (640px - 1024px): 4 column cover grid (`gap-6`).
-  - Desktop (>1024px): 5 or 6 column cover grid (`gap-8`).
-- **Aspect Ratio**: All book cover containers strictly enforce standard 2:3 aspect ratio (`aspect-[2/3]`) with `object-cover` and rounded subtle corners (`rounded-lg`).
-- **Elevation & Shadows**: Soft ambient shadow (`shadow-md` / `shadow-xl`) simulating physical book elevation on hover.
+Every status control or badge retains its localized text. Color is supportive and never the only status signal.
 
----
+## 4. Layout and Spacing
 
-## 5. Navigation Behavior
-- **Desktop**: Clean top navigation bar containing:
-  - Left: Logo (*NU Digital Library*) + subtle attribution (*by Nazov Ventures*).
-  - Center: Main links (`Home`, `My Library`, `Discover`).
-  - Right: `Add Book` CTA button + Profile Avatar.
-- **Mobile**: Bottom Navigation Bar (4 key destinations: `Home`, `Library`, `Add (+)`, `Discover`, `Profile`).
+- Page content uses `app-page-container`, a maximum width of `80rem`, safe-area-aware gutters and responsive `1rem` / `1.5rem` / `2rem` inline spacing.
+- Default page spacing is `1.5rem` on mobile and `2rem` from the small breakpoint.
+- Shared radii are `rounded-control`, `rounded-card` and `rounded-panel`.
+- Shared elevation is limited to `shadow-card` and `shadow-panel`.
+- Existing cover grids retain their product-specific responsive columns and 2:3 cover ratio.
 
----
+## 5. Shared Primitives
 
-## 6. Component Principles
+### Button
 
-### 6.1 Book Cover Card
-- Renders cover image with 2:3 aspect ratio.
-- Status indicator: Floating discrete top-right pill or subtle bottom accent strip.
-- Hover Effect: Subtle 3D scale-up transform (`scale-105`), subtle shadow elevation, and smooth 200ms transition.
+- Default: amber primary action.
+- Secondary/outline/ghost: neutral navigation and supporting actions.
+- Destructive: rose destructive action.
+- Default and icon sizes are 44px high; large is 48px; intentional compact size is 36px.
+- Disabled state is visually muted and non-interactive.
 
-### 6.2 Status Toggle Selector
-- Segmented control / pill button group (`Read` | `Reading` | `Want to Read`).
-- Instant visual feedback on switch with subtle spring animation.
+### Card and Badge
 
-### 6.3 Form Controls
-- Clean, border-only inputs with smooth focus ring (`focus:ring-2 focus:ring-primary/20`).
-- No heavy backgrounds or noisy borders.
+- Card uses the standard surface, border, radius, padding and restrained shadow tokens.
+- Badge defaults to the amber product identity; neutral and success variants are explicit.
+- Reading status badges use the status mapping, not the generic Badge variants.
 
-### 6.4 AI Content Containers
-- Highlighted with a subtle ambient gradient outline or discrete "AI Summary" / "AI Recommendation" badge to clearly distinguish generated insights from source bibliographic metadata.
+### Dialog
 
----
+The shared Dialog primitive provides `role="dialog"`, `aria-modal`, title/description linkage, initial focus, Tab containment, Escape and intentional overlay dismissal, background scroll lock and focus restoration. Specialized workflow modals migrate only with equivalent behavior tests.
 
-## 7. Motion & Animation Constraints
-- Micro-animations limited to 150ms - 250ms ease-out transitions.
-- Reduced Motion: Respect `prefers-reduced-motion` media queries by disabling transforms and scale effects.
+## 6. Application Shell
+
+- Header owns brand, authenticated Library/Profile navigation, locale and sign-out controls.
+- Active navigation uses `aria-current="page"` for both exact and nested routes.
+- Compact/icon controls always expose localized accessible names.
+- At 320px the brand wordmark and navigation labels may collapse while destinations retain icons, names and 44px targets.
+- Footer attribution remains quiet and outside the primary navigation hierarchy.
+
+## 7. Focus, Motion and Accessibility
+
+- All native links, controls and positive-tab-index elements receive a visible amber focus outline.
+- `prefers-reduced-motion: reduce` minimizes animation and transition durations.
+- Icons that duplicate visible text are hidden from accessibility APIs; icon-only controls require an accessible name.
+- Text and layout must remain usable at 320, 375, 768, 1024 and 1440 CSS pixels without depending on clipped content to conceal overflow.
+
+## 8. Scope Boundary
+
+This foundation changes presentation and interaction semantics only. It does not alter routing, authentication, database/query behavior, Supabase policies, ingestion, book lifecycle, sharing permissions or product workflows.

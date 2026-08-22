@@ -11,10 +11,10 @@ export function Footer({ locale = 'en' }: FooterProps) {
   return (
     <footer
       data-testid="app-footer"
-      className="w-full border-t border-slate-800/60 bg-slate-950/60 py-6 text-center text-xs text-slate-500"
+      className="w-full border-t border-line bg-app py-5 text-center text-xs text-content-muted"
     >
-      <div className="mx-auto max-w-7xl px-4 flex items-center justify-center">
-        <p className="text-slate-400 text-xs font-medium">
+      <div className="mx-auto flex max-w-7xl items-center justify-center px-4 sm:px-6 lg:px-8">
+        <p className="text-xs font-medium text-content-muted">
           {dict.footer.attribution}
         </p>
       </div>

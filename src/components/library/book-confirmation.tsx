@@ -5,13 +5,11 @@ import Link from 'next/link';
 import { BookPlus, Loader2, Check, AlertCircle, Upload } from 'lucide-react';
 import type { Dictionary } from '@/lib/utils/i18n';
 import type { BookCandidate } from '@/lib/services/books/types';
-import type { Database } from '@/types/database';
+import { bookStatusToneClass, type BookStatus } from '@/lib/ui/book-status';
 import { MatchConfidenceBadge } from './confidence-badge';
 import { addIdentifiedBookAction } from '@/lib/actions/library';
 import { normalizeBookTitle } from '@/lib/utils/title-normalization';
 import { isGenuineDescription } from '@/lib/services/books/normalization';
-
-type BookStatus = Database['public']['Enums']['book_status'];
 
 interface BookCandidateConfirmationProps {
   candidate: BookCandidate;
@@ -209,9 +207,10 @@ export function BookCandidateConfirmation({
                 key={status}
                 type="button"
                 onClick={() => setSelectedStatus(status)}
-                className={`flex items-center justify-center gap-1.5 py-3 px-3 rounded-xl border text-xs sm:text-sm font-semibold transition-all ${
+                aria-pressed={isSelected}
+                className={`flex min-h-11 items-center justify-center gap-1.5 rounded-control border px-3 py-3 text-xs font-semibold transition-colors sm:text-sm ${
                   isSelected
-                    ? 'bg-amber-500 text-slate-950 border-amber-400 shadow-md shadow-amber-500/20'
+                    ? bookStatusToneClass(status)
                     : 'bg-slate-950 border-slate-800 text-slate-300 hover:bg-slate-800 hover:text-white'
                 }`}
               >

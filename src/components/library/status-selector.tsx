@@ -1,10 +1,8 @@
 'use client';
 
 import * as React from 'react';
-import type { Database } from '@/types/database';
 import type { Dictionary } from '@/lib/utils/i18n';
-
-type BookStatus = Database['public']['Enums']['book_status'];
+import { bookStatusToneClass, type BookStatus } from '@/lib/ui/book-status';
 
 interface StatusSelectorProps {
   value: BookStatus;
@@ -15,13 +13,6 @@ interface StatusSelectorProps {
 
 const STATUSES: BookStatus[] = ['want_to_read', 'reading', 'read', 'to_buy'];
 
-const STATUS_ACTIVE: Record<BookStatus, string> = {
-  read: 'bg-emerald-500/20 text-emerald-400 border-emerald-500/40',
-  reading: 'bg-blue-500/20 text-blue-400 border-blue-500/40',
-  want_to_read: 'bg-purple-500/20 text-purple-400 border-purple-500/40',
-  to_buy: 'bg-rose-500/20 text-rose-400 border-rose-500/40',
-};
-
 export function StatusSelector({ value, onChange, dict, disabled }: StatusSelectorProps) {
   const labels: Record<BookStatus, string> = {
     read: dict.status.read,
@@ -31,16 +22,20 @@ export function StatusSelector({ value, onChange, dict, disabled }: StatusSelect
   };
 
   return (
-    <div className="inline-flex rounded-xl border border-slate-800 bg-slate-900/60 p-1 gap-1" data-testid="status-selector">
+    <div
+      className="grid w-full grid-cols-2 gap-1 rounded-card border border-line bg-surface p-1 sm:inline-flex sm:w-auto"
+      data-testid="status-selector"
+    >
       {STATUSES.map((status) => (
         <button
           key={status}
           type="button"
           disabled={disabled}
           onClick={() => onChange(status)}
-          className={`px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all duration-150 cursor-pointer disabled:cursor-not-allowed ${
+          aria-pressed={value === status}
+          className={`min-h-11 px-3 py-2 rounded-control text-xs sm:text-sm font-semibold transition-colors cursor-pointer disabled:cursor-not-allowed ${
             value === status
-              ? `${STATUS_ACTIVE[status]} border`
+              ? bookStatusToneClass(status)
               : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/60'
           }`}
         >

@@ -3,11 +3,9 @@
 import * as React from 'react';
 import Link from 'next/link';
 import { BookOpen, Check } from 'lucide-react';
-import type { Database } from '@/types/database';
 import type { Dictionary } from '@/lib/utils/i18n';
 import { normalizeBookTitle } from '@/lib/utils/title-normalization';
-
-type BookStatus = Database['public']['Enums']['book_status'];
+import { bookStatusToneClass, type BookStatus } from '@/lib/ui/book-status';
 
 interface BookCardProps {
   entryId: string;
@@ -24,13 +22,6 @@ interface BookCardProps {
   isSelected?: boolean;
   onToggleSelect?: (entryId: string) => void;
 }
-
-const STATUS_STYLES: Record<BookStatus, string> = {
-  read: 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30',
-  reading: 'bg-amber-500/15 text-amber-400 border-amber-500/30',
-  want_to_read: 'bg-indigo-500/15 text-indigo-400 border-indigo-500/30',
-  to_buy: 'bg-rose-500/15 text-rose-400 border-rose-500/30',
-};
 
 function formatReadAt(dateStr: string, isTr: boolean): string {
   const parts = dateStr.split('T')[0].split('-');
@@ -151,7 +142,7 @@ export function BookCard({
         {/* Status Badge */}
         <div className="absolute top-2 right-2">
           <span
-            className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider backdrop-blur-sm ${STATUS_STYLES[status]}`}
+            className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider ${bookStatusToneClass(status)}`}
             data-testid="book-card-status"
           >
             {statusLabel}
