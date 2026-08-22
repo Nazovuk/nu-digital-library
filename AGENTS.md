@@ -49,3 +49,20 @@ Every Antigravity session working on NU Digital Library MUST strictly adhere to 
    - Test results or empirical validation output.
    - Any unresolved issues, risks, or next recommended actions.
    - Stop and request human action ONLY when an external cloud credential or manual third-party dashboard step is genuinely required.
+
+## CI Cost & Push Discipline
+
+1. Never push merely to discover whether code works; development feedback happens locally.
+2. Run focused tests while iterating, then run the full required local gate once when the logical change is ready.
+3. Commit only after the relevant local verification is green.
+4. Make one commit and one push per completed logical change whenever possible.
+5. After pushing, wait for CI on that exact SHA; do not make a speculative second push while it is active.
+6. If CI proves a source change is necessary, fix and fully verify locally before one new commit and push.
+7. For transient runner or network failures, rerun only the failed job when possible; do not rerun the full workflow by default.
+8. Never use empty commits, whitespace commits, no-op pushes, repeated `gh run rerun`, or workflow weakening to manufacture a green result.
+9. Keep authenticated browser, production, provider, migration, and write-sensitive qualification manual/on-demand.
+10. Documentation-only changes must not consume full application CI.
+11. Preserve explicit lint, typecheck, test, and build release checks; cost control must not weaken safety.
+12. Completion reports must include local verification, final SHA, exact GitHub Actions run ID, and whether any rerun occurred and why.
+
+Operational commands and failure handling are defined in `docs/CI_OPERATING_POLICY.md`.

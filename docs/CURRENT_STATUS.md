@@ -8,6 +8,18 @@
 
 ---
 
+## 2026-08-22 CI-2 Runner Cost Governance
+
+- Added a compact repository-level CI cost and push discipline to `AGENTS.md`: local feedback first, one final local gate, one logical commit/push, exact-SHA CI waiting, failed-job-only transient retries, and explicit prohibition of no-op retriggering or safety weakening.
+- Added `docs/CI_OPERATING_POLICY.md` defining Tier A local verification, Tier B GitHub release confirmation, Tier C manual production qualification, failure-specific handling, and runner-cost anti-patterns.
+- Added `npm run verify:local` to run the existing lint, typecheck, deterministic Vitest (maximum four workers, no file parallelism), and production build gates in one operator-safe command.
+- Audited both workflows and the latest 30 Actions runs. CI-1 protections are active at `50ee140a308d93560924355dd1fc42bc6ea9b276`: Markdown-only skipping, read-only permissions, same-workflow/ref cancellation, npm caching, one dependency install, no ordinary-CI browser install, and bounded timeouts. The authenticated production browser workflow remains manual.
+- No further workflow optimization was justified: explicit lint/typecheck/test/build gates remain separate, root npm cache discovery is already correct, pull-request checks do not duplicate branch-push CI for feature branches, and fragile path sharding was intentionally rejected.
+- Local gate passed once: lint completed with 0 errors and 36 pre-existing warnings; TypeScript passed; 71 Vitest files / 423 tests passed; production build passed. `git diff --check` and final scope verification are recorded at commit time.
+- No product, application, database, Supabase, migration, auth, UI, ingestion, sharing, production data, or manual production qualification behavior changed.
+
+---
+
 ## 2026-08-22 V1.1A Batch 3 Library Browsing and Mobile Selection
 
 - Reorganized the authenticated Library into a page-identity row, compact horizontally scrollable status navigation, and a search-dominant utility toolbar that stacks safely at narrow mobile widths.
