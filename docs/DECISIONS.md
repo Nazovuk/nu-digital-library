@@ -327,3 +327,13 @@
   4. Preserve existing canonical and owner values. Create only safely unresolved new books through the approved ingestion path; merge missing lifecycle/Rating values, normalized Categories, and deduplicated Notes/Quotes without deleting anything.
   5. Treat exported Genre and sharing values as informational. Never create arbitrary canonical Genres, enable sharing, or restore share tokens.
 - **Consequences**: Repeating the same backup is a truthful no-op, ambiguous books remain visible for manual follow-up, and a persistence failure rolls back the full confirmed batch. The import adds no CSV parser, background job, service-role browser path, or production qualification write.
+
+## ADR-032: Contextual Library Filters and Single-Composition Insights
+
+- **Status**: Decided & Implemented in V1.3A.1
+- **Context**: The Library toolbar needed more usable organization controls without consuming persistent page space, while Insights repeated the Library status navigation and duplicated the same status counts in a KPI row.
+- **Decision**:
+  1. Keep filter state in the existing URL contract and render the controls in a compact anchored popover on desktop/tablet, with a bottom-safe fixed dialog presentation on narrow screens. Preserve outside-click/Escape dismissal, focus restoration, active count indication, and the existing Category/Genre/Rating/Notes/Quotes semantics.
+  2. Present status composition once as an accessible donut/ring with a textual count/percentage legend. Remove repeated status navigation and duplicate Total/Read/Reading/Want to Read/To Buy cards; retain Average Rating and Rated Books as the only secondary KPI cards.
+  3. Keep Insights read-only and privacy-safe. No schema, migration, RLS, RPC, query, provider, AI, annotation-body, or production-data change is part of this refinement.
+- **Consequences**: The Library remains the navigation authority for status filtering, the filter controls are available on demand at small widths, and Insights communicates composition without presenting the same status data twice.

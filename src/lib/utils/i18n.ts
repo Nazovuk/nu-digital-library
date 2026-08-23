@@ -187,6 +187,7 @@ export interface Dictionary {
     toBuy: string;
     averageRating: string;
     ratedBooks: string;
+    ratedBooksSummary: string;
     statusDistribution: string;
     booksAddedOverTime: string;
     ratingDistribution: string;
@@ -199,6 +200,7 @@ export interface Dictionary {
     emptyDescription: string;
     addBook: string;
     booksCount: string;
+    privacyNote: string;
   };
   organization: {
     categoryLabel: string;
@@ -859,6 +861,7 @@ export const dictionaries: Record<Locale, Dictionary> = {
       toBuy: 'To Buy',
       averageRating: 'Average rating',
       ratedBooks: '{count} rated books',
+      ratedBooksSummary: '{rated} of {total} rated books',
       statusDistribution: 'Status distribution',
       booksAddedOverTime: 'Books added over time',
       ratingDistribution: 'Rating distribution',
@@ -871,6 +874,7 @@ export const dictionaries: Record<Locale, Dictionary> = {
       emptyDescription: 'Add a few books to see status, rating, growth, category and genre patterns.',
       addBook: 'Add your first book',
       booksCount: 'books',
+      privacyNote: 'Insights are based only on your library data. Private Notes and Quotes are not used, and no AI or provider analysis runs.',
     },
     organization: {
       categoryLabel: 'Category',
@@ -1529,6 +1533,7 @@ export const dictionaries: Record<Locale, Dictionary> = {
       toBuy: 'Satın Alınacak',
       averageRating: 'Ortalama puan',
       ratedBooks: '{count} puanlı kitap',
+      ratedBooksSummary: '{rated} / {total} puanlı kitap',
       statusDistribution: 'Durum dağılımı',
       booksAddedOverTime: 'Zamana göre eklenen kitaplar',
       ratingDistribution: 'Puan dağılımı',
@@ -1541,6 +1546,7 @@ export const dictionaries: Record<Locale, Dictionary> = {
       emptyDescription: 'Durum, puan, büyüme, kategori ve tür desenlerini görmek için birkaç kitap ekleyin.',
       addBook: 'İlk kitabınızı ekleyin',
       booksCount: 'kitap',
+      privacyNote: 'İstatistikler yalnızca kütüphane verilerinize dayanır. Özel Notlar ve Alıntılar kullanılmaz; AI veya sağlayıcı analizi çalıştırılmaz.',
     },
     organization: {
       categoryLabel: 'Kategori',

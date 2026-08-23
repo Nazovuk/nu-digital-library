@@ -3,7 +3,6 @@ import { ArrowLeft, BarChart3, BookOpen, Star } from 'lucide-react';
 import type React from 'react';
 import type { Dictionary, Locale } from '@/lib/utils/i18n';
 import type { LibraryInsights } from '@/lib/utils/library-insights';
-import { bookStatusToneClass } from '@/lib/ui/book-status';
 
 interface LibraryInsightsDashboardProps {
   insights: LibraryInsights;
@@ -11,11 +10,11 @@ interface LibraryInsightsDashboardProps {
   locale: Locale;
 }
 
-const STATUS_COLORS = {
-  read: 'bg-emerald-400',
-  reading: 'bg-sky-400',
-  want_to_read: 'bg-amber-400',
-  to_buy: 'bg-violet-400',
+const STATUS_STROKE_COLORS = {
+  read: '#34d399',
+  reading: '#38bdf8',
+  want_to_read: '#fbbf24',
+  to_buy: '#a78bfa',
 } as const;
 
 export function LibraryInsightsDashboard({ insights, dict, locale }: LibraryInsightsDashboardProps) {
@@ -31,6 +30,14 @@ export function LibraryInsightsDashboard({ insights, dict, locale }: LibraryInsi
   const maxRating = Math.max(1, ...insights.ratingDistribution.map((point) => point.count));
   const maxCategory = Math.max(1, ...insights.topCategories.map((item) => item.count));
   const maxGenre = Math.max(1, ...insights.topGenres.map((item) => item.count));
+  const ringRadius = 72;
+  const ringCircumference = 2 * Math.PI * ringRadius;
+  const ringSegments = insights.statusDistribution.reduce<Array<LibraryInsights['statusDistribution'][number] & { length: number; offset: number }>>((segments, item) => {
+    const length = insights.total > 0 ? (item.count / insights.total) * ringCircumference : 0;
+    const offset = segments.at(-1)?.offset ?? 0;
+    const previousLength = segments.at(-1)?.length ?? 0;
+    return [...segments, { ...item, length, offset: offset + previousLength }];
+  }, []);
 
   return (
     <div className="mx-auto w-full max-w-[1360px] space-y-6" data-testid="library-insights-dashboard">
@@ -52,20 +59,6 @@ export function LibraryInsightsDashboard({ insights, dict, locale }: LibraryInsi
         </Link>
       </header>
 
-      {hasBooks && (
-        <nav className="flex min-w-0 items-center gap-2 overflow-x-auto overscroll-x-contain py-1 scrollbar-none" aria-label={dict.library.title} data-testid="insights-status-nav">
-          <InsightNavLink href="/library" label={dict.library.filterAll} count={insights.total} />
-          <InsightNavLink href="/library?status=read" label={dict.library.filterRead} count={insights.statusCounts.read} tone="read" />
-          <InsightNavLink href="/library?status=reading" label={dict.library.filterReading} count={insights.statusCounts.reading} tone="reading" />
-          <InsightNavLink href="/library?status=want_to_read" label={dict.library.filterWantToRead} count={insights.statusCounts.want_to_read} tone="want_to_read" />
-          <InsightNavLink href="/library?status=to_buy" label={dict.library.filterToBuy} count={insights.statusCounts.to_buy} tone="to_buy" />
-          <Link href="/library/insights" aria-current="page" data-testid="insights-current-nav-link" className="inline-flex h-11 flex-shrink-0 items-center gap-1.5 whitespace-nowrap rounded-control border border-action bg-action/10 px-3 text-xs font-semibold text-action sm:px-4 sm:text-sm">
-            <BarChart3 className="h-4 w-4" aria-hidden="true" />
-            {dict.insights.title}
-          </Link>
-        </nav>
-      )}
-
       {!hasBooks ? (
         <section className="rounded-panel border border-line bg-surface p-8 text-center sm:p-12" data-testid="library-insights-empty-state" aria-labelledby="library-insights-empty-title">
           <BookOpen className="mx-auto h-10 w-10 text-action" aria-hidden="true" />
@@ -77,31 +70,42 @@ export function LibraryInsightsDashboard({ insights, dict, locale }: LibraryInsi
         </section>
       ) : (
         <>
-          <section className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6" aria-label={dict.insights.title} data-testid="insights-overview-cards">
-            <MetricCard label={dict.insights.totalBooks} value={numberFormatter.format(insights.total)} icon={<BookOpen className="h-4 w-4" aria-hidden="true" />} />
-            <MetricCard label={dict.insights.read} value={numberFormatter.format(insights.statusCounts.read)} />
-            <MetricCard label={dict.insights.reading} value={numberFormatter.format(insights.statusCounts.reading)} />
-            <MetricCard label={dict.insights.wantToRead} value={numberFormatter.format(insights.statusCounts.want_to_read)} />
-            <MetricCard label={dict.insights.toBuy} value={numberFormatter.format(insights.statusCounts.to_buy)} />
-            <MetricCard label={dict.insights.averageRating} value={insights.averageRating === null ? '—' : `${insights.averageRating.toFixed(1)} / 5`} detail={dict.insights.ratedBooks.replace('{count}', String(insights.ratedBooks))} icon={<Star className="h-4 w-4" aria-hidden="true" />} />
+          <section className="grid gap-5 rounded-panel border border-line bg-surface p-5 sm:p-6 lg:grid-cols-[minmax(15rem,0.8fr)_minmax(0,1.2fr)]" aria-labelledby="insights-status-overview-title" data-testid="insights-status-overview">
+            <div className="flex flex-col items-center justify-center gap-3">
+              <h2 id="insights-status-overview-title" className="sr-only">{dict.insights.statusDistribution}</h2>
+              <div className="relative h-56 w-56 max-w-full" data-testid="insights-status-donut">
+                <svg viewBox="0 0 200 200" className="h-full w-full -rotate-90" role="img" aria-labelledby="insights-donut-title insights-donut-description">
+                  <title id="insights-donut-title">{dict.insights.statusDistribution}</title>
+                  <desc id="insights-donut-description">{statusLabels.read}: {insights.statusCounts.read}; {statusLabels.reading}: {insights.statusCounts.reading}; {statusLabels.want_to_read}: {insights.statusCounts.want_to_read}; {statusLabels.to_buy}: {insights.statusCounts.to_buy}</desc>
+                  <circle cx="100" cy="100" r={ringRadius} fill="none" stroke="currentColor" strokeWidth="22" className="text-slate-800" />
+                  {ringSegments.map((segment) => segment.length > 0 && (
+                    <circle key={segment.status} cx="100" cy="100" r={ringRadius} fill="none" stroke={STATUS_STROKE_COLORS[segment.status]} strokeWidth="22" strokeDasharray={`${segment.length} ${ringCircumference - segment.length}`} strokeDashoffset={-segment.offset} />
+                  ))}
+                </svg>
+                <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
+                  <span className="text-4xl font-bold tracking-tight text-content">{numberFormatter.format(insights.total)}</span>
+                  <span className="text-xs font-semibold text-content-muted">{dict.insights.totalBooks}</span>
+                </div>
+              </div>
+            </div>
+            <div className="flex min-w-0 flex-col justify-center gap-4" data-testid="insights-status-legend" role="list" aria-label={dict.insights.statusDistribution}>
+              {insights.statusDistribution.map((item) => (
+                <div key={item.status} role="listitem" className="flex items-center gap-3">
+                  <span className="h-3 w-3 shrink-0 rounded-full" style={{ backgroundColor: STATUS_STROKE_COLORS[item.status] }} aria-hidden="true" />
+                  <span className="min-w-0 flex-1 truncate text-sm font-medium text-content">{statusLabels[item.status]}</span>
+                  <span className="shrink-0 text-sm text-content-muted">{item.count} · {item.percentage}%</span>
+                </div>
+              ))}
+            </div>
+          </section>
+
+          <section className="grid grid-cols-2 gap-3 sm:max-w-xl" aria-label={dict.insights.averageRating} data-testid="insights-rating-summary">
+            <MetricCard label={dict.insights.averageRating} value={insights.averageRating === null ? '—' : `${insights.averageRating.toFixed(1)} / 5`} icon={<Star className="h-4 w-4" aria-hidden="true" />} />
+            <MetricCard label={dict.insights.ratedBooks} value={dict.insights.ratedBooksSummary.replace('{rated}', String(insights.ratedBooks)).replace('{total}', String(insights.total))} />
           </section>
 
           <section className="grid gap-4 lg:grid-cols-2" data-testid="insights-charts">
-            <InsightPanel title={dict.insights.statusDistribution} testId="insights-status-distribution">
-              <div className="space-y-4" role="list" aria-label={dict.insights.statusDistribution}>
-                {insights.statusDistribution.map((item) => (
-                  <div key={item.status} role="listitem" className="space-y-1.5">
-                    <div className="flex items-center justify-between gap-3 text-sm">
-                      <span className="font-medium text-content">{statusLabels[item.status]}</span>
-                      <span className="text-content-muted">{item.count} · {item.percentage}%</span>
-                    </div>
-                    <div className="h-2 rounded-full bg-slate-800" aria-hidden="true"><div className={`h-2 rounded-full ${STATUS_COLORS[item.status]}`} style={{ width: `${item.percentage}%` }} /></div>
-                  </div>
-                ))}
-              </div>
-            </InsightPanel>
-
-            <InsightPanel title={dict.insights.booksAddedOverTime} testId="insights-growth">
+            <InsightPanel title={dict.insights.booksAddedOverTime} testId="insights-growth" className="lg:col-span-2">
               {insights.booksAddedOverTime.length > 0 ? (
                 <div className="flex min-h-44 items-end gap-2 overflow-x-auto pb-1" role="list" aria-label={dict.insights.booksAddedOverTime}>
                   {insights.booksAddedOverTime.map((point) => (
@@ -127,12 +131,15 @@ export function LibraryInsightsDashboard({ insights, dict, locale }: LibraryInsi
               {insights.topCategories.length === 0 ? <p className="text-sm text-content-muted">{dict.insights.noCategoriesYet}</p> : <div className="space-y-3" role="list">{insights.topCategories.map((item) => <RankBar key={item.name} label={item.name} count={item.count} max={maxCategory} role="listitem" />)}</div>}
             </InsightPanel>
 
-            <InsightPanel title={dict.insights.topGenres} testId="insights-top-genres" className="lg:col-span-2">
+            <InsightPanel title={dict.insights.topGenres} testId="insights-top-genres">
               {insights.topGenres.length === 0 ? <p className="text-sm text-content-muted">{dict.insights.noGenresYet}</p> : <div className="grid gap-3 sm:grid-cols-2" role="list">{insights.topGenres.map((item) => <RankBar key={item.name} label={item.name} count={item.count} max={maxGenre} role="listitem" />)}</div>}
             </InsightPanel>
           </section>
+
+          <p className="rounded-control border border-line/70 bg-surface/60 px-3 py-2 text-xs leading-relaxed text-content-muted" data-testid="insights-privacy-note">{dict.insights.privacyNote}</p>
         </>
       )}
+      {!hasBooks && <p className="rounded-control border border-line/70 bg-surface/60 px-3 py-2 text-xs leading-relaxed text-content-muted" data-testid="insights-privacy-note">{dict.insights.privacyNote}</p>}
     </div>
   );
 }
@@ -147,8 +154,4 @@ function InsightPanel({ title, children, testId, className = '' }: { title: stri
 
 function RankBar({ label, count, max, role }: { label: string; count: number; max: number; role?: 'listitem' }) {
   return <div role={role} className="space-y-1.5"><div className="flex items-center justify-between gap-3 text-sm"><span className="truncate text-content-secondary">{label}</span><span className="shrink-0 font-semibold text-content">{count}</span></div><div className="h-2 rounded-full bg-slate-800" aria-hidden="true"><div className="h-2 rounded-full bg-action" style={{ width: `${Math.max(count > 0 ? 8 : 0, (count / max) * 100)}%` }} /></div></div>;
-}
-
-function InsightNavLink({ href, label, count, tone }: { href: string; label: string; count: number; tone?: 'read' | 'reading' | 'want_to_read' | 'to_buy' }) {
-  return <Link href={href} className={`inline-flex h-11 flex-shrink-0 items-center whitespace-nowrap rounded-control border px-3 text-xs font-semibold sm:px-4 sm:text-sm ${tone ? bookStatusToneClass(tone) : 'border-action bg-action text-action-foreground'}`}><span>{label}</span><span className="ml-1.5 text-[10px] opacity-70">{count}</span></Link>;
 }

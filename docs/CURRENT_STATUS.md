@@ -332,6 +332,14 @@
 - Product Owner physical validation on deployed iPhone/PWA build.
 - Phase 5 — AI Summaries, Categorization & Recommendations.
 
+## 2026-08-23 V1.3A.1 Filter Popover + Insights Refinement
+
+- Refined owner Library filters into a compact anchored dialog on desktop/tablet and a narrow-screen fixed bottom-safe presentation. The trigger exposes `aria-expanded`, `aria-haspopup="dialog"`, active-filter count/emphasis, outside-click dismissal, Escape dismissal, focus restoration, and first-control focus without changing URL parameters or AND semantics.
+- Kept Search, Sort, Select, status navigation, chips, Manage Categories, card/grid, selection, sharing, lifecycle, and empty/no-results behavior unchanged. No database, migration, RLS, RPC, query, or provider change was made.
+- Reworked owner Insights into one dominant accessible status donut/ring with a textual count/percentage legend. Removed repeated status navigation and duplicate Total/Read/Reading/Want to Read/To Buy KPI cards; retained only Average Rating and Rated Books secondary cards, with wide growth and compact balanced rating/category/genre sections.
+- Added privacy-safe explanatory copy and EN/TR strings; Insights remains read-only and does not use Notes/Quotes or AI/provider analysis.
+- Focused V1.3A.1 component regression covers the anchored filter contract and Concept 1 dashboard presentation. Full local verification and release evidence are recorded at commit time.
+
 ## V1.3A — Library Surface + Insights (2026-08-23)
 
 - Optimized the owner `/library` surface without changing discovery, status, selection, sharing, or card behavior: the status row keeps all counts and adds a distinct `/library/insights` link; Search, Filters, Sort, and Select share one responsive toolbar; the grid keeps the existing card identity with denser responsive spacing.

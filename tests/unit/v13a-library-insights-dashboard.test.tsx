@@ -49,28 +49,26 @@ describe('V1.3A Library Insights dashboard', () => {
     expect(screen.getByTestId('insights-back-link').getAttribute('href')).toBe('/library');
   });
 
-  it('keeps the complete status row on Insights with Insights current', () => {
+  it('keeps Insights free of the repeated library status navigation', () => {
     render(<LibraryInsightsDashboard insights={insights} dict={dict} locale="en" />);
-    const nav = screen.getByTestId('insights-status-nav');
-    expect(within(nav).getByText(dict.library.filterAll)).toBeTruthy();
-    expect(within(nav).getByText(dict.library.filterRead)).toBeTruthy();
-    expect(within(nav).getByText(dict.library.filterReading)).toBeTruthy();
-    expect(within(nav).getByText(dict.library.filterWantToRead)).toBeTruthy();
-    expect(within(nav).getByText(dict.library.filterToBuy)).toBeTruthy();
-    expect(screen.getByTestId('insights-current-nav-link').getAttribute('aria-current')).toBe('page');
-    expect(screen.getByTestId('insights-current-nav-link').getAttribute('href')).toBe('/library/insights');
+    expect(screen.queryByTestId('insights-status-nav')).toBeNull();
+    expect(screen.queryByTestId('insights-current-nav-link')).toBeNull();
   });
 
-  it('renders all overview metric cards', () => {
+  it('renders one dominant status donut and only the two secondary rating cards', () => {
     render(<LibraryInsightsDashboard insights={insights} dict={dict} locale="en" />);
-    expect(screen.getByTestId('insights-overview-cards').querySelectorAll('[data-testid="insights-metric-card"]').length).toBe(6);
-    expect(screen.getByTestId('insights-overview-cards').textContent).toContain('10');
-    expect(screen.getByTestId('insights-overview-cards').textContent).toContain('4.3 / 5');
+    expect(screen.getByTestId('insights-status-donut')).toBeTruthy();
+    expect(screen.getByTestId('insights-status-donut').querySelector('title')?.textContent).toBe(dict.insights.statusDistribution);
+    expect(screen.getByTestId('insights-status-legend').textContent).toContain('40%');
+    const ratingSummary = screen.getByTestId('insights-rating-summary');
+    expect(ratingSummary.querySelectorAll('[data-testid="insights-metric-card"]').length).toBe(2);
+    expect(ratingSummary.textContent).toContain('4.3 / 5');
+    expect(screen.queryByTestId('insights-overview-cards')).toBeNull();
   });
 
-  it('renders status distribution with textual labels, counts and percentages', () => {
+  it('renders status legend with textual labels, counts and percentages beside the donut', () => {
     render(<LibraryInsightsDashboard insights={insights} dict={dict} locale="en" />);
-    const panel = screen.getByTestId('insights-status-distribution');
+    const panel = screen.getByTestId('insights-status-legend');
     expect(within(panel).getByText(dict.insights.read)).toBeTruthy();
     expect(panel.textContent).toContain('40%');
     expect(panel.textContent).toContain('4');
@@ -100,7 +98,7 @@ describe('V1.3A Library Insights dashboard', () => {
   it('renders the rating empty state without inventing a zero average', () => {
     render(<LibraryInsightsDashboard insights={{ ...insights, averageRating: null, ratedBooks: 0, ratingDistribution: emptyInsights.ratingDistribution }} dict={dict} locale="en" />);
     expect(screen.getByTestId('insights-rating-distribution').textContent).toContain(dict.insights.noRatingsYet);
-    expect(screen.getByTestId('insights-overview-cards').textContent).toContain('—');
+    expect(screen.getByTestId('insights-rating-summary').textContent).toContain('—');
   });
 
   it('renders category and genre empty states', () => {
@@ -113,8 +111,9 @@ describe('V1.3A Library Insights dashboard', () => {
     render(<LibraryInsightsDashboard insights={emptyInsights} dict={dict} locale="en" />);
     expect(screen.getByTestId('library-insights-empty-state')).toBeTruthy();
     expect(screen.queryByTestId('insights-status-nav')).toBeNull();
-    expect(screen.queryByTestId('insights-overview-cards')).toBeNull();
+    expect(screen.queryByTestId('insights-rating-summary')).toBeNull();
     expect(screen.queryByTestId('insights-charts')).toBeNull();
+    expect(screen.getByTestId('insights-privacy-note').textContent).toContain(dict.insights.privacyNote);
   });
 
   it('offers an add-book action from the empty dashboard', () => {
@@ -124,10 +123,10 @@ describe('V1.3A Library Insights dashboard', () => {
 
   it('keeps chart panels labelled for assistive technology', () => {
     render(<LibraryInsightsDashboard insights={insights} dict={dict} locale="en" />);
-    for (const id of ['insights-status-distribution', 'insights-growth', 'insights-rating-distribution', 'insights-top-categories', 'insights-top-genres']) {
+    for (const id of ['insights-status-overview', 'insights-growth', 'insights-rating-distribution', 'insights-top-categories', 'insights-top-genres']) {
       const panel = screen.getByTestId(id);
       expect(panel.getAttribute('aria-labelledby')).toBe(`${id}-title`);
-      expect(screen.getByRole('heading', { name: panel.querySelector('h2')?.textContent ?? '' })).toBeTruthy();
+      expect(panel.querySelector(`#${id}-title`)).toBeTruthy();
     }
   });
 });

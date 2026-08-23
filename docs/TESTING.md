@@ -108,3 +108,9 @@ NU Digital Library requires empirical runtime verification before any phase or f
 - Library surface tests call the real `LibraryClientView`, `StatusFilter`, `LibraryOrganizationFilters`, `SearchBar`, and `SortSelect` and prove status counts, a distinct Insights link without status URL mutation, compact responsive toolbar ordering, five-column desktop density, preserved card identity, and empty-state behavior.
 - Insights tests call the real aggregation and dashboard modules and prove all status counts/percentages, rated-only average, unrated and no-rating states, month/year `added_at` grouping, top owner Categories, canonical Genres, textual chart equivalents, EN rendering, and 320px-safe empty structure.
 - Query-boundary tests prove server-side owner authentication, bounded bulk reads, no share tokens, Notes/Quotes bodies, evidence/session metadata, service-role use, providers, or writes. No schema, migration, RPC, or production write is part of V1.3A.
+
+### 3.12 V1.3A.1 Filter Popover + Insights refinement regression
+
+- Filter component tests prove hidden-before-interaction behavior, dialog/disclosure ARIA, active count/emphasis, compact desktop anchoring, mobile fixed/bottom-safe classes, all five controls, URL preservation and discovery-only clearing, outside-click/Escape dismissal, focus restoration, keyboard order, and Manage Categories handoff.
+- Insights component tests prove the absence of repeated status navigation and duplicate status KPI cards, accessible donut title/description, count/percentage legend, two-card rating summary, wide growth panel, compact supporting panels, empty-state/privacy copy, and panel labels.
+- Existing V1.2A/V1.2C filter, Categories/Genres, Smart Discovery, and V1.3A Library-surface regressions remain in the focused gate. No database, migration, RLS, RPC, query, provider, or production-write test is introduced.
