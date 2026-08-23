@@ -1277,6 +1277,7 @@ export type Database = {
           updated_at: string
           user_id: string
           work_id: string
+          author_names: string[]
         }[]
       }
       get_public_shared_entry: {
@@ -1301,6 +1302,7 @@ export type Database = {
           updated_at: string
           user_id: string
           work_id: string
+          author_names: string[]
         }[]
       }
       get_canonical_isbn13: { Args: { p_isbn: string }; Returns: string }

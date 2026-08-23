@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const state = vi.hoisted(() => ({ client: null as unknown }));
 vi.mock('@/lib/supabase/server', () => ({ createServerClient: vi.fn(async () => state.client) }));
 
-import { getUserLibraryDiscovery } from '@/lib/queries/library';
+import { getPublicSharedBookDetail, getUserLibraryDiscovery } from '@/lib/queries/library';
 
 type QueryResult = { data: unknown; error: null | { code: string; message: string; details?: string; hint?: string } };
 
@@ -15,12 +15,14 @@ function queryBuilder(result: QueryResult) {
     eq: vi.fn(),
     in: vi.fn(),
     order: vi.fn(),
+    maybeSingle: vi.fn(),
     then: (resolve: (value: QueryResult) => unknown, reject: (reason: unknown) => unknown) => Promise.resolve(result).then(resolve, reject),
   };
   builder.select.mockReturnValue(builder);
   builder.eq.mockReturnValue(builder);
   builder.in.mockReturnValue(builder);
   builder.order.mockReturnValue(builder);
+  builder.maybeSingle.mockResolvedValue(result);
   return builder;
 }
 
@@ -95,5 +97,46 @@ describe('V1.2C real Library query boundary', () => {
       : originalFrom(table));
     state.client = fixture.client;
     await expect(getUserLibraryDiscovery('owner')).rejects.toThrow('Library author query failed (PGRST201)');
+  });
+
+  it('hydrates public Book authors from the fixed-shape RPC without an anonymous work_authors query', async () => {
+    const workId = '22222222-2222-4222-8222-222222222222';
+    const row = {
+      id: '11111111-1111-4111-8111-111111111111', user_id: 'owner-id', work_id: workId,
+      status: 'read', started_at: null, read_at: null, added_at: '2026-08-23T10:00:00Z', updated_at: '2026-08-23T10:00:00Z',
+      share_token: '33333333-3333-4333-8333-333333333333', is_shared: true, book_id: '44444444-4444-4444-8444-444444444444',
+      title: 'Thinking, Fast and Slow', subtitle: null, description: null, cover_url: null, publication_year: 2011,
+      language: 'en', publisher: 'Farrar, Straus and Giroux', primary_isbn: '9780374533557',
+      author_names: ['Daniel Kahneman', 'Amos Tversky'],
+    };
+    const publicWorkGenres = queryBuilder({ data: [], error: null });
+    const profile = queryBuilder({ data: { id: 'owner-id', username: 'owner', public_slug: 'owner', full_name: 'Owner', avatar_url: null, is_public: false }, error: null });
+    const client = {
+      rpc: vi.fn().mockReturnValue({ maybeSingle: vi.fn().mockResolvedValue({ data: row, error: null }) }),
+      from: vi.fn((table: string) => table === 'profiles' ? profile : publicWorkGenres),
+    };
+    state.client = client;
+
+    const result = await getPublicSharedBookDetail(row.share_token);
+
+    expect(result?.entry.authors).toEqual([
+      { id: `public-author-${workId}-0`, name: 'Daniel Kahneman' },
+      { id: `public-author-${workId}-1`, name: 'Amos Tversky' },
+    ]);
+    expect(client.rpc).toHaveBeenCalledWith('get_public_shared_entry', { p_token: row.share_token });
+    expect(client.from).not.toHaveBeenCalledWith('work_authors');
+    expect(result?.entry).not.toHaveProperty('rating');
+    expect(result?.entry).not.toHaveProperty('notes');
+    expect(result?.entry).not.toHaveProperty('quotes');
+  });
+
+  it('keeps a genuine public RPC failure visible instead of returning an empty Book', async () => {
+    const client = {
+      rpc: vi.fn().mockReturnValue({ maybeSingle: vi.fn().mockResolvedValue({ data: null, error: { code: 'PGRST204' } }) }),
+      from: vi.fn(),
+    };
+    state.client = client;
+    await expect(getPublicSharedBookDetail('33333333-3333-4333-8333-333333333333')).rejects.toThrow('Public book query failed (PGRST204)');
+    expect(client.from).not.toHaveBeenCalled();
   });
 });

@@ -146,6 +146,7 @@ interface PublicSafeEntryRow {
   language: string | null;
   publisher: string | null;
   primary_isbn: string | null;
+  author_names: string[] | null;
 }
 
 interface RawCategoryLinkRow {
@@ -667,18 +668,13 @@ async function hydratePublicSafeEntries(
 ): Promise<LibraryEntryWithBook[]> {
   if (rows.length === 0) return [];
   const workIds = [...new Set(rows.map((row) => row.work_id))];
-  const { data: workAuthors, error: authorError } = await supabase
-    .from('work_authors')
-    .select('work_id, author_order, author:authors!inner(id, name)')
-    .in('work_id', workIds)
-    .order('author_order', { ascending: true });
-  if (authorError) throw new Error(`Public author query failed (${authorError.code || 'unknown'})`);
-
   const authorMap = new Map<string, { id: string; name: string }[]>();
-  for (const row of (workAuthors || []) as unknown as RawWorkAuthorRow[]) {
-    const current = authorMap.get(row.work_id) || [];
-    current.push(row.author);
-    authorMap.set(row.work_id, current);
+  for (const row of rows) {
+    const names = row.author_names || [];
+    authorMap.set(row.work_id, names.map((name, index) => ({
+      id: `public-author-${row.work_id}-${index}`,
+      name,
+    })));
   }
 
   const { genreMap } = await loadEntryOrganization(supabase, [], workIds, false);

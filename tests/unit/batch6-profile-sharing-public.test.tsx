@@ -170,6 +170,19 @@ describe('V1.1A Batch 6 profile, sharing, and public surfaces', () => {
     expect(screen.queryByText(/Remove from Library|Reading Status|Find Missing Metadata|Edit/)).not.toBeInTheDocument();
   });
 
+  it('12a. renders multiple canonical authors in the supplied Work order', () => {
+    render(<PublicBookClient entry={{ ...entry, authors: [
+      { id: 'author-1', name: 'Daniel Kahneman' },
+      { id: 'author-2', name: 'Amos Tversky' },
+    ] }} owner={owner} dict={dict} />);
+    expect(screen.getByTestId('public-book-author')).toHaveTextContent('Daniel Kahneman, Amos Tversky');
+  });
+
+  it('12b. uses the unknown-author fallback only when the canonical Work has no authors', () => {
+    render(<PublicBookClient entry={{ ...entry, authors: [] }} owner={owner} dict={dict} />);
+    expect(screen.getByTestId('public-book-author')).toHaveTextContent(dict.share.unknownAuthor);
+  });
+
   it('13. omits the public description section when no real description exists', () => {
     render(<PublicBookClient entry={{ ...entry, book: { ...entry.book, description: null } }} owner={owner} dict={dict} />);
     expect(screen.queryByTestId('public-book-description')).not.toBeInTheDocument();
