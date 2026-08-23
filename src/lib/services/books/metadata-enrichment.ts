@@ -5,6 +5,7 @@ import { lookupByIsbnOpenLibrary, searchOpenLibrary } from './open-library';
 import { normalizeTurkishText, sanitizeDescription } from './normalization';
 import { normalizeCoverUrl } from './ssrf-guard';
 import { isValidLibraryCoverUrl } from '../bookshelf/cover-gate';
+import { isWeakMetadataDescription } from './metadata-quality';
 import type {
   BookCandidate,
   BookCandidateConfidence,
@@ -260,8 +261,7 @@ export function buildMetadataEnrichmentPlan(
 
   acceptString('subtitle', context.subtitle, workCandidates, (candidate) => candidate.subtitle);
 
-  const currentDescription = sanitizeDescription(context.description);
-  if (!currentDescription) {
+  if (isWeakMetadataDescription(context.description)) {
     const candidate = workCandidates.find((item) => Boolean(sanitizeDescription(item.description)));
     const description = candidate ? sanitizeDescription(candidate.description) : null;
     if (candidate && description) {

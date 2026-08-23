@@ -358,3 +358,14 @@
   2. Add a compact static Profile Settings card after Library Sharing and before Your Data, linking to `/library/health`.
   3. Keep the route Library-owned and leave Health detection, preferred-edition behavior, privacy, queries, schema, RLS, RPCs, and migrations unchanged.
 - **Consequences**: Routine Library browsing is simpler while the occasional maintenance capability remains discoverable in the settings hierarchy. Profile rendering performs no Health query.
+
+## ADR-035: Connect Health Findings to Existing Metadata Enrichment
+
+- **Status**: Decided & Implemented in V1.3C
+- **Context**: Health identified metadata gaps, but a second repair engine would risk identity drift, duplicate provider calls, and unclear writes.
+- **Decision**:
+  1. Compute exact canonical metadata findings from current Health data and expose only owner-facing field labels.
+  2. Link each metadata finding to the existing Book Detail disclosure with `?focus=metadata`; the link never invokes enrichment.
+  3. Keep V1.2D as the sole explicit enrichment path. ISBN and missing Author remain identity review, while only the existing safe fields and atomic committed result (`changedFields`, `genresAdded`) are shown.
+  4. Recompute Health after a successful explicit update; do not persist resolved flags or add a migration/RPC/provider/background surface.
+- **Consequences**: Health and enrichment share one truthful handoff while canonical identity, personal data, and explicit-action boundaries remain unchanged.

@@ -127,3 +127,10 @@ NU Digital Library requires empirical runtime verification before any phase or f
 - Library surface tests prove Health is absent while Insights, Share Library, status controls, toolbar, Add Book, and grid identity remain present.
 - Profile tests prove the Health section, owner-facing description, `/library/health` link, mobile-safe full-width action, and absence of embedded findings/dashboard or Health query.
 - Existing Health route/dashboard, preferred-edition, Profile export/import, V1.3A/A.1, and prior milestone regressions remain in the focused gate. No database/query/RPC/migration change is introduced.
+
+### 3.15 V1.3C Metadata Quality & Library Completion regression
+
+- Analyzer tests prove exact Cover, Subtitle, Description, Publisher, Publication year, Language, ISBN, Genre, and Author findings, weak-description detection, partial-data recomputation, and ISBN/Author exclusion from enrichable fields.
+- Dashboard tests prove localized exact issue labels, `ISBN missing`, the recoverability hint, safe `?focus=metadata` handoff, and no technical/provider terminology.
+- Book Detail tests prove the focus link opens the disclosure without invoking enrichment, explicit duplicate-submit protection, exact committed changed fields including Genre count, and distinct no-improvement/unavailable/error states.
+- Query/action boundary tests retain owner authentication, bounded bulk reads, no personal/private fields, no new RPC or migration, and Health revalidation only after successful canonical enrichment.

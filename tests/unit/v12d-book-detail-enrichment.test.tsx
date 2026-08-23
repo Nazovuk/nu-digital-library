@@ -51,10 +51,10 @@ const entry: LibraryEntryWithBook = {
   editions: [],
 };
 
-function renderControl(locale: 'en' | 'tr' = 'en') {
+function renderControl(locale: 'en' | 'tr' = 'en', focusMetadata = false) {
   const dict = getDictionary(locale);
-  render(<BookDetailClient entry={entry} dict={dict} />);
-  fireEvent.click(screen.getByTestId('metadata-disclosure-trigger'));
+  render(<BookDetailClient entry={entry} dict={dict} focusMetadata={focusMetadata} />);
+  if (!focusMetadata) fireEvent.click(screen.getByTestId('metadata-disclosure-trigger'));
   return { dict, button: screen.getByTestId('find-metadata-button') };
 }
 
@@ -96,9 +96,16 @@ describe('V1.2D Book Detail metadata enrichment UX', () => {
     const status = await screen.findByRole('status');
     expect(status.textContent).toContain('Description');
     expect(status.textContent).toContain('Publisher');
-    expect(status.textContent).toContain('2 genre(s)');
+    expect(status.textContent).toContain('Genre (2)');
     expect(status.textContent).not.toMatch(/google|open library|rpc|confidence/i);
     expect(mocks.refresh).toHaveBeenCalledTimes(1);
+  });
+
+  it('opens metadata review focus without invoking enrichment', () => {
+    const { button } = renderControl('en', true);
+    expect(screen.getByTestId('metadata-disclosure-panel')).toBeTruthy();
+    expect(button).toBeTruthy();
+    expect(mocks.enrich).not.toHaveBeenCalled();
   });
 
   it('distinguishes no-improvement and provider-unavailable states in EN/TR', async () => {

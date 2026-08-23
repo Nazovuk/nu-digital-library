@@ -4,11 +4,11 @@ import { describe, expect, it } from 'vitest';
 import { analyzeLibraryHealth, type HealthEntry } from '@/lib/utils/library-health';
 
 const edition = (id: string, overrides: Partial<NonNullable<HealthEntry['preferredEdition']>> = {}) => ({
-  id, title: 'The Dispossessed', subtitle: null, cover_url: 'https://covers.example.test/dispossessed.jpg', publication_year: 1974, language: 'en', publisher: 'Ace', primary_isbn: '9780306406157', ...overrides,
+  id, title: 'The Dispossessed', subtitle: 'An Ambiguous Utopia', description: 'A genuine description of this book with enough detail to be useful to a reader.', cover_url: 'https://covers.example.test/dispossessed.jpg', publication_year: 1974, language: 'en', publisher: 'Ace', primary_isbn: '9780306406157', ...overrides,
 });
 
 const entry = (id: string, workId: string, overrides: Partial<HealthEntry> = {}): HealthEntry => ({
-  entryId: id, workId, title: 'The Dispossessed', authors: ['Ursula K. Le Guin'], preferredEditionId: `edition-${id}`, preferredEdition: edition(`edition-${id}`), editions: [], ...overrides,
+  entryId: id, workId, title: 'The Dispossessed', authors: ['Ursula K. Le Guin'], preferredEditionId: `edition-${id}`, preferredEdition: edition(`edition-${id}`), editions: [], hasGenre: true, ...overrides,
 });
 
 describe('V1.3B deterministic Library Health analysis', () => {
@@ -46,10 +46,22 @@ describe('V1.3B deterministic Library Health analysis', () => {
   });
 
   it('reports missing and invalid high-value metadata as one restrained finding', () => {
-    const result = analyzeLibraryHealth([entry('one', 'work-one', { authors: [], preferredEdition: edition('edition-one', { cover_url: 'data:image/png;base64,broken', primary_isbn: null, publisher: null, publication_year: null }) })]);
+    const result = analyzeLibraryHealth([entry('one', 'work-one', { authors: [], hasGenre: false, preferredEdition: edition('edition-one', { subtitle: null, description: null, cover_url: 'data:image/png;base64,broken', primary_isbn: null, publisher: null, publication_year: null, language: null }) })]);
     expect(result).toHaveLength(1);
     expect(result[0].kind).toBe('metadata');
-    expect(result[0].metadataIssues).toEqual(['cover', 'author', 'isbn', 'publisher', 'year']);
+    expect(result[0].metadataIssues).toEqual(['cover', 'subtitle', 'description', 'publisher', 'year', 'language', 'isbn', 'genre', 'author']);
+    expect(result[0].metadataEnrichableIssues).toEqual(['cover', 'subtitle', 'description', 'publisher', 'year', 'language', 'genre']);
+  });
+
+  it('keeps ISBN and author review separate from enrichment', () => {
+    const finding = analyzeLibraryHealth([entry('one', 'work-one', {
+      authors: [],
+      preferredEdition: edition('edition-one', { primary_isbn: null, publisher: null }),
+    })])[0];
+    expect(finding.metadataIssues).toContain('isbn');
+    expect(finding.metadataIssues).toContain('author');
+    expect(finding.metadataEnrichableIssues).not.toContain('isbn');
+    expect(finding.metadataEnrichableIssues).not.toContain('author');
   });
 
   it('never requires providers or AI because the analyzer is pure', () => {

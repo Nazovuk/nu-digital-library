@@ -40,6 +40,7 @@ interface BookDetailClientProps {
   ownerDisplayName?: string;
   allCategories?: LibraryCategoryWithCount[];
   personalLayer?: PersonalBookLayer;
+  focusMetadata?: boolean;
 }
 
 interface LifecyclePanelProps {
@@ -197,6 +198,7 @@ export function BookDetailClient({
   ownerDisplayName,
   allCategories = [],
   personalLayer = { rating: null, notes: [], quotes: [] },
+  focusMetadata = false,
 }: BookDetailClientProps) {
   const router = useRouter();
   const isTurkish = dict.library.title === 'Kütüphanem';
@@ -366,9 +368,7 @@ export function BookDetailClient({
         };
         const changes = result.changedFields.map((field) => labels[field]);
         if (result.genresAdded > 0) {
-          changes.push(
-            dict.bookDetail.genreCountLabel.replace('{count}', String(result.genresAdded))
-          );
+          changes.push(`${dict.bookDetail.genreLabel} (${result.genresAdded})`);
         }
         setMessage({
           type: 'success',
@@ -487,6 +487,7 @@ export function BookDetailClient({
             onEnrich={handleEnrichMetadata}
             onSetPreferredEdition={handleSetPreferredEdition}
             updatingPreferredEdition={updatingPreferredEdition}
+            focusMetadata={focusMetadata}
           />
 
           <PersonalAnnotationsSection entryId={entry.id} initialLayer={personalLayer} dict={dict} />

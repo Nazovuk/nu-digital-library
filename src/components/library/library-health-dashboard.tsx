@@ -87,7 +87,18 @@ function HealthFindingCard({ finding, dict }: { finding: LibraryHealthFinding; d
   const title = finding.kind === 'exact_duplicate' ? dict.health.exactDuplicate : finding.kind === 'possible_duplicate' ? dict.health.possibleDuplicate : finding.kind === 'multiple_editions' ? dict.health.multipleEditions : dict.health.metadataNeedsReview;
   const description = finding.kind === 'exact_duplicate' ? dict.health.exactDuplicateDescription : finding.kind === 'possible_duplicate' ? dict.health.possibleDuplicateDescription : finding.kind === 'multiple_editions' ? dict.health.multipleEditionsDescription : dict.health.metadataNeedsReviewDescription;
   const actionLabel = finding.action === 'view_editions' ? dict.health.viewEditions : finding.kind === 'metadata' ? dict.health.reviewBook : dict.health.review;
-  const href = `/library/${finding.entryIds[0]}`;
+  const href = `/library/${finding.entryIds[0]}${finding.kind === 'metadata' ? '?focus=metadata' : ''}`;
+  const issueLabels = {
+    cover: dict.health.coverIssue,
+    subtitle: dict.health.subtitleIssue,
+    description: dict.health.descriptionIssue,
+    publisher: dict.health.publisherIssue,
+    year: dict.health.yearIssue,
+    language: dict.health.languageIssue,
+    isbn: dict.health.isbnIssue,
+    genre: dict.health.genreIssue,
+    author: dict.health.authorIssue,
+  } as const;
   return <article className="min-w-0 rounded-panel border border-line bg-surface p-5" data-testid={`health-finding-${finding.kind}`}>
     <div className="flex min-w-0 items-start justify-between gap-3">
       <div className="min-w-0"><p className="text-xs font-semibold uppercase tracking-wide text-content-muted">{finding.severity === 'review' ? dict.health.review : dict.health.differentEditions}</p><h2 className="mt-1 break-words text-lg font-semibold text-content">{title}</h2></div>
@@ -95,7 +106,7 @@ function HealthFindingCard({ finding, dict }: { finding: LibraryHealthFinding; d
     </div>
     <p className="mt-3 text-sm leading-relaxed text-content-secondary">{description}</p>
     {finding.entryTitles && finding.entryTitles.length > 0 && <ul className="mt-3 space-y-1 text-sm text-content" aria-label={dict.health.title}>{finding.entryTitles.map((entryTitle, index) => <li key={`${entryTitle}-${index}`} className="break-words">{entryTitle}</li>)}</ul>}
-    {finding.metadataIssues && finding.metadataIssues.length > 0 && <p className="mt-3 text-xs text-content-muted">{finding.metadataIssues.map((issue) => ({ cover: dict.health.coverIssue, author: dict.health.authorIssue, isbn: dict.health.isbnIssue, publisher: dict.health.publisherIssue, year: dict.health.yearIssue }[issue] || issue)).join(' · ')}</p>}
+    {finding.metadataIssues && finding.metadataIssues.length > 0 && <div className="mt-3 space-y-1 text-xs text-content-muted"><p>{finding.metadataIssues.map((issue) => issueLabels[issue]).join(' · ')}</p>{finding.metadataEnrichableIssues && finding.metadataEnrichableIssues.length > 0 && <p>{dict.health.someFieldsRecoverable}</p>}</div>}
     <Link href={href} className="mt-5 inline-flex min-h-11 items-center gap-2 rounded-control border border-line px-3 text-sm font-semibold text-content-secondary hover:border-action hover:text-action" data-testid="health-finding-action">{actionLabel}<ChevronRight className="h-4 w-4" aria-hidden="true" /></Link>
   </article>;
 }

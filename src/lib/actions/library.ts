@@ -921,6 +921,7 @@ export async function enrichBookMetadataAction(
     genresAdded,
   });
   revalidatePath('/library');
+  revalidatePath('/library/health');
   revalidatePath(`/library/${entryId}`);
   return { success: true, status: 'updated', changedFields, genresAdded };
 }

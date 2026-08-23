@@ -235,10 +235,15 @@ export interface Dictionary {
     viewEditions: string;
     reviewBook: string;
     coverIssue: string;
+    subtitleIssue: string;
+    descriptionIssue: string;
     authorIssue: string;
     isbnIssue: string;
     publisherIssue: string;
     yearIssue: string;
+    languageIssue: string;
+    genreIssue: string;
+    someFieldsRecoverable: string;
     noAutomaticCleanup: string;
     ownerOnlyNote: string;
     noHealthFindings: string;
@@ -357,6 +362,7 @@ export interface Dictionary {
     enrichNoImprovements: string;
     enrichUnavailable: string;
     genreCountLabel: string;
+    genreLabel: string;
     preferredEditionLabel: string;
     setPreferredEdition: string;
     preferredEditionUpdated: string;
@@ -953,11 +959,16 @@ export const dictionaries: Record<Locale, Dictionary> = {
       review: 'Review',
       viewEditions: 'View editions',
       reviewBook: 'Review book',
-      coverIssue: 'cover',
-      authorIssue: 'author',
-      isbnIssue: 'ISBN',
-      publisherIssue: 'publisher',
-      yearIssue: 'publication year',
+      coverIssue: 'Cover missing or weak',
+      subtitleIssue: 'Subtitle missing',
+      descriptionIssue: 'Description missing or weak',
+      authorIssue: 'Author missing',
+      isbnIssue: 'ISBN missing',
+      publisherIssue: 'Publisher missing',
+      yearIssue: 'Publication year missing',
+      languageIssue: 'Language missing',
+      genreIssue: 'Genre missing',
+      someFieldsRecoverable: 'Some fields may be recoverable with Improve Metadata.',
       noAutomaticCleanup: 'Nothing is changed automatically. Review each item before taking action.',
       ownerOnlyNote: 'This review is private to your library.',
       noHealthFindings: 'No findings match this view.',
@@ -1076,6 +1087,7 @@ export const dictionaries: Record<Locale, Dictionary> = {
       enrichNoImprovements: 'No reliable metadata improvements were found.',
       enrichUnavailable: 'Metadata services are temporarily unavailable. Please try again later.',
       genreCountLabel: '{count} genre(s)',
+      genreLabel: 'Genre',
       preferredEditionLabel: 'Preferred edition',
       setPreferredEdition: 'Set as preferred edition',
       preferredEditionUpdated: 'Preferred edition updated.',
@@ -1670,11 +1682,16 @@ export const dictionaries: Record<Locale, Dictionary> = {
       review: 'İncele',
       viewEditions: 'Baskıları gör',
       reviewBook: 'Kitabı incele',
-      coverIssue: 'kapak',
-      authorIssue: 'yazar',
-      isbnIssue: 'ISBN',
-      publisherIssue: 'yayınevi',
-      yearIssue: 'yayın yılı',
+      coverIssue: 'Kapak eksik veya zayıf',
+      subtitleIssue: 'Alt başlık eksik',
+      descriptionIssue: 'Açıklama eksik veya zayıf',
+      authorIssue: 'Yazar eksik',
+      isbnIssue: 'ISBN eksik',
+      publisherIssue: 'Yayınevi eksik',
+      yearIssue: 'Yayın yılı eksik',
+      languageIssue: 'Dil eksik',
+      genreIssue: 'Tür eksik',
+      someFieldsRecoverable: 'Bazı alanlar Bilgileri İyileştir ile bulunabilir.',
       noAutomaticCleanup: 'Hiçbir şey otomatik olarak değiştirilmez. Her öğeyi inceleyip sonra karar verin.',
       ownerOnlyNote: 'Bu inceleme yalnızca sizin kütüphanenize özeldir.',
       noHealthFindings: 'Bu görünümle eşleşen bulgu yok.',
@@ -1793,6 +1810,7 @@ export const dictionaries: Record<Locale, Dictionary> = {
       enrichNoImprovements: 'Güvenilir bir bilgi iyileştirmesi bulunamadı.',
       enrichUnavailable: 'Bilgi hizmetlerine şu anda ulaşılamıyor. Lütfen daha sonra tekrar deneyin.',
       genreCountLabel: '{count} tür',
+      genreLabel: 'Tür',
       preferredEditionLabel: 'Tercih edilen baskı',
       setPreferredEdition: 'Tercih edilen baskı yap',
       preferredEditionUpdated: 'Tercih edilen baskı güncellendi.',

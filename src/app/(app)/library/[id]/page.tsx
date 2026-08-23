@@ -11,10 +11,14 @@ interface PageProps {
   params: Promise<{
     id: string;
   }>;
+  searchParams?: Promise<{
+    focus?: string;
+  }>;
 }
 
-export default async function BookDetailPage({ params }: PageProps) {
+export default async function BookDetailPage({ params, searchParams }: PageProps) {
   const { id } = await params;
+  const resolvedSearchParams = searchParams ? await searchParams : {};
 
   const supabase = await createServerClient();
   const {
@@ -61,6 +65,7 @@ export default async function BookDetailPage({ params }: PageProps) {
         ownerDisplayName={ownerDisplayName}
         allCategories={categories}
         personalLayer={personalLayer}
+        focusMetadata={resolvedSearchParams.focus === 'metadata'}
       />
     </AppPageContainer>
   );

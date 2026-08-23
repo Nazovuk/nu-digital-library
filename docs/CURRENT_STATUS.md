@@ -360,3 +360,10 @@
 - Removed the maintenance-oriented Library Health action from the primary `/library` browsing surface while retaining Insights, Share Library, status navigation, and all toolbar/grid behavior.
 - Added a compact static Library Health entry card to Profile Settings between Library Sharing and Your Data. It links to `/library/health` and does not embed or query the Health dashboard.
 - Library Health remains a Library-domain route; only its discoverability entry point moved to Settings. No Health logic, query, database, RLS, RPC, or migration changed.
+
+## V1.3C — Metadata Quality & Library Completion (2026-08-23)
+
+- Connected deterministic Library Health metadata findings to the existing V1.2D explicit Improve Metadata action. Health now names exact missing/weak fields across Cover, Subtitle, Description, Publisher, Publication year, Language, ISBN, Genre, and Author where applicable.
+- Metadata findings hand off through one owner-safe `Review book` link with `?focus=metadata`; Book Detail opens the disclosure only. It never auto-runs enrichment, bulk-reviews, or writes from Health.
+- ISBN and missing Author remain identity-review findings and are not promised as repairable. Enrichable fields are limited to the existing V1.2D contract; committed `changedFields` and `genresAdded` remain the only result shown to the owner.
+- No new enrichment engine, provider, background job, AI review, database migration, RPC change, or persistent Health state was added. Health recomputes from current canonical data after an explicit metadata update.

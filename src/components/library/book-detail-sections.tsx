@@ -136,6 +136,7 @@ interface MetadataDisclosureProps {
   onEnrich: () => void;
   onSetPreferredEdition: (editionId: string) => void;
   updatingPreferredEdition: boolean;
+  focusMetadata?: boolean;
 }
 
 export function MetadataDisclosure({
@@ -150,8 +151,9 @@ export function MetadataDisclosure({
   onEnrich,
   onSetPreferredEdition,
   updatingPreferredEdition,
+  focusMetadata = false,
 }: MetadataDisclosureProps) {
-  const [expanded, setExpanded] = React.useState(false);
+  const [expanded, setExpanded] = React.useState(focusMetadata);
   const panelId = React.useId();
 
   return (

@@ -1,14 +1,17 @@
 import { normalizeIsbn } from '@/lib/services/books/isbn';
 import { normalizeAuthorName, normalizeTitleText } from '@/lib/services/catalog/normalization';
 import { isValidLibraryCoverUrl } from '@/lib/services/bookshelf/cover-gate';
+import { isWeakMetadataDescription } from '@/lib/services/books/metadata-quality';
 
 export type LibraryHealthKind = 'exact_duplicate' | 'possible_duplicate' | 'multiple_editions' | 'metadata';
 export type LibraryHealthSeverity = 'review' | 'info';
+export type HealthMetadataIssue = 'cover' | 'subtitle' | 'description' | 'publisher' | 'year' | 'language' | 'isbn' | 'genre' | 'author';
 
 export type HealthEdition = {
   id: string;
   title: string;
   subtitle: string | null;
+  description?: string | null;
   cover_url: string | null;
   publication_year: number | null;
   language: string | null;
@@ -24,6 +27,7 @@ export type HealthEntry = {
   preferredEditionId: string | null;
   preferredEdition: HealthEdition | null;
   editions: HealthEdition[];
+  hasGenre?: boolean;
 };
 
 export type LibraryHealthFinding = {
@@ -35,7 +39,8 @@ export type LibraryHealthFinding = {
   description: string;
   action: 'review' | 'view_editions';
   entryTitles?: string[];
-  metadataIssues?: string[];
+  metadataIssues?: HealthMetadataIssue[];
+  metadataEnrichableIssues?: Exclude<HealthMetadataIssue, 'isbn' | 'author'>[];
 };
 
 function canonicalIsbn(value: string | null | undefined): string | null {
@@ -54,14 +59,18 @@ function uniqueEditions(editions: HealthEdition[]): HealthEdition[] {
   });
 }
 
-function metadataIssues(entry: HealthEntry): string[] {
+function metadataIssues(entry: HealthEntry): HealthMetadataIssue[] {
   const edition = entry.preferredEdition;
-  const issues: string[] = [];
+  const issues: HealthMetadataIssue[] = [];
   if (!edition || !edition.cover_url || !isValidLibraryCoverUrl(edition.cover_url)) issues.push('cover');
-  if (entry.authors.length === 0) issues.push('author');
-  if (!edition || !canonicalIsbn(edition.primary_isbn)) issues.push('isbn');
+  if (edition && !edition.subtitle?.trim()) issues.push('subtitle');
+  if (edition && edition.description !== undefined && isWeakMetadataDescription(edition.description)) issues.push('description');
   if (!edition?.publisher) issues.push('publisher');
   if (!edition?.publication_year) issues.push('year');
+  if (edition && !edition.language?.trim()) issues.push('language');
+  if (!edition || !canonicalIsbn(edition.primary_isbn)) issues.push('isbn');
+  if (entry.hasGenre === false) issues.push('genre');
+  if (entry.authors.length === 0) issues.push('author');
   return issues;
 }
 
@@ -146,6 +155,7 @@ export function analyzeLibraryHealth(entries: HealthEntry[]): LibraryHealthFindi
 
     const issues = metadataIssues(entry);
     if (issues.length > 0) {
+      const metadataEnrichableIssues = issues.filter((issue): issue is Exclude<HealthMetadataIssue, 'isbn' | 'author'> => issue !== 'isbn' && issue !== 'author');
       findings.push({
         id: `metadata-${entry.entryId}`,
         kind: 'metadata',
@@ -156,6 +166,7 @@ export function analyzeLibraryHealth(entries: HealthEntry[]): LibraryHealthFindi
         action: 'review',
         entryTitles: [entry.title],
         metadataIssues: issues,
+        metadataEnrichableIssues,
       });
     }
   }

@@ -143,3 +143,10 @@ Optional supporting attribution: *by Nazov Ventures* (kept subtle and secondary 
 - Google Books, Open Library, and optional configured ISBNdb are the only evidence providers. Physical ISBN, Work, preferred edition, confirmed identity, user/valid covers, Categories, personal annotations, lifecycle, and sharing are never overwritten by this path.
 - Descriptions are accepted only as genuine provider text. Genre classification uses deterministic controlled mappings from provider subjects; no LLM, embeddings, generated summary, scraping, or arbitrary taxonomy insertion participates.
 - Canonical metadata and Genres may flow to existing approved public book surfaces. Enrichment evidence, Rating, Categories, Notes, Quotes, and private lifecycle data remain private.
+
+### V1.3C metadata quality and completion
+
+- Health is a read-only quality report. Each metadata finding lists exact missing or weak canonical fields; it does not inspect or expose personal Categories, Rating, Notes, Quotes, sharing, provider evidence, or session data.
+- The only repair handoff is `Review book` to the existing Book Detail metadata disclosure. `?focus=metadata` may open that disclosure, but enrichment remains an explicit owner click with duplicate-submit protection and field-level committed results.
+- Cover, Subtitle, Description, Publisher, Publication year, Language, and controlled canonical Genre may be recoverable through V1.2D. Missing ISBN and Author are identity-review findings and are never presented as guaranteed repair operations.
+- No bulk/background/AI cleanup, scheduled job, second enrichment engine, silent replacement, migration, or new persistence surface is part of this milestone.
