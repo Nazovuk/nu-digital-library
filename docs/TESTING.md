@@ -54,3 +54,7 @@ Provider tests use controlled outcomes and do not treat live upstream availabili
 ## 7. Production Safety
 
 Production qualification remains read-only. It must not create books/Categories, change status, enrich metadata, import/export owner data, alter sharing, delete records or run cleanup. Mutation-sensitive tests remain opt-in and separately authorized.
+
+## 8. V1.3.2 Production Record
+
+Founder completed the real shared-Book verification after deployment: `Thinking, Fast and Slow` renders `Daniel Kahneman`. This is recorded as `PASS — Founder production verification`; no token is stored. The authenticated automated harness remains a separate operational qualification and must not be substituted for the Founder result.

@@ -1,5 +1,7 @@
 # Screen Specifications — NU Digital Library
 
+> **Historical / superseded specification.** This file records earlier screen concepts, including `/home`, `/book/[id]`, `/discover`, AI recommendations and habit-oriented surfaces. It is retained for provenance only and is not implementation guidance. The current route and product authorities are `docs/PRODUCT.md`, `docs/ROADMAP.md`, `docs/CURRENT_STATUS.md` and `docs/ARCHITECTURE.md`.
+
 ## Design Philosophy
 Every screen in NU Digital Library is clean, spacious, visual-first, and book-cover centered.
 **Anti-Pattern Warning**: Absolutely no dense administrative dashboards, no habit charts, no daily page count progress bars, and no clutter.

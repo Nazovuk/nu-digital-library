@@ -6,11 +6,21 @@
 **Canonical Product Decision**: `PRODUCT COMPLETE WITH SMALL POLISH BACKLOG`; no evidence-backed V1.4 milestone is currently justified
 **Canonical Local Checkout**: `/Users/nazov1907/Developer/NU Digital Library`
 
+## 2026-08-23 V1.3 Maintenance Transition & Release Freeze
+
+- **Product**: `NU Digital Library V1.3`
+- **Operating State**: `PRODUCT COMPLETE WITH SMALL POLISH BACKLOG — MAINTENANCE MODE`
+- **Production Baseline**: the final documentation-only maintenance-transition commit created by this release freeze; its exact SHA is the canonical authority in the release record below.
+- **Core Capabilities**: ingestion; Work/Edition identity; Library and deterministic discovery; Categories/Genres; Rating/Notes/Quotes; bulk organization; sharing; metadata enrichment; Insights; Health; export/import; EN/TR; responsive and accessibility foundations.
+- **V1.3.2 Production Verification**: `PASS — Founder production verification`. The real shared `Thinking, Fast and Slow` Book now displays `Daniel Kahneman`. The share token is intentionally not recorded.
+- **Release Freeze**: application, database, migration, RPC and RLS changes are closed. Future work is limited to bug fixes, security, compatibility, evidence-driven small UX changes and bounded maintenance.
+
 ## 2026-08-23 V1.3.2 Public Shared Book Author Restoration
 
 - Public shared Book and public Library payloads now carry the canonical Work author names through the existing fixed-shape public RPCs, in deterministic `author_order` order.
 - Root cause was an anonymous request attempting a direct `work_authors` read while that junction remains authenticated-only; the empty result was converted to `Unknown author` in the client.
 - The repair does not open `work_authors` to `anon`, expose internal author IDs, widen private fields, or change title/cover/metadata behavior. A genuine authorless Work still renders the localized fallback, while RPC failures remain errors.
+- Founder verified the real production shared Book after deployment: `Thinking, Fast and Slow` renders `Daniel Kahneman`; V1.3.2 production verification is `PASS`.
 
 ## 2026-08-23 V1.3 Product Completion and Maintenance Mode
 

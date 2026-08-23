@@ -1,5 +1,7 @@
 # AI Behaviour & Service Specification — NU Digital Library
 
+> **Historical / superseded specification.** This file records pre-V1.3 AI-summary, recommendation and tagging concepts for provenance only. It is not an active product requirement. The current authorities are `docs/PRODUCT.md`, `docs/ROADMAP.md`, `docs/CURRENT_STATUS.md` and `docs/ARCHITECTURE.md`; do not implement AI summaries, AI recommendations or background AI workflows from this document.
+
 ## 1. Role of AI & Core Boundaries
 In NU Digital Library, AI is employed strictly as an intelligent assistant for enrichment, classification, and discovery.
 
