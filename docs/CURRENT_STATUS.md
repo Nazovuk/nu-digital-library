@@ -367,3 +367,10 @@
 - Metadata findings hand off through one owner-safe `Review book` link with `?focus=metadata`; Book Detail opens the disclosure only. It never auto-runs enrichment, bulk-reviews, or writes from Health.
 - ISBN and missing Author remain identity-review findings and are not promised as repairable. Enrichable fields are limited to the existing V1.2D contract; committed `changedFields` and `genresAdded` remain the only result shown to the owner.
 - No new enrichment engine, provider, background job, AI review, database migration, RPC change, or persistent Health state was added. Health recomputes from current canonical data after an explicit metadata update.
+
+## V1.3C.1 — Book Detail Category Management Correction (2026-08-23)
+
+- Book Detail now exposes a subtle `Manage` action beside the owner-private Categories heading and opens the existing Category Manager in place.
+- Assigned Category chips now show a Category-specific remove label and `×`; this removes the Category from this book only. Manager rename is library-wide, while Manager delete removes the Category and all assignments without deleting books or personal data.
+- Delete confirmation uses the real assignment count and explicitly states that books remain. Existing owner-scoped Category actions, RLS, normalized uniqueness, cascade assignment cleanup, and create-and-assign behavior are unchanged.
+- No database migration or new RPC was required.

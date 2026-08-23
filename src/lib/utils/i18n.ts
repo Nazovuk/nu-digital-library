@@ -255,6 +255,7 @@ export interface Dictionary {
     allGenres: string;
     manageCategories: string;
     manageCategoriesDescription: string;
+    manageCategoriesShort: string;
     createCategory: string;
     newCategoryPlaceholder: string;
     emptyCategories: string;
@@ -266,6 +267,10 @@ export interface Dictionary {
     deleteConfirmTitle: string;
     deleteConfirmAssigned: string;
     deleteConfirmEmpty: string;
+    deleteConfirmNamed: string;
+    deleteConfirmAssignedOne: string;
+    deleteConfirmAssignedMany: string;
+    deleteConfirmUnusedNamed: string;
     confirmDelete: string;
     duplicateError: string;
     genericError: string;
@@ -273,6 +278,12 @@ export interface Dictionary {
     categoriesForBookDescription: string;
     noAssignedCategories: string;
     assignmentUpdated: string;
+    categoryRenamed: string;
+    categoryDeleted: string;
+    categoryRenameError: string;
+    categoryDeleteError: string;
+    removeCategoryFromBook: string;
+    assignCategoryToBook: string;
     genresLabel: string;
     activeCategory: string;
     activeGenre: string;
@@ -980,6 +991,7 @@ export const dictionaries: Record<Locale, Dictionary> = {
       allGenres: 'All genres',
       manageCategories: 'Manage categories',
       manageCategoriesDescription: 'Create and maintain personal labels for organizing your library.',
+      manageCategoriesShort: 'Manage',
       createCategory: 'Create category',
       newCategoryPlaceholder: 'Category name',
       emptyCategories: 'No categories yet.',
@@ -991,6 +1003,10 @@ export const dictionaries: Record<Locale, Dictionary> = {
       deleteConfirmTitle: 'Delete this category?',
       deleteConfirmAssigned: 'This removes the category from {count} books. The books remain in your library.',
       deleteConfirmEmpty: 'The category will be deleted. No books will be removed.',
+      deleteConfirmNamed: 'Delete "{name}"?',
+      deleteConfirmAssignedOne: 'This category is assigned to 1 book. Deleting this category will remove the label from that book. The book itself will not be deleted.',
+      deleteConfirmAssignedMany: 'This category is assigned to {count} books. Deleting this category will remove the label from those books. The books themselves will not be deleted.',
+      deleteConfirmUnusedNamed: 'Delete "{name}"? This category is not assigned to any books.',
       confirmDelete: 'Delete category',
       duplicateError: 'A category with this name already exists.',
       genericError: 'The category change could not be saved.',
@@ -998,6 +1014,12 @@ export const dictionaries: Record<Locale, Dictionary> = {
       categoriesForBookDescription: 'Personal labels visible only in your library.',
       noAssignedCategories: 'No categories assigned.',
       assignmentUpdated: 'Categories updated.',
+      categoryRenamed: 'Category renamed.',
+      categoryDeleted: 'Category deleted.',
+      categoryRenameError: 'Category could not be renamed.',
+      categoryDeleteError: 'Category could not be deleted.',
+      removeCategoryFromBook: 'Remove {category} from this book',
+      assignCategoryToBook: 'Assign {category} to this book',
       genresLabel: 'Genres',
       activeCategory: 'Category: {name}',
       activeGenre: 'Genre: {name}',
@@ -1703,6 +1725,7 @@ export const dictionaries: Record<Locale, Dictionary> = {
       allGenres: 'Tüm türler',
       manageCategories: 'Kategorileri yönet',
       manageCategoriesDescription: 'Kütüphanenizi düzenlemek için kişisel etiketler oluşturun ve yönetin.',
+      manageCategoriesShort: 'Yönet',
       createCategory: 'Kategori oluştur',
       newCategoryPlaceholder: 'Kategori adı',
       emptyCategories: 'Henüz kategori yok.',
@@ -1714,6 +1737,10 @@ export const dictionaries: Record<Locale, Dictionary> = {
       deleteConfirmTitle: 'Bu kategori silinsin mi?',
       deleteConfirmAssigned: 'Kategori {count} kitaptan kaldırılacak. Kitaplar kütüphanenizde kalır.',
       deleteConfirmEmpty: 'Kategori silinecek. Hiçbir kitap kaldırılmayacak.',
+      deleteConfirmNamed: '"{name}" silinsin mi?',
+      deleteConfirmAssignedOne: 'Bu kategori 1 kitaba atanmış. Kategori silinince bu kitaptaki etiket kaldırılır. Kitabın kendisi silinmez.',
+      deleteConfirmAssignedMany: 'Bu kategori {count} kitaba atanmış. Kategori silinince bu kitaplardaki etiket kaldırılır. Kitapların kendisi silinmez.',
+      deleteConfirmUnusedNamed: '"{name}" silinsin mi? Bu kategori hiçbir kitaba atanmamış.',
       confirmDelete: 'Kategoriyi sil',
       duplicateError: 'Bu adla bir kategori zaten var.',
       genericError: 'Kategori değişikliği kaydedilemedi.',
@@ -1721,6 +1748,12 @@ export const dictionaries: Record<Locale, Dictionary> = {
       categoriesForBookDescription: 'Yalnızca kişisel kütüphanenizde görünen etiketler.',
       noAssignedCategories: 'Kategori atanmamış.',
       assignmentUpdated: 'Kategoriler güncellendi.',
+      categoryRenamed: 'Kategori yeniden adlandırıldı.',
+      categoryDeleted: 'Kategori silindi.',
+      categoryRenameError: 'Kategori yeniden adlandırılamadı.',
+      categoryDeleteError: 'Kategori silinemedi.',
+      removeCategoryFromBook: '{category} kategorisini bu kitaptan kaldır',
+      assignCategoryToBook: '{category} kategorisini bu kitaba ata',
       genresLabel: 'Türler',
       activeCategory: 'Kategori: {name}',
       activeGenre: 'Tür: {name}',

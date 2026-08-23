@@ -142,7 +142,7 @@ describe('V1.2A Categories and Genres', () => {
     fireEvent.click(screen.getByRole('button', { name: dict.organization.saveRename }));
     await waitFor(() => expect(mocks.rename).toHaveBeenCalledWith(category.id, 'Research Queue'));
     fireEvent.click(screen.getByRole('button', { name: `${dict.organization.deleteCategory}: Research Queue` }));
-    expect(screen.getByText(/removes the category from 2 books/i)).toBeInTheDocument();
+    expect(screen.getByText(/remove the label from those books/i)).toBeInTheDocument();
     fireEvent.click(screen.getByTestId('confirm-delete-category'));
     await waitFor(() => expect(mocks.remove).toHaveBeenCalledWith(category.id));
   });
@@ -157,6 +157,27 @@ describe('V1.2A Categories and Genres', () => {
     fireEvent.click(screen.getByTestId('book-create-category-button'));
     await waitFor(() => expect(mocks.create).toHaveBeenCalledWith('AI & Technology'));
     expect(mocks.assign).toHaveBeenLastCalledWith(entry.id, '88888888-8888-4888-8888-888888888888', true);
+  });
+
+  it('10b. exposes the existing Category Manager from Book Detail', () => {
+    render(<BookCategoriesControl entryId={entry.id} categories={[category]} assignedCategories={[category]} dict={dict} />);
+    fireEvent.click(screen.getByTestId('book-manage-categories-button'));
+    expect(screen.getByRole('dialog', { name: dict.organization.manageCategories })).toBeInTheDocument();
+    expect(screen.getByTestId('category-manager-list')).toHaveTextContent(category.name);
+    expect(screen.getByRole('button', { name: dict.organization.removeCategoryFromBook.replace('{category}', category.name) })).toBeInTheDocument();
+  });
+
+  it('10c. uses explicit one-book and unused delete warnings', () => {
+    const oneBook = { ...category, usage_count: 1 };
+    render(<CategoryManagerDialog open onClose={vi.fn()} categories={[oneBook]} dict={dict} />);
+    fireEvent.click(screen.getByRole('button', { name: `${dict.organization.deleteCategory}: ${oneBook.name}` }));
+    expect(screen.getByText(dict.organization.deleteConfirmAssignedOne)).toBeInTheDocument();
+    expect(screen.getByText(dict.organization.deleteConfirmNamed.replace('{name}', oneBook.name))).toBeInTheDocument();
+    fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: dict.organization.cancel }));
+    cleanup();
+    render(<CategoryManagerDialog open onClose={vi.fn()} categories={[{ ...oneBook, usage_count: 0 }]} dict={dict} />);
+    fireEvent.click(screen.getByRole('button', { name: `${dict.organization.deleteCategory}: ${oneBook.name}` }));
+    expect(screen.getByText(dict.organization.deleteConfirmUnusedNamed.replace('{name}', oneBook.name))).toBeInTheDocument();
   });
 
   it('11. shows zero, one, or multiple Genres only in bibliographic information', () => {

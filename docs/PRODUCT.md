@@ -150,3 +150,9 @@ Optional supporting attribution: *by Nazov Ventures* (kept subtle and secondary 
 - The only repair handoff is `Review book` to the existing Book Detail metadata disclosure. `?focus=metadata` may open that disclosure, but enrichment remains an explicit owner click with duplicate-submit protection and field-level committed results.
 - Cover, Subtitle, Description, Publisher, Publication year, Language, and controlled canonical Genre may be recoverable through V1.2D. Missing ISBN and Author are identity-review findings and are never presented as guaranteed repair operations.
 - No bulk/background/AI cleanup, scheduled job, second enrichment engine, silent replacement, migration, or new persistence surface is part of this milestone.
+
+### V1.3C.1 contextual Category management
+
+- Book Detail provides a secondary `Manage` entry point to the existing Category Manager. It does not create a second Category-management architecture.
+- Chip removal means unassign this Category from this book only. Rename changes the owner Category name across every assigned book. Delete removes the owner Category and its assignments only; books, Works, Editions, Notes, Quotes, Rating, lifecycle, sharing, and Genres remain intact.
+- Category deletion requires explicit confirmation with the current assignment count and a clear no-book-deletion warning. Create-and-assign remains available directly from Book Detail.

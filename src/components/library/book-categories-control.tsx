@@ -3,6 +3,7 @@
 import * as React from 'react';
 import { Loader2, Plus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { CategoryManagerDialog } from './category-manager-dialog';
 import type { Dictionary } from '@/lib/utils/i18n';
 import type { LibraryCategory, LibraryCategoryWithCount } from '@/lib/queries/library';
 import { createCategoryAction, setEntryCategoryAction } from '@/lib/actions/categories';
@@ -20,6 +21,7 @@ export function BookCategoriesControl({ entryId, categories: initialCategories, 
   const [newName, setNewName] = React.useState('');
   const [pendingId, setPendingId] = React.useState<string | null>(null);
   const [message, setMessage] = React.useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  const [showManager, setShowManager] = React.useState(false);
 
   const toggleCategory = async (categoryId: string) => {
     if (pendingId) return;
@@ -67,8 +69,11 @@ export function BookCategoriesControl({ entryId, categories: initialCategories, 
 
   return (
     <div className="space-y-3" data-testid="book-categories-control">
-      <div>
+      <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
         <h3 className="text-xs font-semibold uppercase tracking-wide text-content-muted">{dict.organization.categoriesForBook}</h3>
+        <Button type="button" variant="ghost" onClick={() => setShowManager(true)} className="min-h-11 shrink-0 px-2 text-xs font-semibold text-content-muted hover:text-content" data-testid="book-manage-categories-button">{dict.organization.manageCategoriesShort}</Button>
+      </div>
+      <div>
         <p className="mt-1 text-xs text-content-muted">{dict.organization.categoriesForBookDescription}</p>
       </div>
 
@@ -77,9 +82,9 @@ export function BookCategoriesControl({ entryId, categories: initialCategories, 
           {categories.map((category) => {
             const assigned = assignedIds.has(category.id);
             return (
-              <button key={category.id} type="button" aria-pressed={assigned} onClick={() => toggleCategory(category.id)} disabled={pendingId !== null} className={`inline-flex min-h-11 items-center rounded-control border px-3 text-sm font-semibold transition-colors ${assigned ? 'border-action bg-action/10 text-action' : 'border-line bg-surface text-content-secondary hover:bg-surface-elevated'}`} data-testid={`book-category-${category.id}`}>
+              <button key={category.id} type="button" aria-pressed={assigned} aria-label={assigned ? dict.organization.removeCategoryFromBook.replace('{category}', category.name) : dict.organization.assignCategoryToBook.replace('{category}', category.name)} onClick={() => toggleCategory(category.id)} disabled={pendingId !== null} className={`inline-flex min-h-11 items-center rounded-control border px-3 text-sm font-semibold transition-colors ${assigned ? 'border-action bg-action/10 text-action' : 'border-line bg-surface text-content-secondary hover:bg-surface-elevated'}`} data-testid={`book-category-${category.id}`}>
                 {pendingId === category.id && <Loader2 className="mr-2 h-3.5 w-3.5 animate-spin" aria-hidden="true" />}
-                {category.name}
+                <span>{category.name}</span>{assigned && <span className="ml-2 text-content-muted" aria-hidden="true">×</span>}
               </button>
             );
           })}
@@ -92,6 +97,7 @@ export function BookCategoriesControl({ entryId, categories: initialCategories, 
       </form>
 
       {message && <p role={message.type === 'error' ? 'alert' : 'status'} aria-live="polite" className={message.type === 'error' ? 'text-sm text-rose-300' : 'text-sm text-emerald-300'}>{message.text}</p>}
+      <CategoryManagerDialog open={showManager} onClose={() => setShowManager(false)} categories={categories} onCategoriesChange={setCategories} dict={dict} />
     </div>
   );
 }

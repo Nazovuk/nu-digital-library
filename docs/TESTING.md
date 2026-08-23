@@ -134,3 +134,9 @@ NU Digital Library requires empirical runtime verification before any phase or f
 - Dashboard tests prove localized exact issue labels, `ISBN missing`, the recoverability hint, safe `?focus=metadata` handoff, and no technical/provider terminology.
 - Book Detail tests prove the focus link opens the disclosure without invoking enrichment, explicit duplicate-submit protection, exact committed changed fields including Genre count, and distinct no-improvement/unavailable/error states.
 - Query/action boundary tests retain owner authentication, bounded bulk reads, no personal/private fields, no new RPC or migration, and Health revalidation only after successful canonical enrichment.
+
+### 3.16 V1.3C.1 Book Detail Category management regression
+
+- Category tests prove Book Detail exposes the existing Manager, assigned chips remain visible, unassign labels include the Category name, and create-and-assign remains functional.
+- Manager tests prove prefilled rename, duplicate/invalid validation, success/error feedback, library-wide rename semantics, explicit one/many/unused delete copy, real usage counts, focus trapping/Escape/restoration, and no-book-deletion wording.
+- Existing V1.2A schema/RLS/cascade assertions prove Category deletion affects only Category and junction assignments; V1.3C metadata, Health, lifecycle, sharing, public privacy, and personal-layer regressions remain in the gate.

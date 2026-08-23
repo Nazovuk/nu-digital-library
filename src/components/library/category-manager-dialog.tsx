@@ -1,7 +1,7 @@
 'use client';
 
 import * as React from 'react';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useRouter } from 'next/navigation';
 import { Check, Loader2, Pencil, Plus, Trash2, X } from 'lucide-react';
 import { Dialog } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
@@ -19,15 +19,16 @@ interface CategoryManagerDialogProps {
   onClose: () => void;
   categories: LibraryCategoryWithCount[];
   dict: Dictionary;
+  onCategoriesChange?: (categories: LibraryCategoryWithCount[]) => void;
 }
 
 function actionError(result: CategoryActionResult, dict: Dictionary) {
   return result.error === 'duplicate' ? dict.organization.duplicateError : dict.organization.genericError;
 }
 
-export function CategoryManagerDialog({ open, onClose, categories: initialCategories, dict }: CategoryManagerDialogProps) {
+export function CategoryManagerDialog({ open, onClose, categories: initialCategories, dict, onCategoriesChange }: CategoryManagerDialogProps) {
   const router = useRouter();
-  const searchParams = useSearchParams();
+  const searchParams = React.useMemo(() => new URLSearchParams(typeof window === 'undefined' ? '' : window.location.search), []);
   const [categories, setCategories] = React.useState(initialCategories);
   const [newName, setNewName] = React.useState('');
   const [editingId, setEditingId] = React.useState<string | null>(null);
@@ -35,6 +36,7 @@ export function CategoryManagerDialog({ open, onClose, categories: initialCatego
   const [deleteTarget, setDeleteTarget] = React.useState<LibraryCategoryWithCount | null>(null);
   const [pending, setPending] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
+  const [feedback, setFeedback] = React.useState<string | null>(null);
   const createInputRef = React.useRef<HTMLInputElement>(null);
 
   const handleCreate = async (event: React.FormEvent) => {
@@ -42,13 +44,17 @@ export function CategoryManagerDialog({ open, onClose, categories: initialCatego
     if (!newName.trim() || pending) return;
     setPending(true);
     setError(null);
+    setFeedback(null);
     const result = await createCategoryAction(newName);
     setPending(false);
     if (!result.success || !result.categoryId) {
       setError(actionError(result, dict));
       return;
     }
-    setCategories((current) => [...current, { id: result.categoryId!, name: newName.trim().replace(/\s+/g, ' '), normalized_name: newName.trim().toLowerCase(), usage_count: 0 }].sort((a, b) => a.name.localeCompare(b.name)));
+    const createdCategory = { id: result.categoryId!, name: newName.trim().replace(/\s+/g, ' '), normalized_name: newName.trim().toLowerCase(), usage_count: 0 };
+    const nextCategories = [...categories, createdCategory].sort((a, b) => a.name.localeCompare(b.name));
+    setCategories(nextCategories);
+    onCategoriesChange?.(nextCategories);
     setNewName('');
     router.refresh();
   };
@@ -57,16 +63,20 @@ export function CategoryManagerDialog({ open, onClose, categories: initialCatego
     if (!editingName.trim() || pending) return;
     setPending(true);
     setError(null);
+    setFeedback(null);
     const result = await renameCategoryAction(category.id, editingName);
     setPending(false);
     if (!result.success) {
-      setError(actionError(result, dict));
+      setError(result.error === 'duplicate' || result.error === 'invalid_input' ? actionError(result, dict) : dict.organization.categoryRenameError);
       return;
     }
     const displayName = editingName.trim().replace(/\s+/g, ' ');
-    setCategories((current) => current.map((item) => item.id === category.id ? { ...item, name: displayName, normalized_name: displayName.toLowerCase() } : item).sort((a, b) => a.name.localeCompare(b.name)));
+    const nextCategories = categories.map((item) => item.id === category.id ? { ...item, name: displayName, normalized_name: displayName.toLowerCase() } : item).sort((a, b) => a.name.localeCompare(b.name));
+    setCategories(nextCategories);
+    onCategoriesChange?.(nextCategories);
     setEditingId(null);
     setEditingName('');
+    setFeedback(dict.organization.categoryRenamed);
     router.refresh();
   };
 
@@ -74,13 +84,16 @@ export function CategoryManagerDialog({ open, onClose, categories: initialCatego
     if (!deleteTarget || pending) return;
     setPending(true);
     setError(null);
+    setFeedback(null);
     const result = await deleteCategoryAction(deleteTarget.id);
     setPending(false);
     if (!result.success) {
-      setError(actionError(result, dict));
+      setError(dict.organization.categoryDeleteError);
       return;
     }
-    setCategories((current) => current.filter((category) => category.id !== deleteTarget.id));
+    const nextCategories = categories.filter((category) => category.id !== deleteTarget.id);
+    setCategories(nextCategories);
+    onCategoriesChange?.(nextCategories);
     if (searchParams.get('category') === deleteTarget.id) {
       const params = new URLSearchParams(searchParams.toString());
       params.delete('category');
@@ -88,6 +101,7 @@ export function CategoryManagerDialog({ open, onClose, categories: initialCatego
       router.replace(`/library${query ? `?${query}` : ''}`);
     }
     setDeleteTarget(null);
+    setFeedback(dict.organization.categoryDeleted);
     router.refresh();
   };
 
@@ -111,6 +125,7 @@ export function CategoryManagerDialog({ open, onClose, categories: initialCatego
         </form>
 
         {error && <p role="alert" className="rounded-control border border-rose-500/30 bg-rose-500/10 p-3 text-sm text-rose-300">{error}</p>}
+        {feedback && <p role="status" aria-live="polite" className="text-sm text-emerald-300">{feedback}</p>}
 
         <div className="space-y-2" data-testid="category-manager-list">
           {categories.length === 0 ? (
@@ -138,8 +153,8 @@ export function CategoryManagerDialog({ open, onClose, categories: initialCatego
 
         {deleteTarget && (
           <div className="space-y-3 rounded-control border border-rose-500/30 bg-rose-500/10 p-4" role="alertdialog" aria-labelledby="category-delete-title">
-            <h3 id="category-delete-title" className="font-semibold text-rose-200">{dict.organization.deleteConfirmTitle}</h3>
-            <p className="text-sm text-content-secondary">{deleteTarget.usage_count > 0 ? dict.organization.deleteConfirmAssigned.replace('{count}', String(deleteTarget.usage_count)) : dict.organization.deleteConfirmEmpty}</p>
+            <h3 id="category-delete-title" className="font-semibold text-rose-200">{deleteTarget.usage_count > 0 ? dict.organization.deleteConfirmNamed.replace('{name}', deleteTarget.name) : dict.organization.deleteConfirmUnusedNamed.replace('{name}', deleteTarget.name)}</h3>
+            {deleteTarget.usage_count > 0 && <p className="text-sm text-content-secondary">{(deleteTarget.usage_count === 1 ? dict.organization.deleteConfirmAssignedOne : dict.organization.deleteConfirmAssignedMany.replace('{count}', String(deleteTarget.usage_count)))}</p>}
             <div className="flex flex-col gap-2 min-[360px]:flex-row">
               <Button type="button" variant="destructive" onClick={handleDelete} disabled={pending} data-testid="confirm-delete-category">{pending && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}{dict.organization.confirmDelete}</Button>
               <Button type="button" variant="outline" onClick={() => setDeleteTarget(null)} disabled={pending}>{dict.organization.cancel}</Button>

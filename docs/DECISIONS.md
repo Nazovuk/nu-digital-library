@@ -369,3 +369,13 @@
   3. Keep V1.2D as the sole explicit enrichment path. ISBN and missing Author remain identity review, while only the existing safe fields and atomic committed result (`changedFields`, `genresAdded`) are shown.
   4. Recompute Health after a successful explicit update; do not persist resolved flags or add a migration/RPC/provider/background surface.
 - **Consequences**: Health and enrichment share one truthful handoff while canonical identity, personal data, and explicit-action boundaries remain unchanged.
+
+## ADR-036: Reuse Category Manager from Book Detail
+
+- **Status**: Decided & Implemented in V1.3C.1
+- **Context**: Owners need to correct Category names without leaving a Book Detail, but Category persistence already has the required owner-scoped actions and safety guarantees.
+- **Decision**:
+  1. Add a secondary Book Detail `Manage` action that opens the existing Category Manager dialog.
+  2. Keep chip removal as an explicit current-book-only unassignment; keep rename library-wide; keep delete owner-library-wide with assignment-count confirmation.
+  3. Reuse existing Category actions, RLS, normalized uniqueness, and cascade junction cleanup. Do not add migration, RPC, or book deletion behavior.
+- **Consequences**: Category corrections are contextual and explicit while the single Category architecture and all book/personal data semantics remain unchanged.
