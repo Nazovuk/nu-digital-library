@@ -15,6 +15,7 @@ import {
   CheckCircle2,
   Share2,
   SlidersHorizontal,
+  Activity,
 } from 'lucide-react';
 import type { Genre, LibraryCategoryWithCount, LibraryEntryWithBook, LibraryQueryParams } from '@/lib/queries/library';
 import type { Dictionary, Locale } from '@/lib/utils/i18n';
@@ -330,6 +331,14 @@ export function LibraryClientView({
           <div className="min-w-0 flex-1">
             <StatusFilter currentStatus={currentStatus} dict={dict} counts={counts} />
           </div>
+          <Link
+            href="/library/health"
+            className="inline-flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-control border border-line bg-surface text-content-secondary transition-colors hover:border-line-strong hover:bg-surface-elevated hover:text-content sm:w-auto sm:gap-2 sm:px-3"
+            data-testid="library-health-link"
+          >
+            <Activity className="h-4 w-4" aria-hidden="true" />
+            <span className="hidden text-xs font-semibold sm:inline">{dict.health.navigation}</span>
+          </Link>
           {profileUsername && (
             <button
               type="button"

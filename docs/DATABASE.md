@@ -228,3 +228,9 @@ Tokenized public sharing records.
 ### `metadata_enrichment_evidence`
 - **SELECT/INSERT/UPDATE/DELETE**: no `anon` or `authenticated` privilege and no client policy. Audit access is service-only.
 - It is deliberately absent from public-library and public-book RPC return shapes. Provider provenance cannot leak through shared surfaces.
+
+## V1.3B Library Health Boundary
+
+- **V1.3B requires no database migration; health findings are computed read-only from existing canonical data.**
+- The owner query reads only entry identity, Work title/authors, preferred edition, and linked editions. It does not read Notes, Quotes, share tokens, evidence, provider diagnostics, OCR, or session data.
+- The existing `UNIQUE(user_id, work_id)` boundary is evidence that personal duplicate merge is not implemented. Preferred-edition selection updates only the owner-scoped `preferred_edition_id` column after verifying the edition belongs to the same Work.

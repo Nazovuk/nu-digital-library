@@ -88,3 +88,10 @@
 - **Read-only allowlist**: `getLibraryInsights(userId)` reads only owner entry status, `added_at`, and rating plus owner Category names and canonical Genre names through bounded bulk queries. It performs no insert/update/delete/RPC/provider call.
 - **Private-field exclusion**: Insights never selects share tokens, sharing flags, Notes/Quotes bodies or identifiers, metadata evidence, auth/session data, page progress, timers, streaks, goals, or reading-session metrics.
 - **No public expansion**: The route is inside the authenticated app layout and does not alter public share functions, public payloads, RLS, or database schema.
+
+## 11. Owner Library Health Boundary
+
+- **Authentication**: `/library/health` requires the server-confirmed owner session and redirects unauthenticated requests to sign-in.
+- **Minimal read set**: Health uses only owner entry identity, canonical Work/author identity, preferred edition, and linked edition metadata. Notes, Quotes, share tokens, evidence, providers, OCR, and session data are excluded.
+- **No destructive inference**: Findings are deterministic review signals. No delete, merge, provider/AI call, persistent finding row, cron, or background job is available from the route.
+- **Preferred edition mutation**: The only resolution action is owner-scoped, same-Work validation followed by updating `preferred_edition_id`; all unrelated owner and canonical fields remain untouched.

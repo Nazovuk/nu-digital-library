@@ -346,3 +346,11 @@
 - Added authenticated owner-only `/library/insights`. It is read-only and uses a dedicated `getLibraryInsights(userId)` query plus bounded bulk category/genre reads. It does not select share tokens, Notes/Quotes bodies, evidence, session metadata, provider data, or page/session metrics.
 - Insights includes total/status counts, textual status percentages, unrated-safe average rating, rating distribution, `added_at` growth (month or year grouping), owner Categories, and canonical Genres. Empty libraries render one intentional empty state.
 - Focused V1.3A production-code tests cover aggregation, read-only query boundaries, Library surface behavior, responsive structure, accessibility labels, EN strings, and dashboard empty states.
+
+## V1.3B — Library Health & Duplicate Review (2026-08-23)
+
+- Added authenticated owner-only `/library/health` with deterministic, read-only findings for validated exact duplicates, conservative possible Work duplicates, multiple editions, and high-value metadata gaps.
+- The flow is Detect → Explain → Review → Confirm → Resolve safely. No automatic deletion, merge, provider/AI lookup, cron, background job, or persistent finding table was added.
+- Personal duplicate merge is intentionally unavailable because the canonical schema enforces one `user_id` + `work_id` entry. Canonical Work merge is also out of scope.
+- Book Detail now discloses the preferred edition and allows an explicit owner-only preferred-edition change when another linked edition is selected. Status, lifecycle, Categories, Rating, Notes, Quotes, and sharing are preserved.
+- **V1.3B requires no database migration; health findings are computed read-only from existing canonical data.**

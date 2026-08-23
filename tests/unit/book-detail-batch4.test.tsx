@@ -14,6 +14,7 @@ const mocks = vi.hoisted(() => ({
   updateEntryReadDate: vi.fn(),
   removeLibraryEntry: vi.fn(),
   toggleBookShareAction: vi.fn(),
+  setPreferredEditionAction: vi.fn(),
 }));
 
 vi.mock('next/navigation', () => ({
@@ -26,6 +27,7 @@ vi.mock('@/lib/actions/library', () => ({
   updateEntryReadDate: mocks.updateEntryReadDate,
   removeLibraryEntry: mocks.removeLibraryEntry,
   toggleBookShareAction: mocks.toggleBookShareAction,
+  setPreferredEditionAction: mocks.setPreferredEditionAction,
   searchEnrichmentCandidatesAction: vi.fn(),
   enrichBookMetadataAction: vi.fn(),
 }));
@@ -90,6 +92,7 @@ describe('Book Detail V1.1A Batch 4', () => {
     mocks.updateEntryReadDate.mockResolvedValue({ success: true });
     mocks.removeLibraryEntry.mockResolvedValue({ success: true });
     mocks.toggleBookShareAction.mockResolvedValue({ success: true, shareToken: 'shared-book-token' });
+    mocks.setPreferredEditionAction.mockResolvedValue({ success: true });
   });
 
   afterEach(() => cleanup());
@@ -198,6 +201,16 @@ describe('Book Detail V1.1A Batch 4', () => {
     fireEvent.click(trigger);
     expect(trigger.getAttribute('aria-expanded')).toBe('true');
     expect(screen.getByTestId('metadata-disclosure-panel')).toBeTruthy();
+  });
+
+  it('13a. marks the current edition and permits an explicit preferred-edition change', async () => {
+    renderDetail();
+    const alternativeEdition = baseEntry.editions![0];
+    fireEvent.click(screen.getByTestId('metadata-disclosure-trigger'));
+    expect(screen.getByTestId('preferred-edition-marker').textContent).toBe(dict.bookDetail.preferredEditionLabel);
+    fireEvent.click(screen.getByTestId(`set-preferred-edition-${alternativeEdition.id}`));
+    await waitFor(() => expect(mocks.setPreferredEditionAction).toHaveBeenCalledWith(baseEntry.id, alternativeEdition.id));
+    expect(mocks.refresh).toHaveBeenCalled();
   });
 
   it('14. opens sharing without changing privacy until the explicit action', async () => {

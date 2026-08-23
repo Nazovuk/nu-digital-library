@@ -125,6 +125,7 @@ export function BookInformation({ book, formattedLanguage, genres, dict }: BookI
 }
 
 interface MetadataDisclosureProps {
+  preferredEdition: LinkedEdition;
   editions: LinkedEdition[];
   isTurkish: boolean;
   dict: Dictionary;
@@ -133,9 +134,12 @@ interface MetadataDisclosureProps {
   enriching: boolean;
   checkingLabel: string;
   onEnrich: () => void;
+  onSetPreferredEdition: (editionId: string) => void;
+  updatingPreferredEdition: boolean;
 }
 
 export function MetadataDisclosure({
+  preferredEdition,
   editions,
   isTurkish,
   dict,
@@ -144,6 +148,8 @@ export function MetadataDisclosure({
   enriching,
   checkingLabel,
   onEnrich,
+  onSetPreferredEdition,
+  updatingPreferredEdition,
 }: MetadataDisclosureProps) {
   const [expanded, setExpanded] = React.useState(false);
   const panelId = React.useId();
@@ -171,17 +177,19 @@ export function MetadataDisclosure({
         <div id={panelId} className="space-y-5 pb-2 pt-4" data-testid="metadata-disclosure-panel">
           {editions.length > 0 && (
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2" data-testid="editions-languages-section">
-              {editions.map((edition) => {
+              {[preferredEdition, ...editions].map((edition) => {
                 const editionLanguage = formatLanguageName(edition.language, isTurkish);
+                const isPreferred = edition.id === preferredEdition.id;
                 return (
                   <article key={edition.id} className="min-w-0 rounded-control bg-surface px-4 py-3">
                     <div className="flex min-w-0 items-start justify-between gap-3">
                       <h3 className="min-w-0 break-words text-sm font-semibold text-content">
                         {edition.publisher || edition.title}
                       </h3>
-                      {editionLanguage && (
-                        <span className="shrink-0 text-xs font-medium text-action">{editionLanguage}</span>
-                      )}
+                      <div className="flex shrink-0 flex-col items-end gap-1 text-xs font-medium">
+                        {isPreferred && <span className="text-action" data-testid="preferred-edition-marker">{dict.bookDetail.preferredEditionLabel}</span>}
+                        {editionLanguage && <span className="text-content-muted">{editionLanguage}</span>}
+                      </div>
                     </div>
                     <p className="mt-1 break-words text-xs text-content-muted">
                       {[
@@ -193,6 +201,7 @@ export function MetadataDisclosure({
                         .filter(Boolean)
                         .join(' · ')}
                     </p>
+                    {!isPreferred && <button type="button" onClick={() => onSetPreferredEdition(edition.id)} disabled={updatingPreferredEdition} className="mt-3 inline-flex min-h-11 items-center rounded-control border border-line px-3 text-xs font-semibold text-content-secondary hover:border-action hover:text-action disabled:opacity-50" data-testid={`set-preferred-edition-${edition.id}`}>{dict.bookDetail.setPreferredEdition}</button>}
                   </article>
                 );
               })}

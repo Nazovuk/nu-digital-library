@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { ArrowLeft, Calendar, Check, Loader2, Share2, Trash2 } from 'lucide-react';
 import {
   enrichBookMetadataAction,
+  setPreferredEditionAction,
   removeLibraryEntry,
   toggleBookShareAction,
   updateEntryReadDate,
@@ -216,6 +217,7 @@ export function BookDetailClient({
   const [updatingReadDate, setUpdatingReadDate] = useState(false);
   const [showRemoveConfirm, setShowRemoveConfirm] = useState(false);
   const [enriching, setEnriching] = useState(false);
+  const [updatingPreferredEdition, setUpdatingPreferredEdition] = useState(false);
   const [showShareModal, setShowShareModal] = useState(false);
   const [isBookShared, setIsBookShared] = useState(entry.is_shared);
   const [shareData, setShareData] = useState({ title: '', text: '', url: '' });
@@ -226,6 +228,20 @@ export function BookDetailClient({
   const hasCoreMetadata = !!(book.primary_isbn && book.publisher && book.language);
   const hasAnyCoreField = !!(book.publisher || book.publication_year || formattedLanguage || book.primary_isbn);
   const editions = entry.editions ?? [];
+
+  const handleSetPreferredEdition = async (editionId: string) => {
+    if (updatingPreferredEdition) return;
+    setUpdatingPreferredEdition(true);
+    setMessage(null);
+    const result = await setPreferredEditionAction(entry.id, editionId);
+    setUpdatingPreferredEdition(false);
+    if (!result.success) {
+      setMessage({ type: 'error', text: dict.bookDetail.preferredEditionUpdateError });
+      return;
+    }
+    setMessage({ type: 'success', text: dict.bookDetail.preferredEditionUpdated });
+    router.refresh();
+  };
 
   let metadataButtonLabel = dict.bookDetail.findMetadataButton;
   if (book.cover_url && !hasCoreMetadata) {
@@ -460,6 +476,7 @@ export function BookDetailClient({
           )}
 
           <MetadataDisclosure
+            preferredEdition={book}
             editions={editions}
             isTurkish={isTurkish}
             dict={dict}
@@ -468,6 +485,8 @@ export function BookDetailClient({
             enriching={enriching}
             checkingLabel={dict.bookDetail.enrichChecking}
             onEnrich={handleEnrichMetadata}
+            onSetPreferredEdition={handleSetPreferredEdition}
+            updatingPreferredEdition={updatingPreferredEdition}
           />
 
           <PersonalAnnotationsSection entryId={entry.id} initialLayer={personalLayer} dict={dict} />

@@ -337,3 +337,14 @@
   2. Present status composition once as an accessible donut/ring with a textual count/percentage legend. Remove repeated status navigation and duplicate Total/Read/Reading/Want to Read/To Buy cards; retain Average Rating and Rated Books as the only secondary KPI cards.
   3. Keep Insights read-only and privacy-safe. No schema, migration, RLS, RPC, query, provider, AI, annotation-body, or production-data change is part of this refinement.
 - **Consequences**: The Library remains the navigation authority for status filtering, the filter controls are available on demand at small widths, and Insights communicates composition without presenting the same status data twice.
+
+## ADR-033: Computed Library Health Without Destructive Merge
+
+- **Status**: Decided & Implemented in V1.3B
+- **Context**: Owners need a trustworthy way to review duplicate-looking records and edition quality without risking canonical data or private annotations.
+- **Decision**:
+  1. Compute findings on demand from the authenticated owner's entry, Work, author, preferred-edition, and linked-edition allowlist. Do not persist findings or run providers, AI, cron, or background jobs.
+  2. Treat validated ISBN/Work identity as exact evidence; treat title plus primary author across different Works as review-only; treat multiple editions as informational. Never infer duplicates from malformed ISBNs or title alone.
+  3. Do not implement personal merge while `UNIQUE(user_id, work_id)` is canonical, and do not merge canonical Works in this milestone.
+  4. Keep resolution owner-confirmed and edition-safe: changing `preferred_edition_id` is the only mutation and preserves every personal, lifecycle, category, annotation, and sharing field.
+- **Consequences**: V1.3B requires no database migration; the health route is read-only and all destructive cleanup remains a later, separately authorized design.

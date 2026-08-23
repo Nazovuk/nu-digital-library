@@ -114,3 +114,10 @@ NU Digital Library requires empirical runtime verification before any phase or f
 - Filter component tests prove hidden-before-interaction behavior, dialog/disclosure ARIA, active count/emphasis, compact desktop anchoring, mobile fixed/bottom-safe classes, all five controls, URL preservation and discovery-only clearing, outside-click/Escape dismissal, focus restoration, keyboard order, and Manage Categories handoff.
 - Insights component tests prove the absence of repeated status navigation and duplicate status KPI cards, accessible donut title/description, count/percentage legend, two-card rating summary, wide growth panel, compact supporting panels, empty-state/privacy copy, and panel labels.
 - Existing V1.2A/V1.2C filter, Categories/Genres, Smart Discovery, and V1.3A Library-surface regressions remain in the focused gate. No database, migration, RLS, RPC, query, provider, or production-write test is introduced.
+
+### 3.13 V1.3B Library Health & Duplicate Review regression
+
+- Pure analyzer tests prove valid ISBN normalization, malformed-ISBN safety, same-Work exact identity, title/primary-author possible matching, different-author rejection, multiple-edition informational severity, and restrained metadata findings.
+- Dashboard tests prove owner-facing labels, healthy/filtered states, safe entry links, no UUID/RPC/technical terminology, and explicit no-automatic-cleanup copy.
+- Query-boundary tests prove owner authentication, bounded batch reads, no Notes/Quotes/share tokens/evidence/provider/OCR fields, and no write/RPC/provider path. Book Detail tests prove preferred-edition disclosure and owner action affordances.
+- The focused gate retains the V1.3A.1, V1.3A, Book Detail, enrichment, ingestion, privacy, and mutation-firewall regressions. No database migration or production write is part of V1.3B.

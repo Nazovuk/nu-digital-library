@@ -127,6 +127,13 @@ Optional supporting attribution: *by Nazov Ventures* (kept subtle and secondary 
 - Insights is a read-only composition view. One status donut/ring and a textual legend carry the status distribution; Average Rating and Rated Books are the only secondary KPI cards. Growth, rating distribution, Categories, and Genres remain compact supporting panels.
 - The dashboard does not expose page/session metrics, private annotation bodies, AI/provider analysis, or any new persistence surface.
 
+### V1.3B library health and duplicate review
+
+- `/library/health` is an authenticated owner review surface beside the Library controls; it has no permanent warning banner.
+- Findings are deterministic and conservative: validated ISBN/Work identity can create an exact review, matching normalized title plus primary author across different Works creates only a possible review, and multiple editions are informational.
+- Malformed ISBNs and same-title/different-author records never become exact duplicate claims. Findings expose owner-facing explanations and entry links, not UUIDs or implementation terms.
+- Resolution is explicit and reversible in scope: the owner may choose a linked preferred edition; no automatic delete, canonical merge, duplicate scan write, provider lookup, or AI analysis occurs.
+
 - Post-ingestion enrichment is explicit and owner-triggered; it is not a replacement ingestion flow or a bulk/background process.
 - Google Books, Open Library, and optional configured ISBNdb are the only evidence providers. Physical ISBN, Work, preferred edition, confirmed identity, user/valid covers, Categories, personal annotations, lifecycle, and sharing are never overwritten by this path.
 - Descriptions are accepted only as genuine provider text. Genre classification uses deterministic controlled mappings from provider subjects; no LLM, embeddings, generated summary, scraping, or arbitrary taxonomy insertion participates.

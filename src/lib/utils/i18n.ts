@@ -202,6 +202,44 @@ export interface Dictionary {
     booksCount: string;
     privacyNote: string;
   };
+  health: {
+    title: string;
+    subtitle: string;
+    navigation: string;
+    backToLibrary: string;
+    healthyTitle: string;
+    healthyDescription: string;
+    itemsToReview: string;
+    scannedBooks: string;
+    possibleDuplicates: string;
+    editionDecisions: string;
+    all: string;
+    duplicates: string;
+    editions: string;
+    metadata: string;
+    exactDuplicate: string;
+    possibleDuplicate: string;
+    multipleEditions: string;
+    metadataNeedsReview: string;
+    exactDuplicateDescription: string;
+    possibleDuplicateDescription: string;
+    multipleEditionsDescription: string;
+    metadataNeedsReviewDescription: string;
+    exactMatch: string;
+    possibleMatch: string;
+    differentEditions: string;
+    review: string;
+    viewEditions: string;
+    reviewBook: string;
+    coverIssue: string;
+    authorIssue: string;
+    isbnIssue: string;
+    publisherIssue: string;
+    yearIssue: string;
+    noAutomaticCleanup: string;
+    ownerOnlyNote: string;
+    noHealthFindings: string;
+  };
   organization: {
     categoryLabel: string;
     allCategories: string;
@@ -316,6 +354,10 @@ export interface Dictionary {
     enrichNoImprovements: string;
     enrichUnavailable: string;
     genreCountLabel: string;
+    preferredEditionLabel: string;
+    setPreferredEdition: string;
+    preferredEditionUpdated: string;
+    preferredEditionUpdateError: string;
   };
   personalBook: {
     title: string;
@@ -876,6 +918,44 @@ export const dictionaries: Record<Locale, Dictionary> = {
       booksCount: 'books',
       privacyNote: 'Insights are based only on your library data. Private Notes and Quotes are not used, and no AI or provider analysis runs.',
     },
+    health: {
+      title: 'Library Health',
+      subtitle: 'Review possible duplicates, editions, and metadata issues in your library.',
+      navigation: 'Library Health',
+      backToLibrary: 'Back to My Library',
+      healthyTitle: 'Your library looks good.',
+      healthyDescription: 'No duplicate or edition issues need your attention.',
+      itemsToReview: '{count} items to review',
+      scannedBooks: '{count} books checked',
+      possibleDuplicates: '{count} possible duplicates',
+      editionDecisions: '{count} edition decisions',
+      all: 'All',
+      duplicates: 'Duplicates',
+      editions: 'Editions',
+      metadata: 'Metadata',
+      exactDuplicate: 'Exact duplicate',
+      possibleDuplicate: 'Possible duplicate work',
+      multipleEditions: 'Multiple editions available',
+      metadataNeedsReview: 'Metadata needs review',
+      exactDuplicateDescription: 'The same validated identity appears more than once in your library.',
+      possibleDuplicateDescription: 'The title and primary author match, but the canonical Works are different.',
+      multipleEditionsDescription: 'Different editions are legitimate and are not duplicate errors.',
+      metadataNeedsReviewDescription: 'Important edition details are missing or invalid.',
+      exactMatch: 'Exact match',
+      possibleMatch: 'Possible match',
+      differentEditions: 'Different editions',
+      review: 'Review',
+      viewEditions: 'View editions',
+      reviewBook: 'Review book',
+      coverIssue: 'cover',
+      authorIssue: 'author',
+      isbnIssue: 'ISBN',
+      publisherIssue: 'publisher',
+      yearIssue: 'publication year',
+      noAutomaticCleanup: 'Nothing is changed automatically. Review each item before taking action.',
+      ownerOnlyNote: 'This review is private to your library.',
+      noHealthFindings: 'No findings match this view.',
+    },
     organization: {
       categoryLabel: 'Category',
       allCategories: 'All categories',
@@ -990,6 +1070,10 @@ export const dictionaries: Record<Locale, Dictionary> = {
       enrichNoImprovements: 'No reliable metadata improvements were found.',
       enrichUnavailable: 'Metadata services are temporarily unavailable. Please try again later.',
       genreCountLabel: '{count} genre(s)',
+      preferredEditionLabel: 'Preferred edition',
+      setPreferredEdition: 'Set as preferred edition',
+      preferredEditionUpdated: 'Preferred edition updated.',
+      preferredEditionUpdateError: 'The preferred edition could not be updated.',
     },
     personalBook: {
       title: 'Personal',
@@ -1548,6 +1632,44 @@ export const dictionaries: Record<Locale, Dictionary> = {
       booksCount: 'kitap',
       privacyNote: 'İstatistikler yalnızca kütüphane verilerinize dayanır. Özel Notlar ve Alıntılar kullanılmaz; AI veya sağlayıcı analizi çalıştırılmaz.',
     },
+    health: {
+      title: 'Kütüphane Sağlığı',
+      subtitle: 'Kütüphanenizdeki olası tekrarları, baskıları ve bilgi eksiklerini inceleyin.',
+      navigation: 'Kütüphane Sağlığı',
+      backToLibrary: 'Kütüphaneme dön',
+      healthyTitle: 'Kütüphaneniz iyi görünüyor.',
+      healthyDescription: 'İlginizi gerektiren tekrar veya baskı sorunu bulunmuyor.',
+      itemsToReview: '{count} incelenecek öğe',
+      scannedBooks: '{count} kitap kontrol edildi',
+      possibleDuplicates: '{count} olası tekrar',
+      editionDecisions: '{count} baskı kararı',
+      all: 'Tümü',
+      duplicates: 'Tekrarlar',
+      editions: 'Baskılar',
+      metadata: 'Kitap bilgileri',
+      exactDuplicate: 'Kesin tekrar',
+      possibleDuplicate: 'Olası tekrar eser',
+      multipleEditions: 'Birden fazla baskı mevcut',
+      metadataNeedsReview: 'Kitap bilgileri incelenmeli',
+      exactDuplicateDescription: 'Aynı doğrulanmış kimlik kütüphanenizde birden fazla kez görünüyor.',
+      possibleDuplicateDescription: 'Başlık ve birincil yazar eşleşiyor, ancak eser kayıtları farklı.',
+      multipleEditionsDescription: 'Farklı baskılar geçerlidir ve tekrar hatası değildir.',
+      metadataNeedsReviewDescription: 'Önemli baskı bilgileri eksik veya geçersiz.',
+      exactMatch: 'Kesin eşleşme',
+      possibleMatch: 'Olası eşleşme',
+      differentEditions: 'Farklı baskılar',
+      review: 'İncele',
+      viewEditions: 'Baskıları gör',
+      reviewBook: 'Kitabı incele',
+      coverIssue: 'kapak',
+      authorIssue: 'yazar',
+      isbnIssue: 'ISBN',
+      publisherIssue: 'yayınevi',
+      yearIssue: 'yayın yılı',
+      noAutomaticCleanup: 'Hiçbir şey otomatik olarak değiştirilmez. Her öğeyi inceleyip sonra karar verin.',
+      ownerOnlyNote: 'Bu inceleme yalnızca sizin kütüphanenize özeldir.',
+      noHealthFindings: 'Bu görünümle eşleşen bulgu yok.',
+    },
     organization: {
       categoryLabel: 'Kategori',
       allCategories: 'Tüm kategoriler',
@@ -1662,6 +1784,10 @@ export const dictionaries: Record<Locale, Dictionary> = {
       enrichNoImprovements: 'Güvenilir bir bilgi iyileştirmesi bulunamadı.',
       enrichUnavailable: 'Bilgi hizmetlerine şu anda ulaşılamıyor. Lütfen daha sonra tekrar deneyin.',
       genreCountLabel: '{count} tür',
+      preferredEditionLabel: 'Tercih edilen baskı',
+      setPreferredEdition: 'Tercih edilen baskı yap',
+      preferredEditionUpdated: 'Tercih edilen baskı güncellendi.',
+      preferredEditionUpdateError: 'Tercih edilen baskı güncellenemedi.',
     },
     personalBook: {
       title: 'Kişisel',

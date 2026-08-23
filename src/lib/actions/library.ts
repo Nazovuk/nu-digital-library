@@ -591,6 +591,44 @@ export async function updateEntryStatus(entryId: string, newStatus: BookStatus):
   return { success: true };
 }
 
+export async function setPreferredEditionAction(entryId: string, editionId: string): Promise<{ success: boolean; error?: string }> {
+  const supabase = await createServerClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return { success: false, error: 'Authentication required' };
+  if (!z.string().uuid().safeParse(entryId).success || !z.string().uuid().safeParse(editionId).success) {
+    return { success: false, error: 'Invalid edition selection' };
+  }
+
+  const { data: entry, error: entryError } = await supabase
+    .from('user_library_entries')
+    .select('id, user_id, work_id')
+    .eq('id', entryId)
+    .eq('user_id', user.id)
+    .maybeSingle();
+  if (entryError || !entry) return { success: false, error: 'Library entry not found' };
+
+  const { data: edition, error: editionError } = await supabase
+    .from('books')
+    .select('id, work_id')
+    .eq('id', editionId)
+    .maybeSingle();
+  if (editionError || !edition || edition.work_id !== entry.work_id) {
+    return { success: false, error: 'Edition does not belong to this Work' };
+  }
+
+  const { error } = await supabase
+    .from('user_library_entries')
+    .update({ preferred_edition_id: editionId })
+    .eq('id', entry.id)
+    .eq('user_id', user.id);
+  if (error) return { success: false, error: 'Preferred edition could not be updated' };
+
+  revalidatePath('/library');
+  revalidatePath('/library/health');
+  revalidatePath(`/library/${entry.id}`);
+  return { success: true };
+}
+
 const updateReadDateSchema = z.object({
   entryId: z.string().uuid(),
   readAt: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Invalid date format'),
