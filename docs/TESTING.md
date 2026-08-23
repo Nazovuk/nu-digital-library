@@ -102,3 +102,9 @@ NU Digital Library requires empirical runtime verification before any phase or f
 - Component tests prove Profile placement, JSON-only selection, preview summaries, ambiguous/invalid review, sharing warning, disabled duplicate actions, named confirmation, cancel/import paths, live errors/results, EN/TR parity, 44px targets, and 320px-safe stacking.
 - `supabase/tests/database/v12g_safe_library_import.test.sql` proves RPC ACLs, write-free preview, canonical ISBN and no-ISBN matching, ambiguous review, conservative owner/canonical preservation, Category/Note/Quote merge and dedupe, no arbitrary Genre or sharing restoration, idempotent replay, cross-owner isolation, and full transaction rollback.
 - Production qualification is read-only: inspect validation, preview, confirmation/cancel, responsiveness, and visible post-deploy integrity without confirming a real owner import or creating cleanup data.
+
+### 3.11 V1.3A Library Surface + Insights regression
+
+- Library surface tests call the real `LibraryClientView`, `StatusFilter`, `LibraryOrganizationFilters`, `SearchBar`, and `SortSelect` and prove status counts, a distinct Insights link without status URL mutation, compact responsive toolbar ordering, five-column desktop density, preserved card identity, and empty-state behavior.
+- Insights tests call the real aggregation and dashboard modules and prove all status counts/percentages, rated-only average, unrated and no-rating states, month/year `added_at` grouping, top owner Categories, canonical Genres, textual chart equivalents, EN rendering, and 320px-safe empty structure.
+- Query-boundary tests prove server-side owner authentication, bounded bulk reads, no share tokens, Notes/Quotes bodies, evidence/session metadata, service-role use, providers, or writes. No schema, migration, RPC, or production write is part of V1.3A.

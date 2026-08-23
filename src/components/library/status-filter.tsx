@@ -1,7 +1,9 @@
 'use client';
 
 import * as React from 'react';
+import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
+import { BarChart3 } from 'lucide-react';
 import type { Dictionary } from '@/lib/utils/i18n';
 import { bookStatusToneClass, type BookStatus } from '@/lib/ui/book-status';
 
@@ -9,6 +11,7 @@ interface StatusFilterProps {
   currentStatus: BookStatus | null;
   dict: Dictionary;
   counts?: { all: number; read: number; reading: number; want_to_read: number; to_buy: number };
+  insightsActive?: boolean;
 }
 
 const STATUSES: { key: BookStatus | null; dictKey: 'filterAll' | 'filterRead' | 'filterReading' | 'filterWantToRead' | 'filterToBuy' }[] = [
@@ -19,7 +22,7 @@ const STATUSES: { key: BookStatus | null; dictKey: 'filterAll' | 'filterRead' | 
   { key: 'to_buy', dictKey: 'filterToBuy' },
 ];
 
-export function StatusFilter({ currentStatus, dict, counts }: StatusFilterProps) {
+export function StatusFilter({ currentStatus, dict, counts, insightsActive = false }: StatusFilterProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
 
@@ -78,6 +81,19 @@ export function StatusFilter({ currentStatus, dict, counts }: StatusFilterProps)
           </button>
         );
       })}
+      <Link
+        href="/library/insights"
+        aria-current={insightsActive ? 'page' : undefined}
+        data-testid="library-insights-link"
+        className={`inline-flex h-11 flex-shrink-0 items-center gap-1.5 whitespace-nowrap rounded-control border px-3 text-xs font-semibold transition-colors sm:px-4 sm:text-sm ${
+          insightsActive
+            ? 'border-action bg-action/10 text-action'
+            : 'border-slate-800 bg-slate-900 text-slate-400 hover:border-slate-700 hover:text-slate-200'
+        }`}
+      >
+        <BarChart3 className="h-4 w-4" aria-hidden="true" />
+        {dict.insights.title}
+      </Link>
     </nav>
   );
 }

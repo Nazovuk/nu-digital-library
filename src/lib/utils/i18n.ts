@@ -176,6 +176,30 @@ export interface Dictionary {
     didYouMeanPrefix: string;
     didYouMeanSuffix: string;
   };
+  insights: {
+    title: string;
+    subtitle: string;
+    backToLibrary: string;
+    totalBooks: string;
+    read: string;
+    reading: string;
+    wantToRead: string;
+    toBuy: string;
+    averageRating: string;
+    ratedBooks: string;
+    statusDistribution: string;
+    booksAddedOverTime: string;
+    ratingDistribution: string;
+    topCategories: string;
+    topGenres: string;
+    noRatingsYet: string;
+    noCategoriesYet: string;
+    noGenresYet: string;
+    emptyTitle: string;
+    emptyDescription: string;
+    addBook: string;
+    booksCount: string;
+  };
   organization: {
     categoryLabel: string;
     allCategories: string;
@@ -824,6 +848,30 @@ export const dictionaries: Record<Locale, Dictionary> = {
       didYouMeanPrefix: 'Did you mean ',
       didYouMeanSuffix: '?',
     },
+    insights: {
+      title: 'Insights',
+      subtitle: 'A clear view of your personal library, based on the books you have added.',
+      backToLibrary: 'Back to My Library',
+      totalBooks: 'Total books',
+      read: 'Read',
+      reading: 'Reading',
+      wantToRead: 'Want to Read',
+      toBuy: 'To Buy',
+      averageRating: 'Average rating',
+      ratedBooks: '{count} rated books',
+      statusDistribution: 'Status distribution',
+      booksAddedOverTime: 'Books added over time',
+      ratingDistribution: 'Rating distribution',
+      topCategories: 'Top categories',
+      topGenres: 'Top genres',
+      noRatingsYet: 'No ratings yet',
+      noCategoriesYet: 'No personal categories yet',
+      noGenresYet: 'No genres available for these books yet',
+      emptyTitle: 'Your insights will appear here',
+      emptyDescription: 'Add a few books to see status, rating, growth, category and genre patterns.',
+      addBook: 'Add your first book',
+      booksCount: 'books',
+    },
     organization: {
       categoryLabel: 'Category',
       allCategories: 'All categories',
@@ -1469,6 +1517,30 @@ export const dictionaries: Record<Locale, Dictionary> = {
       addWithoutCoverButton: 'Kapaksız Ekle',
       didYouMeanPrefix: '',
       didYouMeanSuffix: ' mi demek istediniz?',
+    },
+    insights: {
+      title: 'İstatistikler',
+      subtitle: 'Eklediğiniz kitaplara göre kişisel kütüphanenizin anlaşılır bir görünümü.',
+      backToLibrary: 'Kütüphaneme dön',
+      totalBooks: 'Toplam kitap',
+      read: 'Okundu',
+      reading: 'Okunuyor',
+      wantToRead: 'Okumak İstiyorum',
+      toBuy: 'Satın Alınacak',
+      averageRating: 'Ortalama puan',
+      ratedBooks: '{count} puanlı kitap',
+      statusDistribution: 'Durum dağılımı',
+      booksAddedOverTime: 'Zamana göre eklenen kitaplar',
+      ratingDistribution: 'Puan dağılımı',
+      topCategories: 'Öne çıkan kategoriler',
+      topGenres: 'Öne çıkan türler',
+      noRatingsYet: 'Henüz puan yok',
+      noCategoriesYet: 'Henüz kişisel kategori yok',
+      noGenresYet: 'Bu kitaplar için henüz tür bulunmuyor',
+      emptyTitle: 'İstatistikleriniz burada görünecek',
+      emptyDescription: 'Durum, puan, büyüme, kategori ve tür desenlerini görmek için birkaç kitap ekleyin.',
+      addBook: 'İlk kitabınızı ekleyin',
+      booksCount: 'kitap',
     },
     organization: {
       categoryLabel: 'Kategori',

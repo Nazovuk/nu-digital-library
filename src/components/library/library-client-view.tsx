@@ -352,30 +352,28 @@ export function LibraryClientView({
 
       {/* Utility toolbar */}
       {hasAnyBooks && (
-        <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:flex-wrap" data-testid="library-utility-toolbar">
-          <div className="flex min-w-0 w-full flex-col gap-3 sm:flex-row sm:items-center">
-            <div className="min-w-0 flex-1">
-              <SearchBar currentQuery={currentQuery} dict={dict} />
-            </div>
-            <div className="flex min-w-0 items-center gap-3 sm:flex-shrink-0">
-              <SortSelect currentSort={currentSort || 'added_at'} dict={dict} />
-              <button
-                type="button"
-                onClick={toggleSelectionMode}
-                aria-pressed={isSelectionMode}
-                className={`inline-flex h-11 flex-shrink-0 items-center gap-2 rounded-control border px-3 text-sm font-semibold transition-colors sm:px-4 ${
-                  isSelectionMode
-                    ? 'border-action bg-action/10 text-action'
-                    : 'border-line bg-surface text-content-secondary hover:border-line-strong hover:bg-surface-elevated hover:text-content'
-                }`}
-                data-testid="toggle-selection-mode-button"
-              >
-                <CheckSquare className="h-4 w-4" aria-hidden="true" />
-                <span>{dict.library.selectButton}</span>
-              </button>
-            </div>
+        <div className="flex min-w-0 grid-cols-1 flex-col gap-3 sm:flex-row sm:grid sm:grid-cols-[minmax(0,1fr)_auto_auto_auto] sm:items-center" data-testid="library-utility-toolbar">
+          <div className="min-w-0">
+            <SearchBar currentQuery={currentQuery} dict={dict} />
           </div>
-          <LibraryOrganizationFilters categories={categories} genres={genres} currentCategoryId={currentCategoryId} currentGenreId={currentGenreId} currentRating={currentRating} currentHasNotes={currentHasNotes} currentHasQuotes={currentHasQuotes} onManageCategories={() => setShowCategoryManager(true)} dict={dict} />
+          <div className="flex min-w-0 items-center gap-2 sm:contents" data-testid="library-toolbar-controls">
+            <LibraryOrganizationFilters categories={categories} genres={genres} currentCategoryId={currentCategoryId} currentGenreId={currentGenreId} currentRating={currentRating} currentHasNotes={currentHasNotes} currentHasQuotes={currentHasQuotes} onManageCategories={() => setShowCategoryManager(true)} dict={dict} />
+            <SortSelect currentSort={currentSort || 'added_at'} dict={dict} />
+            <button
+              type="button"
+              onClick={toggleSelectionMode}
+              aria-pressed={isSelectionMode}
+              className={`inline-flex h-11 flex-1 flex-shrink-0 items-center justify-center gap-2 rounded-control border px-2 text-sm font-semibold transition-colors sm:w-auto sm:flex-none sm:px-4 ${
+                isSelectionMode
+                  ? 'border-action bg-action/10 text-action'
+                  : 'border-line bg-surface text-content-secondary hover:border-line-strong hover:bg-surface-elevated hover:text-content'
+              }`}
+              data-testid="toggle-selection-mode-button"
+            >
+              <CheckSquare className="h-4 w-4" aria-hidden="true" />
+              <span>{dict.library.selectButton}</span>
+            </button>
+          </div>
         </div>
       )}
 
@@ -410,7 +408,7 @@ export function LibraryClientView({
         />
       ) : (
         <div
-          className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-5 md:grid-cols-4 lg:grid-cols-5 lg:gap-6"
+          className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 md:grid-cols-4 lg:grid-cols-5 lg:gap-5"
           data-testid="book-grid"
         >
           {displayedEntries.map((entry) => (

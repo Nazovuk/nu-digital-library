@@ -81,3 +81,10 @@
 - **Two-step consent**: Preview resolves identity without mutation. A named confirmation dialog is required before the atomic write action; duplicate submissions are disabled.
 - **Conservative persistence**: Exact ISBN or unambiguous normalized title/primary-author identity is required. Ambiguous records are review-only. Existing owner/canonical values win, arbitrary Genres are ignored, and exported sharing state/tokens cannot activate sharing.
 - **Atomicity and disclosure**: The confirmed batch uses a fixed-search-path private function and transaction-scoped identity locks. Any persistence error rolls back the full batch. UI errors and results expose bounded status/counts, never SQL, internal identifiers, credentials, or tokens.
+
+## 10. Owner Library Insights Boundary
+
+- **Authentication**: `/library/insights` obtains the current user with server-side `supabase.auth.getUser()` and redirects unauthenticated requests to sign-in.
+- **Read-only allowlist**: `getLibraryInsights(userId)` reads only owner entry status, `added_at`, and rating plus owner Category names and canonical Genre names through bounded bulk queries. It performs no insert/update/delete/RPC/provider call.
+- **Private-field exclusion**: Insights never selects share tokens, sharing flags, Notes/Quotes bodies or identifiers, metadata evidence, auth/session data, page progress, timers, streaks, goals, or reading-session metrics.
+- **No public expansion**: The route is inside the authenticated app layout and does not alter public share functions, public payloads, RLS, or database schema.

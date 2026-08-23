@@ -37,7 +37,7 @@ export function SortSelect({ currentSort, dict }: SortSelectProps) {
   };
 
   return (
-    <div className="relative flex min-w-0 flex-1 items-center sm:w-48 sm:flex-none" data-testid="sort-select">
+    <div className="relative flex min-w-0 w-full flex-1 items-center sm:w-40 sm:flex-none" data-testid="sort-select">
       <ArrowDownUp className="pointer-events-none absolute left-3 h-4 w-4 text-content-muted" aria-hidden="true" />
       <select
         data-testid="sort-select-input"

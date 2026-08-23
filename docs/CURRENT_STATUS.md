@@ -331,3 +331,10 @@
 ## Next Steps
 - Product Owner physical validation on deployed iPhone/PWA build.
 - Phase 5 — AI Summaries, Categorization & Recommendations.
+
+## V1.3A — Library Surface + Insights (2026-08-23)
+
+- Optimized the owner `/library` surface without changing discovery, status, selection, sharing, or card behavior: the status row keeps all counts and adds a distinct `/library/insights` link; Search, Filters, Sort, and Select share one responsive toolbar; the grid keeps the existing card identity with denser responsive spacing.
+- Added authenticated owner-only `/library/insights`. It is read-only and uses a dedicated `getLibraryInsights(userId)` query plus bounded bulk category/genre reads. It does not select share tokens, Notes/Quotes bodies, evidence, session metadata, provider data, or page/session metrics.
+- Insights includes total/status counts, textual status percentages, unrated-safe average rating, rating distribution, `added_at` growth (month or year grouping), owner Categories, and canonical Genres. Empty libraries render one intentional empty state.
+- Focused V1.3A production-code tests cover aggregation, read-only query boundaries, Library surface behavior, responsive structure, accessibility labels, EN strings, and dashboard empty states.

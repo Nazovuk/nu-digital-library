@@ -89,6 +89,7 @@ Optional supporting attribution: *by Nazov Ventures* (kept subtle and secondary 
 | FR-17 | Library Organization | Select up to 100 visible personal Library Entries and atomically add/remove a Category, change status, or confirm personal-entry removal without canonical metadata mutation | V1.2E |
 | FR-18 | Data Ownership | Let the authenticated owner download a versioned complete-library JSON backup and a spreadsheet-friendly CSV summary without internal IDs, tokens, evidence, or public annotation exposure | V1.2F |
 | FR-19 | Data Restore | Let the authenticated owner strictly validate, preview, confirm, and idempotently import a version-1 NU Digital Library JSON backup while preserving canonical identity, owner data, privacy, and ambiguous-item review | V1.2G |
+| FR-20 | Library Insights | Provide an authenticated, read-only `/library/insights` dashboard using owner library status, rating, `added_at`, personal Category, and canonical Genre data without page/session metrics or private annotation bodies | V1.3A |
 
 ---
 
