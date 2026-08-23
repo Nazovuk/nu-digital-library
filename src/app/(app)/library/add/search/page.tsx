@@ -248,11 +248,15 @@ export default function CatalogSearchPage() {
                       <div className="flex items-start justify-between gap-4">
                         <button type="button" onClick={() => setSelectedCandidate(group.primaryCandidate)} className="group flex flex-1 items-start gap-4 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-action rounded-control">
                           {group.primaryCandidate.coverUrl ? (
-                            <img
-                              src={group.primaryCandidate.coverUrl}
-                              alt={group.title}
-                              className="w-14 h-20 object-cover rounded-lg border border-slate-700/60 shadow-md flex-shrink-0 group-hover:scale-105 transition-transform"
-                            />
+                            <>
+                              {/* Candidate covers come from bounded provider URLs with runtime validation. */}
+                              {/* eslint-disable-next-line @next/next/no-img-element */}
+                              <img
+                                src={group.primaryCandidate.coverUrl}
+                                alt={group.title}
+                                className="w-14 h-20 object-cover rounded-lg border border-slate-700/60 shadow-md flex-shrink-0 group-hover:scale-105 transition-transform"
+                              />
+                            </>
                           ) : (
                             <div className="w-14 h-20 bg-slate-800 rounded-lg border border-slate-700/60 flex flex-col items-center justify-center text-slate-500 text-xs flex-shrink-0">
                               <BookOpen className="w-5 h-5 mb-1" />
@@ -308,7 +312,11 @@ export default function CatalogSearchPage() {
                               >
                                 <div className="flex items-center gap-3 min-w-0">
                                   {ed.coverUrl ? (
-                                    <img src={ed.coverUrl} alt={ed.title} className="w-8 h-12 object-cover rounded border border-slate-700/60" />
+                                    <>
+                                      {/* Candidate covers come from bounded provider URLs with runtime validation. */}
+                                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                                      <img src={ed.coverUrl} alt={ed.title} className="w-8 h-12 object-cover rounded border border-slate-700/60" />
+                                    </>
                                   ) : (
                                     <div className="w-8 h-12 bg-slate-800 rounded flex items-center justify-center text-slate-500 text-[10px]">
                                       <BookOpen className="w-3.5 h-3.5" />

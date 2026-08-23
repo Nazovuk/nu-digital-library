@@ -137,12 +137,16 @@ export function BookCandidateConfirmation({
       {/* Book Candidate Card */}
       <div className="flex flex-col sm:flex-row items-center sm:items-start gap-6 bg-slate-950/60 border border-slate-800/80 rounded-xl p-4 sm:p-6">
         {displayCover ? (
-          <img
-            src={displayCover}
-            alt={displayTitle}
-            className="w-32 h-44 object-cover rounded-lg border border-slate-700/60 shadow-lg flex-shrink-0"
-            data-testid="candidate-cover"
-          />
+          <>
+            {/* Candidate covers are dynamic provider URLs and may be user-selected previews. */}
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={displayCover}
+              alt={displayTitle}
+              className="w-32 h-44 object-cover rounded-lg border border-slate-700/60 shadow-lg flex-shrink-0"
+              data-testid="candidate-cover"
+            />
+          </>
         ) : (
           <div className="w-32 h-44 bg-slate-800/80 rounded-lg border border-slate-700/60 flex flex-col items-center justify-center p-3 text-center flex-shrink-0">
             <BookPlus className="w-8 h-8 text-slate-600 mb-2" />

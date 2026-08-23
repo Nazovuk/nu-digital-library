@@ -60,12 +60,16 @@ export function Header({ currentLocale = 'en', userEmail = null, avatarUrl = nul
           aria-label={dict.branding.title}
         >
           {isAuthenticated && avatarUrl ? (
-            <img
-              src={avatarUrl}
-              alt={dict.nav.profile}
-              className="h-9 w-9 shrink-0 rounded-full border border-amber-500/50 object-cover"
-              data-testid="header-user-avatar"
-            />
+            <>
+              {/* User avatar URLs may be signed/private; keep the auth shell independent of remotePatterns. */}
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={avatarUrl}
+                alt={dict.nav.profile}
+                className="h-9 w-9 shrink-0 rounded-full border border-amber-500/50 object-cover"
+                data-testid="header-user-avatar"
+              />
+            </>
           ) : (
             <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-control bg-action text-action-foreground" data-testid="header-nu-icon">
               <BookOpen className="h-5 w-5" aria-hidden="true" />

@@ -57,7 +57,8 @@
 ---
 
 ## ADR-008: Abstracted Server-Side AI Service Layer
-- **Status**: Decided
+
+- **Status**: SUPERSEDED by ADR-037 (V1.3 Product Completion); retained as historical architecture.
 - **Context**: AI is needed for category assignment, topic tagging, concise spoiler-free summaries, and recommendations with rationale. Provider flexibility is essential.
 - **Decision**: Abstract all AI calls behind a server-side `IAIService` interface. Initial implementation backed by Google Gemini API / OpenAI API.
 - **Consequences**: API keys remain securely hidden on server; underlying AI model can be swapped without modifying client components; responses cached in DB to minimize API costs.
@@ -175,7 +176,8 @@
 ---
 
 ## ADR-021: Free-First & Bring Your Own Provider (BYOP) AI Architecture
-- **Status**: Decided & Implemented in Phase 4 Extension
+
+- **Status**: SUPERSEDED by ADR-037 (V1.3 Product Completion) for current product scope; retained as historical provider work.
 - **Context**: Product rule mandates that NU Digital Library must not require the Product Owner to fund per-user AI usage, while giving users full control to connect their own OpenAI, Gemini, Anthropic, or custom OpenAI-compatible API keys.
 - **Decision**:
   1. *Key Isolation*: Dedicated 32-byte `PROVIDER_ENCRYPTION_KEY` and `PROVIDER_ENCRYPTION_KEY_VERSION` secrets using AES-256-GCM. Fails closed if missing or malformed (no Supabase service role fallback).
@@ -379,3 +381,25 @@
   2. Keep chip removal as an explicit current-book-only unassignment; keep rename library-wide; keep delete owner-library-wide with assignment-count confirmation.
   3. Reuse existing Category actions, RLS, normalized uniqueness, and cascade junction cleanup. Do not add migration, RPC, or book deletion behavior.
 - **Consequences**: Category corrections are contextual and explicit while the single Category architecture and all book/personal data semantics remain unchanged.
+
+## ADR-037: V1.3 Product Completion and Maintenance Mode
+
+- **Status**: Decided & Implemented in V1.3.1
+- **Context**: The approved Library, personal-data, metadata-quality, sharing and portability surfaces now cover the intended NU Digital Library promise. Earlier documents still described AI summaries, recommendations, social/reading features and unfinished phase work as current requirements.
+- **Decision**:
+  1. Declare V1.3 product-complete with a small polish backlog.
+  2. Treat the current operating mode as maintenance and real-usage feedback; no evidence-backed V1.4 milestone is currently justified.
+  3. Keep AI summaries/recommendations, social features, reading tracking, ebook features, household/loan management and automatic background enrichment outside the current product.
+  4. Admit a future feature only after evidence of a recurring owner problem, material core-product impact, an actual gap in the existing product and justified complexity.
+  5. Preserve older AI/provider and phase decisions as historical records only, marked superseded where they conflict with this decision.
+- **Consequences**: Documentation has one current product authority, maintenance work remains bounded, and no product behavior, schema, RLS, RPC, migration or public payload changes are implied by this decision.
+
+## ADR-038: Canonical Authors in Public Shared Book Payloads
+
+- **Status**: Decided & Implemented in V1.3.2
+- **Context**: Public shared Books showed `Unknown author` even when the canonical Work had authors. The public server path attempted a direct `work_authors` read, but that junction is intentionally authenticated-only.
+- **Decision**:
+  1. Keep `work_authors` closed to `anon` and project only ordered canonical author names from the existing `SECURITY DEFINER` fixed-shape public Library/Book RPCs.
+  2. Hydrate public clients from `author_names` with local non-database identifiers; never expose internal author or Work relation IDs for this purpose.
+  3. Preserve the public privacy allowlist and all existing title, cover, edition and profile behavior. A true authorless Work returns an empty list and uses the localized fallback; RPC/query errors remain errors.
+- **Consequences**: Public Book and Library author identity is restored without broad table access, private payload widening, a second public endpoint or a title/UI redesign.

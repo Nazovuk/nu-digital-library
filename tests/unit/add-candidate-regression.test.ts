@@ -16,6 +16,7 @@ vi.mock('@/lib/supabase/server', () => ({
       }),
     },
     rpc: async (funcName: string, params: Record<string, unknown>) => {
+      void params;
       if (funcName === 'add_identified_book_to_library') {
         return { data: 'test-entry-uuid-5678', error: null };
       }

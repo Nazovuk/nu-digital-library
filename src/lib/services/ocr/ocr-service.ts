@@ -190,6 +190,8 @@ export async function recognizeCoverText(
   onProgress?: (progress: number, status: string) => void,
   existingWorker?: unknown
 ): Promise<OcrTextResult> {
+  // Locale is part of the public OCR contract; the bilingual worker currently uses both models.
+  void _locale;
   if (existingWorker) {
     return recognizeWithWorker(existingWorker, imageBlob);
   }

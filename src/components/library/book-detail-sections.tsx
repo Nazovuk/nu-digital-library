@@ -36,7 +36,11 @@ export function BookDetailHero({ book, authors, displayTitle, status, dict }: Bo
         data-testid="book-detail-cover"
       >
         {book.cover_url ? (
-          <img src={book.cover_url} alt={displayTitle} className="h-full w-full object-cover" />
+          <>
+            {/* Canonical covers may be provider/storage URLs; runtime cover validation remains authoritative. */}
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={book.cover_url} alt={displayTitle} className="h-full w-full object-cover" />
+          </>
         ) : (
           <div className="flex h-full w-full items-center justify-center">
             <div className="flex flex-col items-center gap-2 px-2 text-center text-content-muted">

@@ -178,7 +178,7 @@ describeLiveDbWrites('P0 Permanent Regression Fixtures — İnsan Sonrası & War
     expect(rpcRes).toBeDefined();
 
     console.log('--- RPC RES ---', rpcRes);
-    const { entryId, workId, editionId } = rpcRes as unknown as RpcResult;
+    const { entryId } = rpcRes as unknown as RpcResult;
     expect(entryId).toBeDefined();
 
     // 4. PERSISTED DATABASE EVIDENCE ASSERTIONS

@@ -422,6 +422,8 @@ function CoverScanForm() {
               {/* Image Preview */}
               <div className="space-y-3">
                 <div className="relative aspect-[2/3] bg-slate-950 rounded-xl overflow-hidden border border-slate-800 shadow-xl">
+                  {/* Camera/upload preview can be a local blob/data URL; keep it outside Next Image optimization. */}
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img src={imagePreviewUrl} alt="Cover preview" className="w-full h-full object-contain bg-slate-950 p-1" />
                   {isProcessing && (
                     <div className="absolute inset-0 bg-slate-950/80 backdrop-blur-sm flex flex-col items-center justify-center p-4 text-center space-y-3">
@@ -521,11 +523,15 @@ function CoverScanForm() {
                           className="flex min-h-16 w-full items-center gap-4 rounded-xl border border-slate-800 bg-slate-900 p-3 text-left transition-colors hover:border-amber-500/50 hover:bg-slate-800/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500"
                         >
                           {candidate.coverUrl ? (
-                            <img
-                              src={candidate.coverUrl}
-                              alt={candidate.title}
-                              className="w-10 h-14 object-cover rounded-md border border-slate-700/50 flex-shrink-0"
-                            />
+                            <>
+                              {/* Candidate covers come from bounded provider URLs with runtime validation. */}
+                              {/* eslint-disable-next-line @next/next/no-img-element */}
+                              <img
+                                src={candidate.coverUrl}
+                                alt={candidate.title}
+                                className="w-10 h-14 object-cover rounded-md border border-slate-700/50 flex-shrink-0"
+                              />
+                            </>
                           ) : (
                             <div className="w-10 h-14 bg-slate-800 rounded-md flex items-center justify-center text-slate-500 text-[10px] flex-shrink-0">
                               {dict.coverScan.noCover}

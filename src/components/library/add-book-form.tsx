@@ -261,6 +261,8 @@ export function AddBookForm({ dict, initialIsbn }: AddBookFormProps) {
 
         {coverPreviewUrl ? (
           <div className="relative aspect-[2/3] w-36 overflow-hidden rounded-xl border border-slate-700 bg-slate-900 shadow-md">
+            {/* Local upload preview may be a blob/data URL and is not optimizer-compatible. */}
+            {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={coverPreviewUrl} alt={dict.addBook.coverLabel} className="h-full w-full object-cover" />
             <button
               type="button"

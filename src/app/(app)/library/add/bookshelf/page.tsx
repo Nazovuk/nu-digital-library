@@ -1542,6 +1542,8 @@ function BookshelfScanPageContent() {
             onPointerUp={handlePointerUpRowCrop}
             onPointerCancel={handlePointerUpRowCrop}
           >
+            {/* Dynamic camera preview; blob/data URLs and natural dimensions are required by the crop editor. */}
+            {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src={preparedImage.previewUrl}
               alt="Upright Bookshelf"
@@ -1801,6 +1803,8 @@ function BookshelfScanPageContent() {
             onPointerUp={handlePointerUpRegionHandle}
             onPointerCancel={handlePointerUpRegionHandle}
           >
+            {/* Dynamic camera preview; blob/data URLs and natural dimensions are required by the crop editor. */}
+            {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src={preparedImage.previewUrl}
               alt="Bookshelf photo"
@@ -1915,6 +1919,8 @@ function BookshelfScanPageContent() {
           {selectedBoxIndex !== null && selectedCropPreviewUrl && adjustedBoxes[selectedBoxIndex] && (
             <div className="p-4 bg-slate-950/80 border border-amber-500/30 rounded-2xl flex flex-col sm:flex-row items-center gap-4 shadow-lg">
               <div className="w-20 h-28 bg-slate-900 border border-slate-800 rounded-xl overflow-hidden flex-shrink-0 shadow-inner">
+                {/* Local crop preview may be a blob/data URL and is not optimizer-compatible. */}
+                {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={selectedCropPreviewUrl} alt="Selected region crop" className="w-full h-full object-contain" />
               </div>
 
@@ -2084,6 +2090,8 @@ function BookshelfScanPageContent() {
                     <div className="flex items-start sm:items-center gap-3.5 w-full sm:w-auto">
                       {spine.croppedSpineDataUrl && (
                         <div className="w-12 h-20 bg-slate-950 border border-slate-800 rounded-lg overflow-hidden flex-shrink-0 shadow-inner">
+                          {/* Local crop preview may be a blob/data URL and is not optimizer-compatible. */}
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
                           <img src={spine.croppedSpineDataUrl} alt="Spine crop" className="w-full h-full object-contain" />
                         </div>
                       )}

@@ -72,12 +72,16 @@ export function BookCard({
         data-testid="book-card-cover"
       >
         {coverUrl ? (
-          <img
-            src={coverUrl}
-            alt={displayTitle}
-            className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-[1.02]"
-            loading="lazy"
-          />
+          <>
+            {/* Covers are dynamic, provider/storage-backed URLs validated by the domain layer. */}
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={coverUrl}
+              alt={displayTitle}
+              className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-[1.02]"
+              loading="lazy"
+            />
+          </>
         ) : (
           <div className="flex h-full w-full items-center justify-center">
             <div className="flex flex-col items-center gap-2 text-content-muted">

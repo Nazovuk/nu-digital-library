@@ -87,11 +87,15 @@ export function DuplicateDialog({
         {displayTitle && (
           <div className="flex items-center gap-4 bg-slate-950/60 border border-slate-800/80 rounded-xl p-3">
             {coverUrl ? (
-              <img
-                src={coverUrl}
-                alt={displayTitle}
-                className="w-12 h-16 object-cover rounded-md shadow-sm border border-slate-700/50"
-              />
+              <>
+                {/* Duplicate candidates may use dynamic provider or local preview URLs. */}
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={coverUrl}
+                  alt={displayTitle}
+                  className="w-12 h-16 object-cover rounded-md shadow-sm border border-slate-700/50"
+                />
+              </>
             ) : (
               <div className="w-12 h-16 bg-slate-800 rounded-md border border-slate-700/50 flex items-center justify-center text-slate-500 text-xs">
                 {dict.duplicateModal.noCover}

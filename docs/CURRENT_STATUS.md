@@ -1,10 +1,23 @@
 # CURRENT STATUS — NU Digital Library
 
-**Last Updated**: 2026-08-22
-**Current Phase**: V1.2G — Safe Import & Restore release qualification
+**Last Updated**: 2026-08-23
+**Current Phase**: V1.3 — Product complete; maintenance / real-usage feedback
 **Production Deployment**: Live on Vercel (`https://nu-digital-library.vercel.app`)  
-**Production Baseline Before Current Release**: V1.2A through V1.2F at `c32e5ab7ef455a5ccff39c57fd706552a4661def`; V1.2G evidence is recorded only after its release gates
+**Canonical Product Decision**: `PRODUCT COMPLETE WITH SMALL POLISH BACKLOG`; no evidence-backed V1.4 milestone is currently justified
 **Canonical Local Checkout**: `/Users/nazov1907/Developer/NU Digital Library`
+
+## 2026-08-23 V1.3.2 Public Shared Book Author Restoration
+
+- Public shared Book and public Library payloads now carry the canonical Work author names through the existing fixed-shape public RPCs, in deterministic `author_order` order.
+- Root cause was an anonymous request attempting a direct `work_authors` read while that junction remains authenticated-only; the empty result was converted to `Unknown author` in the client.
+- The repair does not open `work_authors` to `anon`, expose internal author IDs, widen private fields, or change title/cover/metadata behavior. A genuine authorless Work still renders the localized fallback, while RPC failures remain errors.
+
+## 2026-08-23 V1.3 Product Completion and Maintenance Mode
+
+- V1.3 now defines the complete approved product: safe multi-modal ingestion, Work/Edition identity, owner Library Entries, lifecycle, Smart Discovery, Categories/Genres, Rating, private Notes/Quotes, bulk organization, metadata enrichment, Insights, Health, sharing, export/import, EN/TR, responsive UI and accessibility foundations.
+- AI summaries, AI recommendations, social features, reading tracking, ebook storage/reading, household/loan management, automatic background enrichment and speculative analytics are explicit non-goals, not missing V1.4 work.
+- The operating mode is maintenance and real-usage feedback. New feature milestones require evidence of a recurring owner problem, material core-product impact, an existing-product gap and justified complexity.
+- Current maintenance priorities are legitimate authenticated production browser qualification, production monitoring, security/dependency maintenance, provider compatibility, real owner feedback and scale profiling only when collection size or measured latency justifies it.
 
 ---
 
@@ -309,7 +322,9 @@
 
 ---
 
-## Technical Debt & Feature History
+## Technical Debt & Feature History (Historical / Superseded)
+
+The entries below record earlier implementation history and are not current product requirements. Current scope is defined by `docs/PRODUCT.md` and `docs/ROADMAP.md`.
 
 - **Phase 4 — Scan, Identify and Automatically Add Books**: Optimized & Production Hardened.
   - **Single-Book Ingestion Remediation**:
@@ -328,9 +343,15 @@
 
 ---
 
-## Next Steps
-- Product Owner physical validation on deployed iPhone/PWA build.
-- Phase 5 — AI Summaries, Categorization & Recommendations.
+## Current Maintenance Priorities
+
+1. Recover legitimate authenticated production browser qualification.
+2. Monitor production health and provider compatibility.
+3. Apply security and dependency maintenance.
+4. Collect real owner feedback.
+5. Profile Library scale only when real collection size or measured latency justifies it.
+
+No V1.4 feature roadmap is currently approved.
 
 ## 2026-08-23 V1.3A.1 Filter Popover + Insights Refinement
 
