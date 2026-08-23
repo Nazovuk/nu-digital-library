@@ -4,7 +4,7 @@ import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
-  AlertCircle, Check, CheckCircle2, ChevronRight, Copy, Globe, Loader2, Lock,
+  Activity, AlertCircle, Check, CheckCircle2, ChevronRight, Copy, Globe, Loader2, Lock,
   Settings2, ShieldCheck, Trash2, Unlock, Upload, User,
 } from 'lucide-react';
 import { AppPageContainer } from '@/components/layout/app-page-container';
@@ -246,6 +246,16 @@ export default function ProfilePage() {
               <p className={`min-h-4 text-xs ${copyFeedback === 'error' ? 'text-rose-300' : 'text-emerald-300'}`} aria-live="polite">{copyFeedback === 'error' ? dict.profile.copyFailed : copyFeedback === 'copied' ? dict.profile.linkCopied : ''}</p>
             </div>
           )}
+        </section>
+
+        <section aria-labelledby="library-health-heading" className="space-y-4 rounded-panel border border-line bg-surface p-4 shadow-card sm:p-6" data-testid="profile-health-section">
+          <div className="space-y-1">
+            <h2 id="library-health-heading" className="flex items-center gap-2 text-lg font-semibold text-content"><Activity className="h-5 w-5 text-action" aria-hidden="true" />{dict.profile.libraryHealthTitle}</h2>
+            <p className="max-w-2xl text-sm leading-relaxed text-content-muted">{dict.profile.libraryHealthDescription}</p>
+          </div>
+          <Link href="/library/health" className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-control border border-line-strong px-4 text-sm font-semibold text-content-secondary transition-colors hover:bg-surface-elevated hover:text-content sm:w-auto" data-testid="profile-library-health-link">
+            {dict.profile.openLibraryHealth}<ChevronRight className="h-4 w-4" aria-hidden="true" />
+          </Link>
         </section>
 
         <LibraryExportSection dict={dict} />

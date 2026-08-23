@@ -54,6 +54,12 @@ describe('V1.3A optimized Library surface', () => {
     expect(link.textContent).toContain(dict.insights.title);
   });
 
+  it('removes Library Health from the primary Library surface while retaining sharing', () => {
+    renderLibrary();
+    expect(screen.queryByTestId('library-health-link')).toBeNull();
+    expect(screen.getByTestId('share-library-button')).toBeTruthy();
+  });
+
   it('does not mark Insights current on the Library route', () => {
     renderLibrary();
     expect(screen.getByTestId('library-insights-link').getAttribute('aria-current')).toBeNull();

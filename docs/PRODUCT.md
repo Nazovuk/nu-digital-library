@@ -134,6 +134,11 @@ Optional supporting attribution: *by Nazov Ventures* (kept subtle and secondary 
 - Malformed ISBNs and same-title/different-author records never become exact duplicate claims. Findings expose owner-facing explanations and entry links, not UUIDs or implementation terms.
 - Resolution is explicit and reversible in scope: the owner may choose a linked preferred edition; no automatic delete, canonical merge, duplicate scan write, provider lookup, or AI analysis occurs.
 
+### V1.3B.1 library health information architecture
+
+- Library Health is a maintenance/data-quality capability, not a routine browsing action. Its primary Library button is removed.
+- Profile Settings provides the sole discoverability entry point, positioned after Library Sharing and before Your Data. The card links to the existing `/library/health` route without duplicating its result or query.
+
 - Post-ingestion enrichment is explicit and owner-triggered; it is not a replacement ingestion flow or a bulk/background process.
 - Google Books, Open Library, and optional configured ISBNdb are the only evidence providers. Physical ISBN, Work, preferred edition, confirmed identity, user/valid covers, Categories, personal annotations, lifecycle, and sharing are never overwritten by this path.
 - Descriptions are accepted only as genuine provider text. Genre classification uses deterministic controlled mappings from provider subjects; no LLM, embeddings, generated summary, scraping, or arbitrary taxonomy insertion participates.

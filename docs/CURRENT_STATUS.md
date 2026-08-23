@@ -354,3 +354,9 @@
 - Personal duplicate merge is intentionally unavailable because the canonical schema enforces one `user_id` + `work_id` entry. Canonical Work merge is also out of scope.
 - Book Detail now discloses the preferred edition and allows an explicit owner-only preferred-edition change when another linked edition is selected. Status, lifecycle, Categories, Rating, Notes, Quotes, and sharing are preserved.
 - **V1.3B requires no database migration; health findings are computed read-only from existing canonical data.**
+
+## V1.3B.1 — Library Health Navigation Correction (2026-08-23)
+
+- Removed the maintenance-oriented Library Health action from the primary `/library` browsing surface while retaining Insights, Share Library, status navigation, and all toolbar/grid behavior.
+- Added a compact static Library Health entry card to Profile Settings between Library Sharing and Your Data. It links to `/library/health` and does not embed or query the Health dashboard.
+- Library Health remains a Library-domain route; only its discoverability entry point moved to Settings. No Health logic, query, database, RLS, RPC, or migration changed.

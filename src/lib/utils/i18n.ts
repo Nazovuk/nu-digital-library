@@ -78,6 +78,9 @@ export interface Dictionary {
     languageDescription: string;
     sharingTitle: string;
     sharingDescription: string;
+    libraryHealthTitle: string;
+    libraryHealthDescription: string;
+    openLibraryHealth: string;
     sharingPrivateSummary: string;
     sharingPublicSummary: string;
     shareLinkLabel: string;
@@ -794,6 +797,9 @@ export const dictionaries: Record<Locale, Dictionary> = {
       languageDescription: 'Choose the language used throughout your library.',
       sharingTitle: 'Library sharing',
       sharingDescription: 'Your library stays private until you explicitly make it public.',
+      libraryHealthTitle: 'Library Health',
+      libraryHealthDescription: 'Review possible duplicates, editions, and metadata issues in your library.',
+      openLibraryHealth: 'Open Library Health',
       sharingPrivateSummary: 'Only you can view your full library.',
       sharingPublicSummary: 'Anyone with your public link can view the books in your library. Personal account controls are never shown.',
       shareLinkLabel: 'Public library link',
@@ -1508,6 +1514,9 @@ export const dictionaries: Record<Locale, Dictionary> = {
       languageDescription: 'Kütüphanenizin tamamında kullanılacak dili seçin.',
       sharingTitle: 'Kütüphane paylaşımı',
       sharingDescription: 'Siz açıkça herkese açana kadar kütüphaneniz gizli kalır.',
+      libraryHealthTitle: 'Kütüphane Sağlığı',
+      libraryHealthDescription: 'Kütüphanenizdeki olası tekrarları, baskıları ve metadata sorunlarını inceleyin.',
+      openLibraryHealth: 'Kütüphane Sağlığını Aç',
       sharingPrivateSummary: 'Kütüphanenizin tamamını yalnızca siz görebilirsiniz.',
       sharingPublicSummary: 'Herkese açık bağlantıya sahip kişiler kütüphanenizdeki kitapları görebilir. Kişisel hesap kontrolleriniz asla gösterilmez.',
       shareLinkLabel: 'Herkese açık kütüphane bağlantısı',

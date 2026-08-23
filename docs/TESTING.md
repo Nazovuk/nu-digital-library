@@ -121,3 +121,9 @@ NU Digital Library requires empirical runtime verification before any phase or f
 - Dashboard tests prove owner-facing labels, healthy/filtered states, safe entry links, no UUID/RPC/technical terminology, and explicit no-automatic-cleanup copy.
 - Query-boundary tests prove owner authentication, bounded batch reads, no Notes/Quotes/share tokens/evidence/provider/OCR fields, and no write/RPC/provider path. Book Detail tests prove preferred-edition disclosure and owner action affordances.
 - The focused gate retains the V1.3A.1, V1.3A, Book Detail, enrichment, ingestion, privacy, and mutation-firewall regressions. No database migration or production write is part of V1.3B.
+
+### 3.14 V1.3B.1 Library Health navigation correction regression
+
+- Library surface tests prove Health is absent while Insights, Share Library, status controls, toolbar, Add Book, and grid identity remain present.
+- Profile tests prove the Health section, owner-facing description, `/library/health` link, mobile-safe full-width action, and absence of embedded findings/dashboard or Health query.
+- Existing Health route/dashboard, preferred-edition, Profile export/import, V1.3A/A.1, and prior milestone regressions remain in the focused gate. No database/query/RPC/migration change is introduced.

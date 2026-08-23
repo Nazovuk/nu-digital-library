@@ -2,6 +2,9 @@ import { render, screen, fireEvent, act, waitFor } from '@testing-library/react'
 import { describe, it, expect, vi } from 'vitest';
 import ProfilePage from '../../src/app/(app)/profile/page';
 import { Header } from '../../src/components/layout/header';
+import { getDictionary } from '@/lib/utils/i18n';
+
+const dict = getDictionary('en');
 
 const routerMock = vi.hoisted(() => ({ push: vi.fn(), refresh: vi.fn() }));
 
@@ -63,6 +66,17 @@ describe('Profile Page & Locale Settings', () => {
     expect(screen.getByLabelText(/Display Name/i)).toBeDefined();
     expect(screen.getByText(/English/i)).toBeDefined();
     expect(screen.getByText(/Türkçe/i)).toBeDefined();
+  });
+
+  it('places Library Health in Profile Settings without embedding its dashboard or querying health data', async () => {
+    render(<ProfilePage />);
+
+    await screen.findByRole('heading', { name: /Profile & Settings/i });
+    const healthSection = screen.getByTestId('profile-health-section');
+    expect(healthSection.textContent).toContain(dict.profile.libraryHealthTitle);
+    expect(healthSection.textContent).toContain(dict.profile.libraryHealthDescription);
+    expect(screen.getByTestId('profile-library-health-link').getAttribute('href')).toBe('/library/health');
+    expect(screen.queryByTestId('library-health-dashboard')).toBeNull();
   });
 
   it('allows toggling library visibility between Private and Public', async () => {

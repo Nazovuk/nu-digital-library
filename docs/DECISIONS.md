@@ -348,3 +348,13 @@
   3. Do not implement personal merge while `UNIQUE(user_id, work_id)` is canonical, and do not merge canonical Works in this milestone.
   4. Keep resolution owner-confirmed and edition-safe: changing `preferred_edition_id` is the only mutation and preserves every personal, lifecycle, category, annotation, and sharing field.
 - **Consequences**: V1.3B requires no database migration; the health route is read-only and all destructive cleanup remains a later, separately authorized design.
+
+## ADR-034: Move Library Health Entry Point to Profile Settings
+
+- **Status**: Decided & Implemented in V1.3B.1
+- **Context**: The Health capability is approved, but placing a maintenance action beside routine Library browsing controls made the primary surface unnecessarily busy.
+- **Decision**:
+  1. Remove the Library Health link from `/library` without replacing it with an icon or overflow action.
+  2. Add a compact static Profile Settings card after Library Sharing and before Your Data, linking to `/library/health`.
+  3. Keep the route Library-owned and leave Health detection, preferred-edition behavior, privacy, queries, schema, RLS, RPCs, and migrations unchanged.
+- **Consequences**: Routine Library browsing is simpler while the occasional maintenance capability remains discoverable in the settings hierarchy. Profile rendering performs no Health query.
