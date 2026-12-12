@@ -1,54 +1,16 @@
 # Permanent Instructions for Antigravity AI Agents
 
-## Mandatory Security Rules (NON-NEGOTIABLE)
+## Security and authorization
 
-1. **Absolute Secret Protection**:
-   - NEVER print, quote, echo, log, display, or return any API key, database password, service role token, or credential fragment in response text, tool calls, or output logs.
-   - NEVER embed credentials directly into shell command arguments or command-line strings.
-   - Use secure environment injection, file-based input, or OS Keychain storage (`security` CLI on macOS) for secret operations.
-   - Redact all command outputs, environment dumps, and API responses before presenting them to the user.
+Keep credentials and fragments out of output, logs, command arguments and repository files. Redact sensitive command output and API responses. Use placeholders in .env.example. Only with specific authorization use secure injection, file input or OS Keychain.
 
-2. **Immediate Remediation & Verification**:
-   - Treat any credential displayed in visible logs or responses as instantly compromised.
-   - Rotate compromised credentials immediately upon exposure.
-   - Empirically verify revocation (confirm old credential returns HTTP 401/403 or auth failure) and verify active replacement credentials before declaring resolution.
-   - NEVER claim cloud integration, database connectivity, or credential rotation success without empirical runtime proof.
+Treat any visible credential as compromised. Alert the owner without quoting it and request immediate authorization before handling, rotating, revoking or testing credentials. Once authorized, verify revocation and replacement independently. Report unresolved exposure until verified. Require explicit authorization for deletion, spending, external transfer, publication, deployment and irreversible actions.
 
-## Mandatory Session Protocol
-Every Antigravity session working on NU Digital Library MUST strictly adhere to the following execution protocol:
+## Scope and completion
 
-1. **Read Specifications First**:
-   At the start of every session, you MUST read the core documentation files before performing any work:
-   - `docs/PRODUCT.md`
-   - `docs/ARCHITECTURE.md`
-   - `docs/DECISIONS.md`
-   - `docs/CURRENT_STATUS.md`
+Check relevant code and current state before edits. Use docs/PRODUCT.md and docs/ROADMAP.md for scope, docs/ARCHITECTURE.md for system boundaries, docs/DECISIONS.md for affected decisions and docs/CURRENT_STATUS.md when resuming or assessing progress. Keep unapproved gamification, social features and habit tracking out of scope.
 
-2. **Inspect Existing Codebase**:
-   Inspect the current repository files and folder structure before writing code or running modifying commands. Never make assumptions about current implementation state.
-
-3. **Follow Documented Scope Strictly**:
-   Do NOT invent unapproved features, gamification elements, social networks, or habit trackers. All work must strictly align with `docs/PRODUCT.md` and `docs/ROADMAP.md`.
-
-4. **Verify All Work with Empirical Evidence**:
-   Never claim success or declare a task finished without running build checks, linting, or automated tests to gather empirical proof.
-
-5. **Update Project Documentation**:
-   - Update `docs/CURRENT_STATUS.md` at the end of every session to reflect true progress and open risks.
-   - Update `docs/DECISIONS.md` whenever an architectural decision is modified or validated.
-
-6. **Protect Secrets & Privacy**:
-   Never write real API keys, service role secrets, or credentials into repository files or commits. Always place placeholders in `.env.example`.
-
-7. **Preserve Working Functionality**:
-   Do not overwrite existing working functionality casually. Perform surgical replacements and update dependent invocation sites.
-
-8. **Clear Session Summary Reporting**:
-   At the conclusion of your turn, provide a concise summary reporting:
-   - Files created or modified.
-   - Test results or empirical validation output.
-   - Any unresolved issues, risks, or next recommended actions.
-   - Stop and request human action ONLY when an external cloud credential or manual third-party dashboard step is genuinely required.
+Preserve working behavior and dependent callers. Verify each changed outcome using relevant evidence and the CI policy below. Update status when progress or risk changes and decisions when architecture is decided or validated. Report changes, verification and open risks. Pause only dependent work for missing authority, credentials or manual dashboard actions.
 
 ## CI Cost & Push Discipline
 
@@ -63,6 +25,6 @@ Every Antigravity session working on NU Digital Library MUST strictly adhere to 
 9. Keep authenticated browser, production, provider, migration, and write-sensitive qualification manual/on-demand.
 10. Documentation-only changes must not consume full application CI.
 11. Preserve explicit lint, typecheck, test, and build release checks; cost control must not weaken safety.
-12. Completion reports must include local verification, final SHA, exact GitHub Actions run ID, and whether any rerun occurred and why.
+12. Report local verification. Where a commit or authorized CI run exists, include the final SHA, exact run ID and any rerun reason. Mark absent evidence explicitly.
 
 Operational commands and failure handling are defined in `docs/CI_OPERATING_POLICY.md`.
