@@ -2,7 +2,7 @@
   "evaluatedAt": "2026-07-30T20:42:12.773Z",
   "imageDecoder": "Python PIL 11.1 / Node Raw Buffer",
   "fixtureImage": {
-    "path": "/Users/nazov1907/Documents/NU Digital Library/tests/fixtures/bookshelf-photo.jpg",
+    "path": "./ Digital Library/tests/fixtures/bookshelf-photo.jpg",
     "fileSize": 137600,
     "dimensions": {
       "width": 1600,

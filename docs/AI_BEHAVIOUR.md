@@ -8,7 +8,7 @@ In NU Digital Library, AI is employed strictly as an intelligent assistant for e
 ### Non-Negotiable Factuality Rule
 - **AI MUST NOT fabricate bibliographic metadata** (e.g. ISBN, publication year, author names, or page counts).
 - All factual bibliographic metadata must originate from recognized sources (Google Books API / Open Library API) or explicit user manual input.
-- AI-generated content (summaries, topic tags, recommendations) must be clearly distinguished in the UI with an "AI" visual indicator badge.
+- model-assisted content (summaries, topic tags, recommendations) must be clearly distinguished in the UI with an "AI" visual indicator badge.
 
 ---
 
