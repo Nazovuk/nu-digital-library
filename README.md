@@ -8,6 +8,10 @@ A Next.js 16 and Supabase digital library for recording, organising, and redisco
 ![License](https://img.shields.io/badge/license-MIT-blue.svg)
 ![Live](https://img.shields.io/badge/vercel-live-brightgreen.svg)
 
+## Preview
+
+![NU Digital Library preview](./docs/screenshots/preview.png)
+
 ## Features
 
 - **Zero-Entry Acquisition** - Camera barcode scan, cover scan, and live title/author search
