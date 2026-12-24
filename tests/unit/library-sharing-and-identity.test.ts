@@ -39,22 +39,22 @@ describe('Library Identity & Sharing Integration Unit & Security Matrix Tests', 
       const dictEN = getDictionary('en');
       const dictTR = getDictionary('tr');
 
-      const titleEN = dictEN.share.ownerLibraryTitle.replace('{name}', 'Nazmi Uzunov');
-      const titleTR = dictTR.share.ownerLibraryTitle.replace('{name}', 'Nazmi Uzunov');
+      const titleEN = dictEN.share.ownerLibraryTitle.replace('{name}', 'Sample Owner');
+      const titleTR = dictTR.share.ownerLibraryTitle.replace('{name}', 'Sample Owner');
 
-      expect(titleEN).toBe('Nazmi Uzunov’s Library');
-      expect(titleTR).toBe('Nazmi Uzunov kullanıcısının Kütüphanesi');
+      expect(titleEN).toBe('Sample Owner’s Library');
+      expect(titleTR).toBe('Sample Owner kullanıcısının Kütüphanesi');
     });
 
     it('formats shared book attribution prefix correctly', () => {
       const dictEN = getDictionary('en');
       const dictTR = getDictionary('tr');
 
-      const prefixEN = dictEN.share.sharedFromOwnerPrefix.replace('{name}', 'Nazmi Uzunov');
-      const prefixTR = dictTR.share.sharedFromOwnerPrefix.replace('{name}', 'Nazmi Uzunov');
+      const prefixEN = dictEN.share.sharedFromOwnerPrefix.replace('{name}', 'Sample Owner');
+      const prefixTR = dictTR.share.sharedFromOwnerPrefix.replace('{name}', 'Sample Owner');
 
-      expect(prefixEN).toBe('From Nazmi Uzunov’s Library');
-      expect(prefixTR).toBe('Nazmi Uzunov kullanıcısının Kütüphanesinden');
+      expect(prefixEN).toBe('From Sample Owner’s Library');
+      expect(prefixTR).toBe('Sample Owner kullanıcısının Kütüphanesinden');
     });
 
     it('never exposes email address in owner attribution', () => {
@@ -62,14 +62,14 @@ describe('Library Identity & Sharing Integration Unit & Security Matrix Tests', 
         id: 'u-123',
         username: 'nazovuk',
         public_slug: 'nazovuk',
-        full_name: 'Nazmi Uzunov',
+        full_name: 'Sample Owner',
         email: 'private_admin@domain.com', // Must NEVER be used for attribution
         avatar_url: 'https://example.com/avatar.jpg',
         is_public: true,
       };
 
       const ownerDisplayName = profile.full_name || profile.username || 'Library Member';
-      expect(ownerDisplayName).toBe('Nazmi Uzunov');
+      expect(ownerDisplayName).toBe('Sample Owner');
       expect(ownerDisplayName).not.toContain('@');
       expect(ownerDisplayName).not.toContain('private_admin');
     });

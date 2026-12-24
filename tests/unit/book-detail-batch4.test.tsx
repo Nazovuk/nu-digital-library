@@ -81,7 +81,7 @@ function makeEntry(overrides: Partial<LibraryEntryWithBook> = {}): LibraryEntryW
 }
 
 function renderDetail(entry = baseEntry) {
-  return render(<BookDetailClient entry={entry} dict={dict} ownerDisplayName="Nazmi Uzunov" />);
+  return render(<BookDetailClient entry={entry} dict={dict} ownerDisplayName="Sample Owner" />);
 }
 
 describe('Book Detail V1.1A Batch 4', () => {
