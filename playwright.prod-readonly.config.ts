@@ -1,7 +1,7 @@
 import { defineConfig, devices } from '@playwright/test';
 import { AUTH_STATE_PATH } from './tests/e2e-prod/support/paths';
 
-const PRODUCTION_ORIGIN = 'https://nu-digital-library.vercel.app';
+const PRODUCTION_ORIGIN = process.env.PROD_READONLY_URL || 'http://127.0.0.1:3000';
 const configuredOrigin = process.env.PRODUCTION_BASE_URL ?? PRODUCTION_ORIGIN;
 
 if (configuredOrigin !== PRODUCTION_ORIGIN) {

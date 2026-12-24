@@ -66,6 +66,12 @@ npx playwright test
 
 ---
 
+## Self-Hosting / Bring Your Own Keys
+
+This repository contains no hosted backend or shared credentials. To run your own instance, create your own Supabase project, copy `.env.example` to `.env.local`, and supply your own `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `GOOGLE_BOOKS_API_KEY`, `PROVIDER_ENCRYPTION_KEY`, and any optional AI provider keys. Set `PROD_READONLY_URL` if running read-only Playwright checks against your own deployment.
+
+---
+
 ## 📜 License
 
-© 2026 NU Digital Library by Nazov Ventures. All rights reserved.
+MIT — see [LICENSE](./LICENSE).
