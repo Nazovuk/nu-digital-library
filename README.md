@@ -8,6 +8,18 @@
 
 NU Digital Library is an AI-assisted personal digital library designed to record, organise, and help users rediscover the books they have read, are reading, or want to read.
 
+## Architecture
+
+```mermaid
+flowchart LR
+  User["Browser / Camera Scan"] --> Next["Next.js 16 App Router"]
+  Next --> Auth["Supabase Auth & RLS"]
+  Next --> DB["Supabase PostgreSQL"]
+  Next --> Storage["Supabase Storage (avatars)"]
+  Next --> Books["Book Metadata APIs (BYOK)"]
+  Next --> AI["Optional AI Adapters (BYOK)"]
+```
+
 ---
 
 ## 🚀 Architectural Principles & Zero-Entry Philosophy
