@@ -22,7 +22,7 @@ flowchart LR
 
 ---
 
-## 🚀 Architectural Principles & Zero-Entry Philosophy
+## Architectural Principles & Zero-Entry Philosophy
 
 - **Near-Zero Manual Entry**: Multi-modal acquisition via camera barcode scan, cover camera scan, or live title/author search.
 - **Visual-First Bookshelf**: Clean, uncluttered layout centered around book cover art.
@@ -33,7 +33,7 @@ flowchart LR
 
 ---
 
-## 🛠️ Technology Stack
+## Technology Stack
 
 - **Framework**: [Next.js 16 (App Router)](https://nextjs.org/) with React 19 & TypeScript Strict Mode.
 - **Styling**: Tailwind CSS & Lucide Icons.
@@ -44,7 +44,7 @@ flowchart LR
 
 ---
 
-## 📊 Current Implementation Status
+## Current Implementation Status
 
 - **Phase 0 (Documentation & Specifications)**: Completed.
 - **Phase 1 (Foundation & Cloud Integrations)**: Completed & Verified.
@@ -58,7 +58,7 @@ flowchart LR
 
 ---
 
-## 🧪 Testing & Verification
+## Testing & Verification
 
 Run local test suites:
 
@@ -84,6 +84,6 @@ This repository contains no hosted backend or shared credentials. To run your ow
 
 ---
 
-## 📜 License
+## License
 
 MIT — see [LICENSE](./LICENSE).
