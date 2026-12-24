@@ -7,7 +7,7 @@ dotenv.config({ path: path.resolve(process.cwd(), '.env.local') });
 
 const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL!;
 const SUPABASE_ANON_KEY = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
-const TEST_EMAIL = process.env.E2E_TEST_USER_EMAIL || process.env.TEST_USER_EMAIL || 'nazov1907@gmail.com';
+const TEST_EMAIL = process.env.E2E_TEST_USER_EMAIL || process.env.TEST_USER_EMAIL || '';
 const TEST_PASSWORD = process.env.E2E_TEST_USER_PASSWORD || process.env.TEST_USER_PASSWORD;
 
 async function run() {
